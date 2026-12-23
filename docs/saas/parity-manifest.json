@@ -19404,6 +19404,10 @@
             "disposition": "connector",
             "reviewed": "6.10.40: client approval and history pages (docs/change-history.md). Shows the stored steps of an offer from this WHMCS, masked; no Cloud call, no AI request."
         },
+        "method:ChangeSteps::ended": {
+            "disposition": "connector",
+            "reviewed": "6.10.40: client approval and history pages (docs/change-history.md). Shows the stored steps of an offer from this WHMCS, masked; no Cloud call, no AI request."
+        },
         "method:ChangeSteps::fields": {
             "disposition": "connector",
             "reviewed": "6.10.40: client approval and history pages (docs/change-history.md). Shows the stored steps of an offer from this WHMCS, masked; no Cloud call, no AI request."
@@ -19421,6 +19425,10 @@
             "reviewed": "6.10.40: client approval and history pages (docs/change-history.md). Shows the stored steps of an offer from this WHMCS, masked; no Cloud call, no AI request."
         },
         "method:ChangeSteps::path": {
+            "disposition": "connector",
+            "reviewed": "6.10.40: client approval and history pages (docs/change-history.md). Shows the stored steps of an offer from this WHMCS, masked; no Cloud call, no AI request."
+        },
+        "method:ChangeSteps::short": {
             "disposition": "connector",
             "reviewed": "6.10.40: client approval and history pages (docs/change-history.md). Shows the stored steps of an offer from this WHMCS, masked; no Cloud call, no AI request."
         },

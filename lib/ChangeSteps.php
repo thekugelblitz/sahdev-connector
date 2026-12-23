@@ -34,11 +34,12 @@ final class ChangeSteps
                 continue;
             }
             $args = (array) ($s['arguments'] ?? []);
+            $user = (string) ($s['cp_user'] ?? '');
             $edit = is_array($s['edit'] ?? null) ? $s['edit'] : null;
             $step = ['title' => trim((string) ($s['summary'] ?? ''))] + $none;
             // The same test McpTools makes before it saves a file.
             if (preg_match('/save_file_content$/', (string) ($s['tool'] ?? ''))) {
-                $step['file'] = self::path($args);
+                $step['file'] = self::path($args, $user);
                 if ($edit !== null) {
                     $step = self::edited($step, (string) self::text($edit['find'] ?? ''), (string) self::text($edit['replace'] ?? ''));
                 } elseif (!is_string($args['content'] ?? null)) {
@@ -48,10 +49,10 @@ final class ChangeSteps
                     $step['warn'] = 'This leaves the file empty.';
                 } else {
                     $step['note'] = 'Everything that is in the file now is replaced by this text.';
-                    $step = self::cut($step, array_map(static function ($l) { return ['+', $l]; }, self::lines((string) ChangeHistory::mask($args['content']))));
+                    $step = self::cut($step, array_map(static function ($l) { return ['+', $l]; }, self::ended(self::lines((string) ChangeHistory::mask($args['content'])))));
                 }
             } else {
-                $step['fields'] = self::fields($args);
+                $step['fields'] = self::fields($args, $user);
             }
             $out[] = $step;
         }
@@ -72,6 +73,11 @@ final class ChangeSteps
         if ($old === $new && $find !== $replace) {
             $step['warn'] = 'Only a hidden value, such as a password or a key, changes in this text.';
         }
+        // Text replaced by nothing is one empty line here: it is taken out, not replaced by an empty line.
+        $new = $replace === '' ? [] : $new;
+        if (end($old) === '' && (!$new || end($new) === '')) {
+            [$old, $new] = [self::ended($old), self::ended($new)];
+        }
         $head = $tail = [];
         while ($old && $new && $old[0] === $new[0]) {
             $head[] = [' ', array_shift($old)];
@@ -82,15 +88,20 @@ final class ChangeSteps
             array_pop($new);
         }
         $as = static function (string $sign, array $lines) { return array_map(static function ($l) use ($sign) { return [$sign, $l]; }, $lines); };
-        // Text replaced by nothing is one empty line here: it is taken out, not replaced by an empty line.
         $step['note'] = $replace === '' ? 'This text is taken out of the file.' : 'Only this part of the file changes.';
 
-        return self::cut($step, array_merge($head, $as('-', $old), $replace === '' ? [] : $as('+', $new), $tail));
+        return self::cut($step, array_merge($head, $as('-', $old), $as('+', $new), $tail));
     }
 
     private static function lines(string $text): array
     {
         return preg_split('/\r\n|\n|\r/', $text) ?: [''];
+    }
+
+    /** The line end that closes a text is not a line of its own. */
+    private static function ended(array $lines): array
+    {
+        return count($lines) > 1 && end($lines) === '' ? array_slice($lines, 0, -1) : $lines;
     }
 
     private static function cut(array $step, array $lines): array
@@ -108,23 +119,30 @@ final class ChangeSteps
         return $step;
     }
 
-    /** Folder and file of a step, without the account's home folder in front. */
-    private static function path(array $args): string
+    /** Folder and file of a step. */
+    private static function path(array $args, string $user): string
     {
-        $path = trim((string) preg_replace('~/+~', '/', self::text($args['dir'] ?? '') . '/' . self::text($args['file'] ?? $args['path'] ?? '')), '/');
+        $dir = (string) self::text($args['dir'] ?? '');
+        $path = ($dir === '' ? '' : $dir . '/') . self::text($args['file'] ?? $args['path'] ?? '');
 
-        return (string) preg_replace('~^home\d*/[^/]+/~', '', $path);
+        return self::short((string) preg_replace('~/+~', '/', $path), $user);
+    }
+
+    /** Without the home folder of this account in front of a path. A path into another account stays as it is, so nobody approves it unseen. */
+    private static function short(string $text, string $user): string
+    {
+        return $user === '' ? $text : (string) preg_replace('~(?<![\w./-])/home\d*/' . preg_quote($user, '~') . '/(?=[^\s/])~', '', $text);
     }
 
     /** @return array[] [name, value], the values as a person reads them */
-    private static function fields(array $args): array
+    private static function fields(array $args, string $user): array
     {
         $out = [];
         foreach ((array) ChangeHistory::mask($args) as $k => $v) {
             if ($v === null || $v === '' || $v === []) {
                 continue;
             }
-            $v = is_bool($v) ? ($v ? 'yes' : 'no') : (string) self::text($v);
+            $v = is_bool($v) ? ($v ? 'yes' : 'no') : self::short((string) self::text($v), $user);
             $out[] = [self::NAMES[$k] ?? ucfirst(str_replace('_', ' ', (string) $k)), mb_strlen($v) > 2000 ? mb_substr($v, 0, 2000) . '… (' . mb_strlen($v) . ' characters)' : $v];
         }
 
@@ -154,7 +172,7 @@ final class ChangeSteps
                     $h .= '<' . $tag . ' class="cs-line">' . ($text === '' ? '&nbsp;' : self::e($text)) . '</' . $tag . '>';
                 }
                 $h .= '</div>' . ($s['more'] ? '<p class="cs-note">' . $s['more'] . ' more line' . ($s['more'] === 1 ? ' is' : 's are') . ' not shown here.</p>' : '')
-                    . (in_array('-', array_column($s['lines'], 0), true) ? '<p class="cs-key"><del>Old text</del> <ins>New text</ins></p>' : '');
+                    . (in_array('-', array_column($s['lines'], 0), true) ? '<p class="cs-key"><del>Old text</del>' . (in_array('+', array_column($s['lines'], 0), true) ? ' <ins>New text</ins>' : '') . '</p>' : '');
             }
             if ($s['fields']) {
                 $h .= '<dl class="cs-fields">';

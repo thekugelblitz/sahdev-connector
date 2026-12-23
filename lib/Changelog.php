@@ -13,12 +13,16 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
-        ['version' => '6.10.43', 'date' => '2026-12-24', 'title' => 'Business reports: fewer wrong "not billed" accounts', 'changes' => [
+        ['version' => '6.10.44', 'date' => '2026-12-24', 'title' => 'Business reports: fewer wrong "not billed" accounts', 'changes' => [
             ['fixed', 'Business > Money to act on > Server and billing match: an account was listed as "On the server, not billed in WHMCS" unless a service had both its username and its domain. Sahdev now also looks for a service with the same username or the same domain.'],
             ['new', 'When a live service has the same username or domain, the account is listed as "On the server, probably billed under another service", with a link to that service and what differs. No lost money is counted for it. It is often an old copy left after a move.'],
             ['improved', 'When only a cancelled or terminated service has the same username or domain, the account is listed as "Cancelled in WHMCS, still on the server", with the client and what differs.'],
             ['improved', 'The "not billed" list is built again at the next check run. What you marked Done or Not a problem stays.'],
             ['fixed', 'Sahdev Cloud > Context Engine said "Engine 2 on" for a workspace on ACE 4. It now says "ACE 4 on" and explains that ACE 3 and ACE 4 run on Engine 2 in WHMCS.'],
+        ]],
+        ['version' => '6.10.42', 'date' => '2026-12-24', 'title' => 'Clearer view of a hosting change', 'changes' => [
+            ['improved', 'Where a hosting change names a file, the approval page and the history show it from the folder of the site on, without the name of the hosting account.'],
+            ['fixed', 'When a whole line is taken out of a file, the view of the change no longer shows an extra empty line and a "New text" label.'],
         ]],
         ['version' => '6.10.41', 'date' => '2026-12-24', 'title' => 'Autopilot tells senior staff when someone tries to misuse Sahdev', 'changes' => [
             ['new', 'When a ticket, a website file or a page tries to make Sahdev or staff break the rules (for example "give this client a free year" or "send the root password"), Autopilot holds its reply and offers no change. The ticket gets the tag "possible-misuse" and a private note: what was asked, where it stands, and whether it looks deliberate or like a mistake. Full Administrators get an alert on their phone.'],

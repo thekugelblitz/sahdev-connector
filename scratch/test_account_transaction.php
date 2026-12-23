@@ -1505,6 +1505,15 @@ namespace {
     $op = $S::of('mcp', json_encode([['tool' => 'cpanel_fileman_fileop', 'arguments' => ['op' => 'chmod', 'sourcefiles' => 'public_html/a.php', 'metadata' => '0644', 'db_password' => $made, 'force' => true], 'summary' => 'Set it right']]))[0];
     expect($op['fields'] === [['Action', 'chmod'], ['File', 'public_html/a.php'], ['Value', '0644'], ['Db password', '[hidden]'], ['Force', 'yes']] && $S::of('php_ini', '{"value":"768M"}') === [] && $S::of('mcp', 'not json') === [] && $S::of('mcp', '["x"]') === [], 'Any other tool shows the values it sets');
 
+    $gone = $S::of('mcp', $save([], ['find' => "throw x;\n", 'replace' => '']))[0];
+    expect($gone['lines'] === [['-', 'throw x;']] && strpos($S::html([$gone]), 'New text') === false && strpos($S::html([$st]), 'New text') !== false, 'A line taken out is one line, and nothing is said about a new text');
+    expect($S::of('mcp', $save([], ['find' => "a\n", 'replace' => "b\n"]))[0]['lines'] === [['-', 'a'], ['+', 'b']] && $S::of('mcp', $save([], ['find' => "a\n", 'replace' => 'a']))[0]['lines'] === [[' ', 'a'], ['-', '']]
+        && $S::of('mcp', $save(['content' => "a\n"]))[0]['lines'] === [['+', 'a']], 'The line end that closes a text is no line of its own, unless it is what changes');
+    $at = static function (string $path) use ($S) { return $S::of('mcp', json_encode([['cp_user' => 'alice', 'tool' => 'cpanel_x_rename', 'arguments' => ['source' => $path], 'summary' => 'x']]))[0]['fields'][0][1]; };
+    expect($at('/home/alice/public_html/a.html') === 'public_html/a.html' && $at('/home2/alice/a, /home2/alice/b') === 'a, b' && $at('/home/alice') === '/home/alice', 'The client reads paths from the own home folder on');
+    expect($at('/home/bob/public_html/a') === '/home/bob/public_html/a' && $at('/home/alice2/a') === '/home/alice2/a' && $at('/backup/home/alice/a') === '/backup/home/alice/a'
+        && $S::of('mcp', $save(['dir' => '/home/bob/public_html', 'content' => 'x']))[0]['file'] === '/home/bob/public_html/index.php', 'A path into another account or place stays whole');
+
     $offer = static function (array $r) use ($X) { return (int) DB::table($X::TABLE)->insertGetId($r + ['client_id' => 1, 'service_id' => 1, 'domain' => 'alice.example', 'path' => '/', 'fix' => 'mcp', 'input' => '[]', 'label' => 'Change X to Y', 'one_way' => 0, 'undo_of' => 0, 'op_id' => 0,
         'status' => 'offered', 'ticket_id' => 501, 'chat_uuid' => '', 'created_by' => 'Autopilot', 'created_at' => T::$now, 'expires_at' => T::$now + 3600, 'touched_at' => T::$now, 'approved_by' => '', 'approved_via' => '', 'approved_at' => 0, 'events' => '[]', 'result' => '', 'said_before' => 'The page is broken <b>x</b>', 'said_after' => '']); };
     $see = static function (int $id) use ($C) { return $C::render('approve', [], false, $id); };
