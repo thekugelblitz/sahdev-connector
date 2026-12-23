@@ -13,6 +13,10 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.10.42', 'date' => '2026-12-24', 'title' => 'Clearer view of a hosting change', 'changes' => [
+            ['improved', 'Where a hosting change names a file, the approval page and the history show it from the folder of the site on, without the name of the hosting account.'],
+            ['fixed', 'When a whole line is taken out of a file, the view of the change no longer shows an extra empty line and a "New text" label.'],
+        ]],
         ['version' => '6.10.40', 'date' => '2026-12-23', 'title' => 'New pages where clients approve and follow hosting changes', 'changes' => [
             ['new', 'The page where a client approves a change shows exactly what will be written: the file, the old text and the new text, or the values that are set. Passwords are hidden. Staff see the same under Workspace menu > Hosting Changes.'],
             ['improved', 'The approval page has a new design. It says what we found, what will change and what happens after the approval, with the PIN beside it. It also shows clearly when a change waits, runs, is done, undone, did not work, or when the offer has ended.'],
