@@ -213,7 +213,7 @@ namespace {
 
     // 6.10.23: a WHMCS escalation rule moves the ticket and answers as "System". That is not a colleague.
     $close();
-    Capsule::table('tblticketstatuses')->insert(['title' => 'Under review', 'showawaiting' => 1]);
+    Capsule::table('tblticketstatuses')->insert(['title' => 'Under review', 'showactive' => 1, 'showawaiting' => 0]); // until 6.10.25 marks it below
     $escalates = function ($id) {
         Capsule::table('tblticketreplies')->insert(['tid' => $id, 'admin' => 'System', 'name' => '', 'message' => 'We received your ticket']);
         Capsule::table('tbltickets')->where('id', $id)->update(['status' => 'Under review', 'lastreply' => '2026-12-03 10:02:00']);
@@ -228,7 +228,7 @@ namespace {
     $close();
     SchemaManager::ensureAutopilotStatusColumns();
     $also = ['autopilot_statuses' => json_encode(['Under review', 'Closed', 'Answered'])];
-    check(AutopilotProcessor::openStatuses($also) === ['Open', 'Customer-Reply', 'Awaiting Reply', 'In Progress', 'Under review'], 'finished tickets can never be added');
+    check(AutopilotProcessor::openStatuses($also + ['autopilot_status_handover' => 'Escalated']) === ['Open', 'Customer-Reply', 'Awaiting Reply', 'In Progress', 'Under review'], 'finished tickets can never be added');
     Capsule::table('tblsahdevcli_settings')->update($also);
     check(!isset(AutopilotProcessor::selectableStatuses('autopilot_status_reply')['Under review']), 'an added status is refused as the status after a reply');
     $choices = AutopilotProcessor::statusChoices($also + ['autopilot_status_handover' => 'Escalated']);
@@ -255,6 +255,40 @@ namespace {
     check($log($id) === ['skipped:staff_replied_last'], 'a colleague who wrote last keeps the ticket, logged once: ' . json_encode($log($id)));
     $close();
     Capsule::table('tblsahdevcli_settings')->update(['autopilot_statuses' => null]);
+
+    // 6.10.25: the statuses come from this WHMCS, whatever they are called.
+    $S->create('tblticketescalations', function ($t) { $t->increments('id'); $t->text('statuses')->nullable(); $t->text('newstatus')->nullable(); });
+    $S->create('tblticketlog', function ($t) { $t->increments('id'); $t->text('date')->nullable(); $t->integer('tid'); $t->text('action')->nullable(); });
+    foreach ([['Prüfung', 1, 0], ['Stale', 1, 0], ['Parked', 0, 0]] as [$t, $active, $await]) { Capsule::table('tblticketstatuses')->insert(['title' => $t, 'showactive' => $active, 'showawaiting' => $await]); }
+    Capsule::table('tblticketescalations')->insert([['statuses' => 'Open, Customer-Reply', 'newstatus' => 'Prüfung'], ['statuses' => 'Answered', 'newstatus' => 'Stale'], ['statuses' => 'Open', 'newstatus' => 'Parked'], ['statuses' => 'Open', 'newstatus' => '']]);
+    Capsule::table('tblticketstatuses')->where('title', 'Under review')->update(['showawaiting' => 1]);
+    $none = ['autopilot_statuses' => null, 'autopilot_status_handover' => 'Escalated', 'autopilot_status_reply' => null];
+    check(AutopilotProcessor::automaticStatuses($none) === ['Under review', 'Prüfung'], 'read from WHMCS: the Awaiting Reply mark and the rules for waiting tickets: ' . json_encode(AutopilotProcessor::automaticStatuses($none)));
+    check(AutopilotProcessor::statusesToSave($none, ['Under review', 'Prüfung']) === null, 'the automatic choice is not saved, so later rules count');
+    $own = AutopilotProcessor::statusesToSave($none, ['Under review', 'Stale']);
+    check(json_decode((string) $own, true) === ['Prüfung' => false, 'Stale' => true], 'only exceptions are saved: ' . $own);
+    $open = AutopilotProcessor::openStatuses(['autopilot_statuses' => $own] + $none);
+    check(in_array('Stale', $open, true) && in_array('Under review', $open, true) && !in_array('Prüfung', $open, true), 'an exception wins over the automatic choice');
+    check(isset(AutopilotProcessor::selectableStatuses('autopilot_status_reply')['Under review']), 'an automatic status can still be chosen as the status after a reply');
+    check(!in_array('Under review', AutopilotProcessor::openStatuses(['autopilot_status_reply' => 'Under review'] + $none), true), 'and is then not answered again');
+    foreach (['rule' => 'Escalation Rule "Check" applied', 'staff' => 'Status changed to Under review (by Ann Staff)', 'other' => 'Status changed to Under review old (by Ann Staff)'] as $who => $line) {
+        $id = $ticket('guide');
+        $escalates($id);
+        Capsule::table('tblticketlog')->insert(['tid' => $id, 'date' => '2099-01-01 00:00:00', 'action' => $line]);
+        $run(0, $none);
+        check($log($id) === [$who === 'staff' ? 'skipped:status_by_colleague' : 'replied:'], "moved by $who: " . json_encode($log($id)));
+        $close();
+    }
+    $id = $ticket('guide');
+    $escalates($id);
+    Capsule::table('tbltickets')->where('id', $id)->update(['date' => '2026-12-03 10:00:00']);
+    Capsule::table('tblticketlog')->insert(['tid' => $id, 'date' => '2000-01-01 00:00:00', 'action' => 'Status changed to Under review (by Ann Staff)']);
+    $run(0, $none);
+    check($log($id) === ['replied:'], 'a move before the customer wrote again does not count: ' . json_encode($log($id)));
+    $close();
+    $S->drop('tblticketescalations');
+    $S->drop('tblticketlog');
+    Capsule::table('tblticketstatuses')->whereIn('title', ['Prüfung', 'Stale', 'Parked'])->delete();
 
     // 6.10.23: look first, then check. Off: neither runs.
     $agent = \SahdevCloud\Lib\TicketAgent::class;

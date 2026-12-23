@@ -3075,7 +3075,6 @@ class AdminController
             check_token('WHMCS.admin.default');
             try {
                 $picked = ['autopilot_status_handover' => $pickStatus('autopilot_status_handover'), 'autopilot_status_reply' => $pickStatus('autopilot_status_reply')] + $settings;
-                $added = array_values(array_intersect(array_keys($openStatusChoices($picked)), array_filter((array) ($_POST['autopilot_statuses'] ?? []), 'is_string')));
                 // Mode, identity, limits, delay, department filters and safety thresholds are Sahdev Cloud settings.
                 Capsule::table('tblsahdevcli_settings')->where('id', 1)->update([
                     'autopilot_max_urgency'       => in_array($_POST['autopilot_max_urgency'] ?? '', ['Low','Medium','High','Critical']) ? $_POST['autopilot_max_urgency'] : 'High',
@@ -3084,7 +3083,7 @@ class AdminController
                     'autopilot_status_handover'   => $pickStatus('autopilot_status_handover'),
                     'autopilot_status_reply'      => $pickStatus('autopilot_status_reply'),
                     'autopilot_agent'             => !empty($_POST['autopilot_agent']) ? 1 : 0,
-                    'autopilot_statuses'          => $added ? json_encode($added) : null,
+                    'autopilot_statuses'          => \SahdevCloud\Lib\AutopilotProcessor::statusesToSave($picked, array_filter((array) ($_POST['autopilot_statuses'] ?? []), 'is_string')),
                     'updated_at'                  => \Carbon\Carbon::now(),
                 ]);
                 $successMsg = 'Autopilot settings saved successfully.';
@@ -3172,7 +3171,7 @@ class AdminController
                     </div>
                     <?php if ($openChoices): ?>
                     <h4 style="margin-top:24px;"><i class="fas fa-inbox"></i> Tickets Autopilot answers</h4>
-                    <p class="text-muted">Autopilot always looks at Open, Customer-Reply, Awaiting Reply and In Progress. If a WHMCS rule moves new tickets to another status, tick that status too. Tickets your team answered last are left alone.</p>
+                    <p class="text-muted">Sahdev reads this from your WHMCS: Open and Customer-Reply, every status you show under Awaiting Reply, and every status your escalation rules move waiting tickets to. New statuses and rules count by themselves, so you only change a box here for an exception. Tickets your team answered last, or moved to one of these statuses by hand, are left alone.</p>
                     <div class="form-group">
                         <?php foreach ($openChoices as $title => $on): ?>
                             <label style="margin-right:18px;font-weight:400;"><input type="checkbox" name="autopilot_statuses[]" value="<?php echo htmlspecialchars((string) $title, ENT_QUOTES, 'UTF-8'); ?>" <?php echo $on ? 'checked' : ''; ?>> <?php echo htmlspecialchars((string) $title, ENT_QUOTES, 'UTF-8'); ?></label>
