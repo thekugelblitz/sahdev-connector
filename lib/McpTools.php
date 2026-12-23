@@ -158,6 +158,8 @@ class McpTools
                 'parameters' => ['type' => 'object', 'properties' => $target + [
                     'tool' => ['type' => 'string', 'description' => 'The exact tool name from ' . self::FIND . '.'],
                     'arguments' => ['type' => 'object', 'description' => 'The tool inputs, as its input schema says.'],
+                    'edit' => ['type' => 'object', 'description' => 'To change part of a text file: use it with the tool that saves a file, and leave its content out. Sahdev replaces the text in the real file, so what you see masked or cut stays as it is.',
+                        'properties' => ['find' => ['type' => 'string', 'description' => 'The exact text to replace. It must be in the file once.'], 'replace' => ['type' => 'string', 'description' => 'The new text. Empty removes it.']], 'required' => ['find', 'replace']],
                     'summary' => ['type' => 'string', 'description' => 'For a change: one short line staff read on its card, e.g. "Switch shop.example.com to PHP 8.2".'],
                 ], 'required' => ['tool']],
             ]],
@@ -314,7 +316,7 @@ class McpTools
         foreach ($tools as $row) {
             $score = 0;
             foreach ($words as $w) {
-                $score += isset($row[2][$w]) ? (isset($row[1][$w]) ? 4 : 1) * log(1 + count($tools) / $having[$w]) : 0;
+                $score += isset($row[2][$w]) ? (isset($row[1][$w]) ? 4 : 1) * log(1 + count($tools) / $having[$w]) ** 2 : 0;
             }
             if ($score > 0) {
                 $scored[] = [$score, $row[0]];
@@ -444,6 +446,15 @@ class McpTools
                 ? "{$tool} may not be used here: the assistant may only look, or this tool is not allowed. The customer can do it in their control panel."
                 : "{$tool} changes things, and Sahdev settings or your role allow the AI only to look here. A person can do it in the panel."]];
         }
+        $edit = $args['edit'] ?? null;
+        if ($edit !== null) {
+            // Checked for a proposal too, so the AI hears at once that the text is not there. It runs on the file as it is then.
+            $file = self::edited($tool, $arguments, (array) $edit, $by, $target, $ctx);
+            if (isset($file['error'])) {
+                return ['result' => ['success' => false, 'error' => $file['error']]];
+            }
+            $arguments['content'] = $file['content'];
+        }
         if (!empty($found['writes']) && !empty($ctx['propose'])) {
             // 6.9.82: the fix chat: a change waits for staff (FixChat shows it as a step with Apply; McpChanges runs it).
             $summary = trim((string) ($args['summary'] ?? ''));
@@ -452,11 +463,51 @@ class McpTools
                 ? 'Not run yet: shown under your answer as a step the customer approves with their PIN. Say what it will do; never say it is done.'
                 : 'Not run yet: shown under your answer as a step staff apply. Say what it will do; never say it is done.',
                 'proposal' => ['service_id' => (int) ($target['service_id'] ?? 0), 'cp_user' => (string) ($target['cp_user'] ?? ''), 'connection_id' => isset($target['service_id']) ? 0 : (int) $target['connection_id'],
-                    'tool' => $tool, 'arguments' => $arguments, 'summary' => self::clip($summary !== '' ? $summary : $tool, 160)]]];
+                    'tool' => $tool, 'arguments' => $edit === null ? $arguments : array_diff_key($arguments, ['content' => 1]),
+                    'summary' => self::clip($summary !== '' ? $summary : $tool, 160)] + ($edit === null ? [] : ['edit' => $edit])]];
         }
 
         return ['fields' => ['connection_id' => $target['connection_id'], 'tool' => $tool, 'arguments' => (object) $arguments, 'by' => $by],
             'found' => $found, 'target' => $target];
+    }
+
+    /** The whole text of a file with one piece of it replaced. @return array{content: string}|array{error: string} */
+    private static function edited(string $tool, array $arguments, array $edit, string $by, array &$target, array $ctx): array
+    {
+        $reader = preg_replace('/save_file_content$/', 'get_file_content', $tool);
+        [$find, $replace] = [$edit['find'] ?? null, $edit['replace'] ?? null];
+        if ($reader === $tool || !in_array($reader, array_column((array) $target['login']['tools'], 'name'), true)) {
+            return ['error' => '"edit" works only with the tool that saves the text of a file.'];
+        }
+        if (!is_string($find) || !is_string($replace) || $find === '' || $find === $replace) {
+            return ['error' => '"edit" needs "find", the exact text to replace, and "replace", the new text.'];
+        }
+        $fields = ['connection_id' => $target['connection_id'], 'tool' => $reader, 'by' => $by,
+            'arguments' => (object) (array_intersect_key($arguments, ['dir' => 1, 'file' => 1]) + ['to_charset' => 'utf-8', 'update_html_document_encoding' => 0])];
+        $json = (array) (self::post($fields)['json'] ?? []);
+        if (($json['code'] ?? '') === 'expired' && isset($target['service_id'])) {
+            $fields['connection_id'] = $target['connection_id'] = self::bindNow((int) $target['service_id'], (int) ($ctx['admin_id'] ?? 0), true, (string) ($target['cp_user'] ?? ''), $ctx);
+            $json = (array) (self::post($fields)['json'] ?? []);
+        }
+        $file = json_decode(self::plain((array) ($json['action']['result'] ?? [])), true)['data']['data'] ?? null;
+        if (($json['action']['outcome'] ?? '') !== 'done' || !is_string($file['content'] ?? null)) {
+            return ['error' => 'The file could not be read, so it was not changed.'];
+        }
+        if (!in_array(strtolower((string) ($file['from_charset'] ?? 'utf-8')), ['', 'utf-8', 'us-ascii', 'ascii'], true)) {
+            return ['error' => 'The file is not UTF-8 text, so it was not changed.'];
+        }
+        $content = $file['content'];
+        if (strpos($content, "\r\n") !== false) {
+            $find = preg_replace('/\r?\n/', "\r\n", $find);
+            $replace = preg_replace('/\r?\n/', "\r\n", $replace);
+        }
+        $n = substr_count($content, $find);
+        if ($n !== 1) {
+            return ['error' => $n ? 'The text to replace is in the file ' . $n . ' times. Take more of the text around it.'
+                : 'The text to replace is not in the file. Copy it exactly from the file, and leave out masked parts such as [REDACTED_EMAIL].'];
+        }
+
+        return ['content' => str_replace($find, $replace, $content)];
     }
 
     /** Cloud's answer to one call as the result the model reads (a key that just ran out is renewed and the call sent once more). */
@@ -595,7 +646,7 @@ class McpTools
             $tools = [];
             foreach ((array) ($c['tools'] ?? []) as $t) {
                 if (is_array($t) && is_string($t['name'] ?? null)) {
-                    $tools[] = ['name' => $t['name'], 'description' => self::clip((string) ($t['description'] ?? ''), 600),
+                    $tools[] = ['name' => $t['name'], 'description' => self::clip((string) ($t['description'] ?? ''), 1600),
                         'input_schema' => is_array($t['input_schema'] ?? null) ? $t['input_schema'] : ['type' => 'object'], 'writes' => !empty($t['writes'])];
                 }
             }
@@ -662,6 +713,12 @@ class McpTools
     /** The text of an MCP answer, shortened for the model. */
     private static function text(array $result): string
     {
+        return self::clip(CaseTimeline::redact(self::plain($result)), self::OUT_CHARS);
+    }
+
+    /** The text of an MCP answer as it came. */
+    private static function plain(array $result): string
+    {
         $parts = [];
         foreach ((array) ($result['content'] ?? []) as $item) {
             if (is_array($item) && ($item['type'] ?? '') === 'text') {
@@ -672,7 +729,7 @@ class McpTools
             $parts[] = (string) json_encode($result['structuredContent']);
         }
 
-        return self::clip(CaseTimeline::redact(implode("\n", $parts)), self::OUT_CHARS);
+        return implode("\n", $parts);
     }
 
     private static function clip(string $s, int $n): string
