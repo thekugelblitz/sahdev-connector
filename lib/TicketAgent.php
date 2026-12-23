@@ -69,7 +69,11 @@ final class TicketAgent
                 foreach (self::runRound($toolCalls, $env) as $n => [$name, $args, $result]) {
                     $calls++;
                     if (is_array($result) && !empty($result['proposal'])) {
-                        if (!in_array($result['proposal'], $steps)) {
+                        // Without its own summary (McpTools puts the tool's name) it was meant as a look: a list tool that is not
+                        // marked read-only went to a client as "approve cpanel_web_app_list".
+                        if (trim((string) ($args['summary'] ?? '')) === '') {
+                            $result = ['success' => false, 'error' => 'Not run: this tool counts as one that changes things, so it cannot be used to look. If it is the fix, call it again with a summary for the customer.'];
+                        } elseif (!in_array($result['proposal'], $steps)) {
                             $steps[] = $result['proposal'];
                         }
                         unset($result['proposal']);
