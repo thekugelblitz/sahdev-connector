@@ -423,6 +423,26 @@ namespace {
     $r = $cron();
     check($r['tickets_found'] === 0 && is_array($r['autopilot']) && strpos(implode(' ', $r['errors']), 'No tickets needed analysis') !== false, 'Autopilot also runs when no ticket needs analysis: ' . json_encode($r));
 
+    // An open ticket is read once, and again only after a new reply: time alone never pays for it again.
+    $read = function ($lastreply, $seen, $analyzed) {
+        $id = Capsule::table('tbltickets')->insertGetId(['tid' => 'R', 'did' => 1, 'userid' => 0, 'title' => 'Help', 'status' => 'Open', 'lastreply' => $lastreply]);
+        if ($analyzed) { Capsule::table('tblsahdevcli_sentiment')->insert(['ticket_id' => $id, 'ticket_last_reply_at' => $seen, 'analyzed_at' => $analyzed]); }
+        return $id;
+    };
+    Capsule::table('tblsahdevcli_sentiment')->delete();
+    $old = date('Y-m-d H:i:s', time() - 5 * 86400);
+    $read(DAY . ' 10:00:00', DAY . ' 10:00:00', $old);                    // open for days, nothing new
+    $read(null, null, $old);                                              // no reply time at all: not on every run
+    $due = [
+        $read(DAY . ' 10:00:00', null, null),                             // never read
+        $read(DAY . ' 11:00:00', DAY . ' 10:00:00', date('Y-m-d H:i:s')), // a reply since, read a moment ago
+        $read(DAY . ' 12:00:00', null, $old),                             // a row from an old version
+    ];
+    $queue = array_map('intval', (new SahdevCloud\Lib\CronProcessor())->getQueue());
+    check($queue === $due, 'the manual queue holds only new tickets and new replies: ' . json_encode([$queue, $due]));
+    $r = $cron();
+    check($r['tickets_found'] === 3, 'the cron run takes the same tickets: ' . json_encode($r));
+
     // Upgrade from 6.0.6: the old values move over once and wait for Cloud.
     require_once $root . '/lib/Cloud/CloudSync.php';
     $S->drop('tblsahdevcli_settings');
