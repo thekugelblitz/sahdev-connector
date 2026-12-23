@@ -128,7 +128,6 @@ class CronProcessor
                 $result['errors'][] =
                     'No tickets needed analysis. Either no tickets have the configured statuses (' .
                     implode(', ', $statuses) . '), or all analyzed tickets have no new replies since the last run.';
-                return $result;
             }
 
             // Each ticket on its own: a failure is logged and the next goes on; a ticket someone is working
@@ -158,12 +157,16 @@ class CronProcessor
                 }
             }
 
-            // Autopilot: attempt auto-replies for tickets just analyzed
+            // Autopilot runs every time, also with nothing new to analyze: tickets it paused on, or left for the next run, wait for it.
             try {
                 $autopilot = new AutopilotProcessor($this->settings);
                 $result['autopilot'] = $autopilot->run($analyzedTicketIds, $verbose);
             } catch (\Throwable $e) {
                 $result['autopilot'] = ['enabled' => false, 'errors' => ['Autopilot fatal: ' . $e->getMessage()]];
+            }
+
+            if (empty($tickets)) {
+                return $result;
             }
 
             // Proactive Server Telemetry & Incident Cluster Evaluation

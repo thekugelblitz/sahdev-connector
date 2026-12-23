@@ -13,6 +13,10 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.10.32', 'date' => '2026-12-23', 'title' => 'Autopilot: waiting tickets go on, better account checks', 'changes' => [
+            ['fixed', 'Autopilot now answers waiting tickets on every scheduled run. Before, a ticket it had paused on, or left for the next run, could wait for hours when no other ticket had news.'],
+            ['improved', 'Sahdev finds the right check in a hosting account more often, also when it searches with a long question. This helps it look at the page or file the client wrote about.'],
+        ]],
         ['version' => '6.10.31', 'date' => '2026-12-23', 'title' => 'Business: fewer false alarms in "Money to act on"', 'changes' => [
             ['fixed', '"On the server, not billed in WHMCS" no longer lists an account twice when WHMCS has two server entries for the same machine, and no longer lists an account that is billed under the other entry. A reseller under one entry now covers their accounts under both.'],
             ['fixed', 'An account whose service was cancelled or terminated in WHMCS, also under another server entry, now shows as "Cancelled in WHMCS, still on the server", with the client and the service to open.'],

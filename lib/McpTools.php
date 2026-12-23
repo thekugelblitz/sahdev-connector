@@ -273,26 +273,48 @@ class McpTools
         return ['error' => $connectionId ? "No connected login {$connectionId}." : 'Say which account (service_id) or login (connection_id).'];
     }
 
+    /** The words of a text as array keys, small letters, plural endings off ("files" finds "file"). */
+    private static function words(string $text): array
+    {
+        $out = [];
+        foreach (preg_split('/[^a-z0-9]+/', strtolower($text)) ?: [] as $w) {
+            if (strlen($w) > 1) {
+                $out[strlen($w) > 3 ? (string) preg_replace('/(ies|es|s)$/', '', $w) : $w] = true;
+            }
+        }
+
+        return $out;
+    }
+
     private static function find(array $args, array $target, array $ctx = []): array
     {
         $query = strtolower(trim((string) ($args['query'] ?? '')));
-        $words = array_values(array_filter(preg_split('/[^a-z0-9]+/', $query) ?: [], function ($w) { return strlen($w) > 1; }));
+        $words = array_keys(self::words($query));
         if (!$words) {
             return ['success' => false, 'error' => 'Say in a few words what to look for.'];
         }
-        $scored = [];
+        // Whole words, and a word few tools have counts more: in a long search "in", "or" and "directory" hid the file tools (seen live).
+        $tools = [];
+        $having = array_fill_keys($words, 0);
         foreach ((array) $target['login']['tools'] as $t) {
             if (!self::allowed($target['login'], $t, $ctx)) {
                 continue;
             }
-            $name = strtolower((string) $t['name']);
-            $text = $name . ' ' . strtolower((string) ($t['description'] ?? ''));
+            $name = self::words((string) $t['name']);
+            $text = $name + self::words((string) ($t['description'] ?? ''));
+            foreach ($words as $w) {
+                $having[$w] += isset($text[$w]) ? 1 : 0;
+            }
+            $tools[] = [$t, $name, $text];
+        }
+        $scored = [];
+        foreach ($tools as $row) {
             $score = 0;
             foreach ($words as $w) {
-                $score += (strpos($name, $w) !== false ? 3 : 0) + (strpos($text, $w) !== false ? 1 : 0);
+                $score += isset($row[2][$w]) ? (isset($row[1][$w]) ? 4 : 1) * log(1 + count($tools) / $having[$w]) : 0;
             }
             if ($score > 0) {
-                $scored[] = [$score, $t];
+                $scored[] = [$score, $row[0]];
             }
         }
         usort($scored, function ($a, $b) { return $b[0] <=> $a[0] ?: strcmp($a[1]['name'], $b[1]['name']); });
