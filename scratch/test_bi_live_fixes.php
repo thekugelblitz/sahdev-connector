@@ -115,17 +115,27 @@ namespace {
     $svc(3, 3, 1, 'Cancelled', 10, 6, 'twinend', 'ended.example.com');      // cancelled, the account stayed
     $svc(4, 3, 1, 'Terminated', 12, 7, 'twinaway', 'away.example.com');     // ended, and WHMCS has it under another machine
     $svc(5, 1, 1, 'Active', 10, 7, 'solo1', 'solo.example.com');
+    // 6.10.43: WHMCS knows the account by its username or by its domain, not by both.
+    $svc(6, 2, 1, 'Active', 10, 7, 'newcopy', 'moved.example.com');         // moved to web7; the old copy stayed on web5 as "oldcopy"
+    $svc(7, 1, 1, 'Active', 10, 7, 'samename', 'second.example.com');       // the same username, WHMCS holds another domain
+    $svc(8, 3, 1, 'Cancelled', 9, 7, 'endname', 'old-name.example.com');    // ended; the account changed its domain
+    $svc(9, 3, 1, 'Terminated', 8, 5, '', 'enddom.example.com');            // ended; WHMCS never had the username
+    $svc(10, 1, 1, 'Active', 10, 5, 'own1', 'shared.example.com');          // pays for its own account "own1", whatever its domain field says
     $acct = function (string $user, string $domain, string $plan, string $owner) {
         return [$user => ['user' => $user, 'domain' => $domain, 'disk_used' => '120 MB', 'plan' => $plan, 'suspended' => false, 'owner' => $owner, 'start' => strtotime('2025-03-01'), 'suspended_at' => 0]];
     };
     $web5 = $acct('twin1', 'twin.example.com', 'starter', 'root') + $acct('twinres', 'reseller.example.com', 'reseller', 'twinres')
         + $acct('twinsub', 'customer-of-reseller.example.com', 'twinres_small', 'twinres') + $acct('twinend', 'ended.example.com', 'starter', 'root')
-        + $acct('twinaway', 'away.example.com', 'starter', 'root') + $acct('twinghost', 'ghost.example.com', 'starter', 'root');
+        + $acct('twinaway', 'away.example.com', 'starter', 'root') + $acct('twinghost', 'ghost.example.com', 'starter', 'root')
+        + $acct('oldcopy', 'moved.example.com', 'starter', 'root') + $acct('samename', 'first.example.com', 'starter', 'root')
+        + $acct('endname', 'new-name.example.com', 'starter', 'root') + $acct('enddom', 'enddom.example.com', 'starter', 'root')
+        + $acct('own1', 'own.example.com', 'starter', 'root') + $acct('guard1', 'shared.example.com', 'starter', 'root');
+    $web7 = $acct('solo1', 'solo.example.com', 'starter', 'root') + $acct('newcopy', 'moved.example.com', 'starter', 'root') + $acct('samename', 'second.example.com', 'starter', 'root');
     $polled = date('Y-m-d H:i:s', time() - 3600);
     Capsule::table('tblsahdevcli_server_telemetry')->insert([
         ['server_id' => 5, 'server_name' => 'web5', 'accounts_data_json' => json_encode($web5), 'last_polled_at' => $polled],
         ['server_id' => 6, 'server_name' => 'web5 second entry', 'accounts_data_json' => json_encode($web5), 'last_polled_at' => $polled],
-        ['server_id' => 7, 'server_name' => 'web7', 'accounts_data_json' => json_encode($acct('solo1', 'solo.example.com', 'starter', 'root')), 'last_polled_at' => $polled],
+        ['server_id' => 7, 'server_name' => 'web7', 'accounts_data_json' => json_encode($web7), 'last_polled_at' => $polled],
     ]);
 
     $inv = function (int $id, int $client, string $status, float $total, array $more = []) {
@@ -171,6 +181,12 @@ namespace {
     Bi::reset();
     Bi::cron(1);
     check(isset(found('srv_unbilled')['srv_unbilled:9:later']), 'it happens once: a later finding is not removed');
+    Bi::set('recheck_61043', 0);   // an install that had the 6.10.31 cleanup, before the 6.10.43 rule
+    Bi::set('checks_day', date('Y-m-d'));
+    Bi::reset();
+    Bi::cron(1);
+    check(found('srv_unbilled') === [] && count(found('srv_unbilled', ['dismissed'])) === 1 && count(found('lost_old_price')) === 1 && (string) Bi::get('checks_day') !== date('Y-m-d'),
+        '6.10.43 removes the open "not billed" findings of the older rule once more, and only those');
 
     Capsule::table('tblsahdevcli_settings')->update(['business_reports' => 1]);
     runChecks();
@@ -180,11 +196,27 @@ namespace {
     echo "\nOne machine under two server entries\n";
     $unbilled = found('srv_unbilled');
     unset($unbilled['srv_unbilled:9:later']);
-    check(array_keys($unbilled) === ['srv_unbilled:5:twinghost'], 'the one account nobody is billed for is listed once, not once per entry');
+    check(array_keys($unbilled) === ['srv_unbilled:5:guard1', 'srv_unbilled:5:twinghost'], 'an account nobody is billed for is listed once, not once per entry');
     check(!isset($unbilled['srv_unbilled:5:twin1']) && !isset($unbilled['srv_unbilled:6:twin1']), 'an account billed under the other entry of the machine is billed');
     check(!isset($unbilled['srv_unbilled:5:twinsub']) && !isset($unbilled['srv_unbilled:6:twinsub']), 'a reseller under one entry pays for their accounts under both');
     $after = found('srv_after_cancel');
-    check(array_keys($after) === ['srv_after_cancel:5:twinaway', 'srv_after_cancel:5:twinend'], 'cancelled services whose account stayed: under the other entry, and under another machine in WHMCS');
+    check(array_keys($after) === ['srv_after_cancel:5:enddom', 'srv_after_cancel:5:endname', 'srv_after_cancel:5:twinaway', 'srv_after_cancel:5:twinend'],
+        'cancelled services whose account stayed: under the other entry, under another machine, and known by the username or the domain only');
+    $endname = $after['srv_after_cancel:5:endname'];
+    $enddom = $after['srv_after_cancel:5:enddom'];
+    check((int) $endname->client_id === 3 && near($endname->amount, 9) && strpos($endname->data['reasons'][1], 'this username with another domain (old-name.example.com) on web7') !== false
+        && $endname->data['links'][0]['href'] === 'clientsservices.php?userid=3&id=8', 'a cancelled service with the same username and another domain: the finding says what differs');
+    check(near($enddom->amount, 8) && strpos($enddom->data['reasons'][1], 'this domain with no username on web5') !== false, 'a cancelled service with the same domain and no username is found too');
+    check(strpos(implode(' ', $after['srv_after_cancel:5:twinaway']->data['reasons']), 'That service has') === false, 'a service with the same username and domain gets no "differs" line');
+    $elsewhere = found('srv_billed_elsewhere');
+    check(array_keys($elsewhere) === ['srv_billed_elsewhere:5:oldcopy', 'srv_billed_elsewhere:5:samename'], 'an account whose domain or username a live service holds is "probably billed", not "not billed"');
+    $copy = $elsewhere['srv_billed_elsewhere:5:oldcopy'];
+    check((int) $copy->client_id === 2 && near($copy->amount, 0) && $copy->data['links'][0]['href'] === 'clientsservices.php?userid=2&id=6'
+        && strpos($copy->data['reasons'][1], 'this domain with username newcopy on web7') !== false && strpos(implode(' ', $copy->data['reasons']), 'old copy') !== false,
+        'it names the client and the live service, counts no lost money, and says it may be an old copy');
+    check(strpos($elsewhere['srv_billed_elsewhere:5:samename']->data['reasons'][1], 'this username with another domain (second.example.com) on web7') !== false, 'the same username with another domain is named as such');
+    check(isset($unbilled['srv_unbilled:5:guard1']), 'a live service that pays for its own account on the machine does not cover a second account with its domain');
+    check(isset(BiFindings::KINDS['srv_billed_elsewhere']) && BiFindings::KINDS['srv_billed_elsewhere'][0] === 'server', 'the new kind has a title and a next step in the same group');
     $away = $after['srv_after_cancel:5:twinaway'];
     check((int) $away->client_id === 3 && near($away->amount, 12) && $away->data['links'][0]['href'] === 'clientsservices.php?userid=3&id=4' && strpos($away->data['reasons'][0], 'Terminated') !== false,
         'it names the client, the monthly value and the service, not "nobody is billed"');

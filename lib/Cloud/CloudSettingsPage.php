@@ -234,6 +234,8 @@ class CloudSettingsPage
         require_once dirname(__DIR__) . '/ContextEngine.php';
         $st = \SahdevCloud\Lib\ContextEngine::stats(30);
         $v2 = $st['engine'] === \SahdevCloud\Lib\ContextEngine::V2;
+        // Sahdev Cloud names the engines ACE 1 to 4. ACE 3 and 4 run on Engine 2 here; only ACE 4 (client memory) is told to WHMCS.
+        $ace4 = $v2 && \SahdevCloud\Lib\ContextEngine::hasClientMemory();
         $tokens = function (int $chars) { return number_format((int) round($chars / 4)); };
         $rows = '';
         if ($st['ticket']) {
@@ -252,8 +254,10 @@ class CloudSettingsPage
                 . ($m['oldest'] !== '' ? ' (oldest from ' . $esc(substr($m['oldest'], 0, 10)) . ')' : '') . ', ' . ($st['scope'] === 'contact' ? 'per person' : 'per client account') . '.</td></tr>';
         }
 
-        return '<div class="sdv-card"><div class="sdv-card-header"><h3 class="sdv-card-title">Context Engine</h3><span class="label label-' . ($v2 ? 'success">Engine 2 on' : 'default">Engine 1 on') . '</span></div><div class="sdv-card-body">'
-            . '<p>What the AI reads about tickets and live chats, last 30 days. Change the engine, how long memory is kept and whose conversations it holds in Sahdev Cloud: Settings &gt; Privacy &amp; AI context.</p>'
+        return '<div class="sdv-card"><div class="sdv-card-header"><h3 class="sdv-card-title">Context Engine</h3><span class="label label-' . ($ace4 ? 'success">ACE 4 on' : ($v2 ? 'success">Engine 2 on' : 'default">Engine 1 on')) . '</span></div><div class="sdv-card-body">'
+            . '<p>What the AI reads about tickets and live chats, last 30 days. Change the engine, how long memory is kept and whose conversations it holds in Sahdev Cloud: Settings &gt; Privacy &amp; AI context.'
+            . ($ace4 ? ' ACE 4 is Engine 2 in WHMCS, plus client memory and a picking step in Sahdev Cloud, so the rows below still say Engine 2.'
+                : ($v2 ? ' ACE 3 in Sahdev Cloud also shows as Engine 2 here: its extra step runs in Sahdev Cloud.' : '')) . '</p>'
             . ($rows !== '' ? '<div class="table-responsive"><table class="table">' . $rows . '</table></div>'
                 : '<p class="text-muted">' . ($v2 ? 'No numbers yet. They appear after the next AI request.' : 'Engine 1 does not measure this. Turn on Engine 2 to compare.') . '</p>')
             . '</div></div>';
