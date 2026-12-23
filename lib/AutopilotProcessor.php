@@ -578,6 +578,16 @@ class AutopilotProcessor
                 $this->problems = $seen['problems'];
                 $this->detail += ['reply_problems' => $seen['problems']];
             }
+            // Cloud left out or replaced a sentence: staff get all of what the AI wrote, with what to check. Never sent by itself.
+            $original = trim((string) ($result['original'] ?? ''));
+            if ($original !== '') {
+                $reply = $original;
+                $flags = array_map('strval', (array) ($result['problems'] ?? [])) ?: ['Sahdev held this reply back.'];
+                $this->problems = array_merge($this->problems, $flags);
+                $this->detail['reply_problems'] = $this->problems;
+                // logPayload: log() cuts at 2000 bytes, and this is the record of what was written.
+                ModuleLogger::logPayload('Autopilot.Flagged', FixAgent::redact("Held for staff:\n- " . implode("\n- ", $flags) . "\n\nThe whole reply:\n" . $original), $ticketId);
+            }
             if ($this->abuse !== '') {
                 $this->problems[] = 'Possible misuse of Sahdev, see the note for senior staff.'; // never sent by itself
             }

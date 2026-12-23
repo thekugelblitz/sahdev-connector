@@ -21,7 +21,7 @@ namespace SahdevCloud\Lib\Cloud {
 }
 namespace SahdevCloud\Lib {
     function time() { return $GLOBALS['now'] ?? \time(); }
-    class ModuleLogger { public static function log(...$a) {} public static function debug(...$a) {} public static function error(...$a) { throw new \RuntimeException(json_encode($a)); } }
+    class ModuleLogger { public static $logged = []; public static function log(...$a) {} public static function logPayload(...$a) { self::$logged[] = $a; } public static function debug(...$a) {} public static function error(...$a) { throw new \RuntimeException(json_encode($a)); } }
     class FixAgent { public static function redact($t) { return str_replace('FAKEFAKEFAKE', '[hidden]', $t); } }
     class TicketAgent
     {
@@ -405,6 +405,24 @@ namespace {
     }
     check($told === [8, 8], 'only active Full Administrators are alerted: ' . json_encode($told));
     $agent::$abuse = '';
+
+    // 6.10.46: a reply that Cloud had to change comes to staff whole, with the sentences to check, and is never sent.
+    $said = "The 500 error is fixed.\n\n1. Open index.php.";
+    CloudProvider::$answer = ['reply' => 'Our support team needs to handle this.', 'handover' => true, 'original' => $said, 'problems' => ['"The 500 error is fixed.": says that work was done.']];
+    foreach ([[true, false], [true, true]] as $how) {
+        \SahdevCloud\Lib\ModuleLogger::$logged = [];
+        $id = $ticket('guide');
+        $r = $force($id, ...$how);
+        $notes = Capsule::table('tblticketnotes')->where('ticketid', $id)->orderBy('id')->pluck('message')->all();
+        check(empty($r['sent']) && !$replies($id) && count($notes) === 2 && \SahdevCloud\Lib\AutopilotDrafts::body($notes[0]) === $said && strpos($notes[1], '"The 500 error is fixed.": says that work was done.') !== false, 'a changed reply: staff get all of it and what to check, nothing is sent: ' . json_encode([$r, $notes]));
+        $kept = array_values(array_filter(\SahdevCloud\Lib\ModuleLogger::$logged, function ($l) { return $l[0] === 'Autopilot.Flagged'; }));
+        check(count($kept) === 1 && strpos($kept[0][1], $said) !== false && $kept[0][2] === $id, 'and the whole reply is in the log');
+    }
+    $close();
+    $id = $ticket('guide');
+    $run(0, ['autopilot_agent' => 1]);
+    check(!$replies($id) && $status($id) === 'Reply-Drafting', 'Draft Mode off: it is held too: ' . $status($id));
+    $close();
 
     // 6.10.41: staff get what was found, before the draft, so that the draft can still be sent from the phone.
     $agent::$detail = ['findings' => "CAUSE: line 3 is wrong.\nFIX: remove it. FAKEFAKEFAKE"];
