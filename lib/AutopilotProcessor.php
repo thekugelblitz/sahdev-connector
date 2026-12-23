@@ -36,7 +36,7 @@ if (file_exists($toolsSvcPath)) {
  */
 class AutopilotProcessor
 {
-    /** Tickets Autopilot may answer, until an admin adds statuses (autopilot_statuses). */
+    /** WHMCS's own statuses for a ticket that waits for an answer. Every other status is found by automaticStatuses(). */
     const OPEN_STATUSES = ['Open', 'Customer-Reply', 'Awaiting Reply', 'In Progress'];
     /** No new ticket is started after this many seconds, so one run never runs into the next. */
     const RUN_BUDGET_SEC = 240;
@@ -319,6 +319,12 @@ class AutopilotProcessor
         $closedStatuses = ['Closed', 'On Hold'];
         if (in_array($ticket->status, $closedStatuses, true)) {
             $this->logAttempt($ticketId, 'skipped', 'ticket_closed', null, $ticket->lastreply);
+            return 'skipped';
+        }
+
+        // A colleague who moved the ticket to a status by hand has it. A WHMCS rule that moved it has not.
+        if ($this->movedByColleague($ticketId, (string) $ticket->status)) {
+            $this->logAttempt($ticketId, 'skipped', 'status_by_colleague', null, $ticket->lastreply);
             return 'skipped';
         }
 
@@ -819,7 +825,7 @@ class AutopilotProcessor
     public static function selectableStatuses(string $setting): array
     {
         $never = $setting === 'autopilot_status_reply'
-            ? array_merge(self::openStatuses(), ['Answered', 'Closed', 'Reply-Drafting'])
+            ? array_merge(self::OPEN_STATUSES, array_keys(self::savedStatuses(null), true, true), ['Answered', 'Closed', 'Reply-Drafting'])
             : ['Answered', 'Closed', 'Reply-Drafting'];
         $out = [];
         foreach (Capsule::table('tblticketstatuses')->orderBy('sortorder')->get() as $row) {
@@ -831,8 +837,54 @@ class AutopilotProcessor
         return $out;
     }
 
-    /** The statuses Autopilot answers: the built-in ones and those an admin added on the Autopilot page. */
+    /**
+     * The statuses Autopilot answers: WHMCS's own open ones, those this WHMCS itself uses for tickets that wait
+     * for an answer, and what an admin changed on the Autopilot page.
+     */
     public static function openStatuses(?array $settings = null): array
+    {
+        $saved = self::savedStatuses($settings);
+        $auto = array_diff(self::automaticStatuses($settings), array_keys($saved, false, true));
+
+        return array_values(array_unique(array_merge(self::OPEN_STATUSES, $auto, array_diff(array_keys($saved, true, true), self::NEVER_ANSWERED))));
+    }
+
+    /**
+     * Read from this WHMCS, no names in code: a status counts when WHMCS shows it under "Awaiting Reply", or when an
+     * escalation rule moves waiting tickets to it. Not the statuses that Autopilot itself gives a ticket.
+     */
+    public static function automaticStatuses(?array $settings = null): array
+    {
+        try {
+            $own = $settings ?? (array) Capsule::table('tblsahdevcli_settings')->first();
+            $never = array_merge(self::OPEN_STATUSES, self::NEVER_ANSWERED, [(string) ($own['autopilot_status_handover'] ?? ''), (string) ($own['autopilot_status_reply'] ?? '')]);
+            $rows = Capsule::table('tblticketstatuses')->orderBy('sortorder')->get();
+        } catch (\Throwable $e) {
+            return []; // the built-in statuses still work
+        }
+        $waiting = self::OPEN_STATUSES;
+        foreach ($rows as $row) {
+            if (!empty($row->showawaiting)) $waiting[] = (string) $row->title;
+        }
+        $byRule = [];
+        try {
+            foreach (Capsule::table('tblticketescalations')->get(['statuses', 'newstatus']) as $rule) {
+                if (array_intersect(array_map('trim', explode(',', (string) $rule->statuses)), $waiting)) $byRule[] = (string) $rule->newstatus;
+            }
+        } catch (\Throwable $e) {
+            // no rules to read: the "Awaiting Reply" mark decides alone
+        }
+        $out = [];
+        foreach ($rows as $row) {
+            $title = (string) $row->title;
+            if (!in_array($title, $never, true) && (in_array($title, $waiting, true) || (!empty($row->showactive) && in_array($title, $byRule, true)))) $out[] = $title;
+        }
+
+        return $out;
+    }
+
+    /** What an admin set by hand, as status => answer it or not. 6.10.23 saved a plain list of the added ones. */
+    private static function savedStatuses(?array $settings): array
     {
         try {
             $raw = $settings === null || !array_key_exists('autopilot_statuses', $settings)
@@ -840,10 +892,44 @@ class AutopilotProcessor
         } catch (\Throwable $e) {
             $raw = null; // column not added yet
         }
-        $more = json_decode((string) $raw, true);
-        $more = is_array($more) ? array_filter($more, 'is_string') : [];
+        $out = [];
+        foreach ((array) json_decode((string) $raw, true) as $key => $value) {
+            if (is_string($value)) $out[$value] = true;
+            elseif (is_bool($value)) $out[(string) $key] = $value;
+        }
 
-        return array_values(array_unique(array_merge(self::OPEN_STATUSES, array_diff($more, self::NEVER_ANSWERED))));
+        return $out;
+    }
+
+    /** The value to save for the ticked boxes: only what differs from the automatic choice, so a new rule or status still counts. */
+    public static function statusesToSave(array $settings, array $ticked): ?string
+    {
+        $auto = self::automaticStatuses($settings);
+        $out = [];
+        foreach (array_keys(self::statusChoices($settings)) as $title) {
+            $on = in_array((string) $title, $ticked, true);
+            if ($on !== in_array((string) $title, $auto, true)) $out[(string) $title] = $on;
+        }
+
+        return $out ? json_encode($out) : null;
+    }
+
+    /** WHMCS writes "Status changed to X (by Name)" for a person and nothing like it for an escalation rule. */
+    private function movedByColleague(int $ticketId, string $status): bool
+    {
+        // A status an admin ticked against the automatic choice is meant for Autopilot, whoever moves tickets there.
+        if (in_array($status, self::OPEN_STATUSES, true) || (self::savedStatuses($this->settings)[$status] ?? false)) return false;
+        try {
+            $moved = Capsule::table('tblticketlog')->where('tid', $ticketId)->orderBy('id', 'desc')->limit(100)->get(['date', 'action'])
+                ->first(function ($r) use ($status) { return strpos((string) $r->action, "Status changed to {$status} (by ") === 0; });
+            if (!$moved) return false;
+            $asked = Capsule::table('tblticketreplies')->where('tid', $ticketId)->where(function ($q) { $q->whereNull('admin')->orWhere('admin', ''); })->max('date')
+                ?: Capsule::table('tbltickets')->where('id', $ticketId)->value('date');
+
+            return (string) $moved->date >= (string) $asked; // moved after the customer's last message
+        } catch (\Throwable $e) {
+            return false; // no ticket log to read
+        }
     }
 
     /** WHMCS statuses an admin may add: true for the chosen ones. Not those that Autopilot itself gives a ticket. */
@@ -892,7 +978,7 @@ class AutopilotProcessor
             return $status === 'Answered' || $status === 'Closed' ? 'Your team handled it first (' . $status . ')'
                 : 'Moved to "' . $status . '", a status Autopilot does not answer. Tick it under "Tickets Autopilot answers" if it should.';
         }
-        $words = ['staff_replied_last' => 'Your team wrote last; waiting for the customer', 'has_admin_reply' => 'Your team already replied',
+        $words = ['status_by_colleague' => 'A colleague moved this ticket to its status', 'staff_replied_last' => 'Your team wrote last; waiting for the customer', 'has_admin_reply' => 'Your team already replied',
             'dept_not_in_allowlist' => 'This department is not chosen for Autopilot', 'dept_blocked' => 'This department is blocked for Autopilot',
             'handover' => 'Handed over to your team', 'check_failed' => 'Held for your team: the reply did not pass the check'];
 

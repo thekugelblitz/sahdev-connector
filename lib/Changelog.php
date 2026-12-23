@@ -13,6 +13,10 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.10.25', 'date' => '2026-12-23', 'title' => 'Autopilot understands your own ticket statuses', 'changes' => [
+            ['new', 'Autopilot now reads from your WHMCS which statuses mean "this ticket waits for us": every status you show under Awaiting Reply and every status your escalation rules move waiting tickets to. It works with any names, and a status or rule you add later counts by itself. You can still make an exception under Autopilot.'],
+            ['improved', 'When a colleague moves a ticket to such a status by hand, Autopilot leaves the ticket to them. The log says so.'],
+        ]],
         ['version' => '6.10.24', 'date' => '2026-12-23', 'title' => 'Business: right numbers in every currency, and money to act on', 'changes' => [
             ['new', 'Workspace > Business replaces Organization Intelligence. Recurring revenue now counts services, addons and domains, and each currency is turned into your main one at the rate of its own day. A moved exchange rate no longer looks like growth or loss.'],
             ['new', 'Look at the same numbers in three ways: at actual rates, at one fixed rate, or each currency by itself. Press "Why?" on a number to see what changed it: new clients, upgrades, downgrades, lost clients, and the exchange rate as a step of its own. History starts on the day you update, and trends fill in day by day.'],
