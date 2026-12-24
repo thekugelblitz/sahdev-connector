@@ -832,21 +832,27 @@ class AccountGateway
         return self::send($acct, $module, $func, $params, $stop, true);
     }
 
+    /** The names of Sahdev's own cPanel keys: "{Company}-Sahdev-Staff-...", before 6.10.57 "sahdev-mcp-...". */
+    const KEY_NAME = '/^(sahdev-mcp-|([A-Za-z0-9-]{1,20}-)?Sahdev-Staff-)[a-z0-9-]{4,40}$/D';
+
     /**
-     * 6.9.81: makes or revokes the account's own cPanel API key for MCP connectors (McpBinding). Only these two
+     * 6.9.81: makes, lists or revokes the account's own cPanel API key for MCP connectors (McpBinding). Only these three
      * functions, as the account's user: a key made here works on this one account and stops by itself at
      * $expiresAt. Never logged: the answer holds the key.
      *
      * @return array uapi()'s shape; for "create", data.token is the new key
      */
-    public static function accountKey(array $acct, string $op, string $name, int $expiresAt = 0, float $stop = 0): array
+    public static function accountKey(array $acct, string $op, string $name, int $expiresAt = 0, float $stop = 0, bool $readOnly = false): array
     {
-        if (!preg_match('/^sahdev-mcp-[a-z0-9-]{4,40}$/D', $name) || !in_array($op, ['create', 'revoke'], true) || ($op === 'create' && $expiresAt <= time())) {
+        if ($op === 'list') {
+            return self::send($acct, 'Tokens', 'list', [], $stop, false);
+        }
+        if (!preg_match(self::KEY_NAME, $name) || !in_array($op, ['create', 'revoke'], true) || ($op === 'create' && $expiresAt <= time())) {
             return ['ok' => false, 'data' => null, 'error' => 'Not an allowed key request', 'stage' => 'refused'];
         }
 
         return $op === 'create'
-            ? self::send($acct, 'Tokens', 'create_full_access', ['name' => $name, 'expires_at' => $expiresAt], $stop, true)
+            ? self::send($acct, 'Tokens', 'create_full_access', ['name' => $name, 'expires_at' => $expiresAt] + ($readOnly ? ['readonly' => 1] : []), $stop, true)
             : self::send($acct, 'Tokens', 'revoke', ['name' => $name], $stop, true);
     }
 

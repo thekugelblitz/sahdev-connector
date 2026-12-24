@@ -44,8 +44,20 @@ McpBinding::$accounts = function ($id) use ($accounts) { return $accounts[$id] ?
 
 // cPanel keys and Cloud, faked.
 $keys = [];
-McpBinding::$keyMaker = function ($acct, $op, $name, $expires) use (&$keys) {
+$ro = [];
+$listed = [];
+$noReadOnly = false;
+McpBinding::$keyMaker = function ($acct, $op, $name, $expires, $readOnly = false) use (&$keys, &$ro, &$listed, &$noReadOnly) {
+    if ($op === 'list') {
+        return ['ok' => $listed !== null, 'data' => $listed, 'error' => '', 'stage' => ''];
+    }
+    if ($readOnly && $noReadOnly) {
+        return ['ok' => false, 'data' => null, 'error' => 'Unknown argument', 'stage' => 'cpanel'];
+    }
     $keys[] = [$op, $acct['cp_user'], $name, $expires];
+    if ($op === 'create') {
+        $ro[] = $readOnly;
+    }
 
     return $op === 'create' ? ['ok' => true, 'data' => ['token' => 'CPKEY' . str_repeat('x', 20)], 'error' => '', 'stage' => ''] : ['ok' => true, 'data' => null, 'error' => '', 'stage' => ''];
 };
@@ -162,6 +174,9 @@ check($r['success'] === false && strpos($r['error'], 'your role') !== false && c
 check(strpos(McpTools::definitions('copilot', $looker)[0]['function']['description'], 'may change things') === false, 'without that permission no account is offered as changeable');
 $r = McpTools::run('copilot', McpTools::CALL, ['service_id' => 42, 'tool' => 'cpanel_lang_php_php_set_vhost_versions', 'arguments' => ['vhost' => 'shop.example.test']], 'x', $ctx);
 check($r['success'] && strpos($r['undo'], '48 hours') !== false && count($sent) === 2, 'a full server\'s account may change things, with undo');
+$shop = array_values(array_filter($keys, function ($k) { return $k[1] === 'shopuser'; })); // account 43 has its own key
+check($ro === [true, true, false] && count($shop) === 3 && $shop[2] === ['revoke', 'shopuser', $shop[0][2], 0] && $shop[1][3] <= time() + 3600, 'looks use a read-only key; the change gets a full one for an hour and the read-only one goes');
+check(preg_match(AccountGateway::KEY_NAME, $keys[0][2]) === 1 && strpos($keys[0][2], 'Sahdev-Staff-') !== false && strlen($keys[0][2]) <= 50, 'the key names Sahdev staff: ' . $keys[0][2]);
 
 // An expired key: refused before it ran, so a new key and one retry.
 $answer = function ($fields) { return $fields['connection_id'] === 112 && !isset($GLOBALS['renewed']) ? ['code' => 409, 'json' => ['status' => 'error', 'code' => 'expired', 'message' => 'expired']] : ['code' => 200, 'json' => ['status' => 'success', 'action' => ['id' => 9, 'outcome' => 'done', 'result' => [], 'error' => null, 'reversible' => false]]]; };
@@ -185,7 +200,24 @@ check($r['success'] === false && strpos($r['error'], 'paid add-on') !== false &&
 // The cron sweep revokes keys that ran out.
 Capsule::$rows['tblsahdevcli_mcp_bindings'] = [['id' => 1, 'service_id' => 42, 'connection_id' => 112, 'token_name' => 'sahdev-mcp-oldkey1', 'rules_hash' => '', 'expires_at' => date('Y-m-d H:i:s', time() - 60)]];
 $before = count($keys);
-check(McpBinding::sweep() === 1 && $keys[$before] === ['revoke', 'shopuser', 'sahdev-mcp-oldkey1', 0] && Capsule::$rows['tblsahdevcli_mcp_bindings'][0]['token_name'] === '', 'cron revokes an expired key');
+$listed = null;
+check(McpBinding::sweep() === 0 && count($keys) === $before && Capsule::$rows['tblsahdevcli_mcp_bindings'][0]['token_name'] === 'sahdev-mcp-oldkey1', 'a server that does not answer is tried again');
+$listed = [['name' => 'sahdev-mcp-oldkey1', 'expires_at' => time() - 60], ['name' => 'Acme-Sahdev-Staff-lost1', 'expires_at' => time() - 9000],
+    ['name' => 'Acme-Sahdev-Staff-live1', 'expires_at' => time() + 900], ['name' => 'my-own-token', 'expires_at' => time() - 60]];
+check(McpBinding::sweep() === 1 && array_column(array_slice($keys, $before), 2) === ['sahdev-mcp-oldkey1', 'Acme-Sahdev-Staff-lost1'] && Capsule::$rows['tblsahdevcli_mcp_bindings'][0]['token_name'] === '', 'cron deletes our expired keys, also a lost one, and no other');
+$listed = [];
+
+// The company's name is in the key, and a cPanel without read-only keys gets a full one, as before.
+fresh(['mcp_tools_enabled' => 1, 'mcp_servers_json' => $conf]);
+Capsule::$rows['tblsahdevcli_mcp_bindings'] = [];
+Capsule::$rows['tblconfiguration'] = [['setting' => 'CompanyName', 'value' => 'Kr&uuml;ger &amp; Sons Web Hosting Ltd.']];
+$bindAnswer = function ($fields) { return ['code' => 200, 'json' => ['status' => 'success', 'connection_id' => 112]]; };
+$noReadOnly = true;
+[$before, $made] = [count($keys), count($ro)];
+McpBinding::connection(42, 5);
+McpBinding::connection(42, 5, false, '', null, true);
+check(count($keys) === $before + 1 && array_slice($ro, $made) === [false] && preg_match('/^Kr-ger-Sons-Web-Host-Sahdev-Staff-[0-9a-f]{16}$/D', $keys[$before][2]) === 1, 'company name, and one full key when read-only is not known: ' . $keys[$before][2]);
+$noReadOnly = false;
 
 // Rules: a "looks only" template forces safe; fixed blocks are always there.
 fresh(['mcp_templates_json' => json_encode(['templates' => McpServers::READY])]);

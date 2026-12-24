@@ -12,7 +12,9 @@ if (!defined('WHMCS')) {
  * a cPanel API key for that account (AccountGateway::accountKey) that stops working by itself after
  * mcp_token_hours, and binds it in Sahdev Cloud (POST /api/v1/mcp/bind), which passes it to the MCP and keeps none.
  * A key is reused while it has more than 10 minutes left, then replaced; the old one is revoked. The cron run
- * revokes keys that ran out as a second guard. Nothing here is stored but the key's name and when it ends.
+ * deletes keys that ran out: cPanel stops them but keeps them in the account's list.
+ * 6.10.57: the key is read-only (cPanel refuses changes made with it) until an approved change needs a full one,
+ * which lasts one hour. Nothing here is stored but the key's name and when it ends.
  */
 class McpBinding
 {
@@ -21,7 +23,10 @@ class McpBinding
     /** A key with less than this left is replaced before use. */
     const MARGIN = 600;
 
-    /** Test seams: callable(array $acct, string $op, string $name, int $expiresAt): array (AccountGateway::accountKey's shape); callable(array $fields): array ['code', 'json']. */
+    /** Added to rules_hash when the bound key is read-only. */
+    const READ_ONLY = 'r';
+
+    /** Test seams: callable(array $acct, string $op, string $name, int $expiresAt, bool $readOnly): array (AccountGateway::accountKey's shape); callable(array $fields): array ['code', 'json']. */
     public static $keyMaker = null;
     public static $binder = null;
 
@@ -49,8 +54,9 @@ class McpBinding
     /**
      * The Cloud connection id for this service's account, binding it first if needed. Throws with a message staff can
      * read when the account may not be used (server off, role not allowed, not cPanel) or binding failed.
+     * $full: an approved change, undo or redo follows; everything else gets a read-only key.
      */
-    public static function connection(int $serviceId, int $adminId, bool $renew = false, string $cpUser = '', ?array $server = null): int
+    public static function connection(int $serviceId, int $adminId, bool $renew = false, string $cpUser = '', ?array $server = null, bool $full = false): int
     {
         $acct = self::account($serviceId, $cpUser);
         if (!$acct) {
@@ -62,14 +68,18 @@ class McpBinding
             throw new \RuntimeException('MCP connectors are not turned on for this server, or not for your staff role (WHMCS > MCP connectors).');
         }
         $row = Capsule::table(self::TABLE)->where('service_id', $serviceId)->where('cp_user', (string) $acct['cp_user'])->first();
-        if (!$renew && $row && (int) $row->connection_id > 0 && strtotime((string) $row->expires_at) > time() + self::MARGIN && (string) $row->rules_hash === self::rulesHash($server)) {
+        $fits = [self::rulesHash($server)]; // a full key also reads
+        if (!$full) {
+            $fits[] = $fits[0] . self::READ_ONLY;
+        }
+        if (!$renew && $row && (int) $row->connection_id > 0 && strtotime((string) $row->expires_at) > time() + self::MARGIN && in_array((string) $row->rules_hash, $fits, true)) {
             return (int) $row->connection_id;
         }
 
-        return self::bind($acct, $server, $row);
+        return self::bind($acct, $server, $row, $full);
     }
 
-    /** Cron: revokes keys that ran out (cPanel already stops them; this makes sure, and keeps the account's key list short). */
+    /** Cron: deletes keys that ran out. A server that does not answer is tried again on the next runs, for a week. */
     public static function sweep(): int
     {
         $done = 0;
@@ -80,8 +90,8 @@ class McpBinding
         }
         foreach ($rows as $row) {
             $acct = self::account((int) $row->service_id, (string) ($row->cp_user ?? ''));
-            if ($acct) {
-                self::key($acct, 'revoke', (string) $row->token_name);
+            if ($acct && !self::clean($acct, (string) $row->token_name) && strtotime((string) $row->expires_at) > time() - 7 * 86400) {
+                continue;
             }
             Capsule::table(self::TABLE)->where('id', $row->id)->update(['token_name' => '', 'updated_at' => date('Y-m-d H:i:s')]);
             $done++;
@@ -90,12 +100,46 @@ class McpBinding
         return $done;
     }
 
-    private static function bind(array $acct, array $server, $row): int
+    /** Deletes the account's keys of Sahdev that ran out, and $name. False when one may still be there. */
+    private static function clean(array $acct, string $name): bool
     {
-        $hours = max(1, min(24, (int) (self::settings()['mcp_token_hours'] ?? 2)));
+        $list = self::key($acct, 'list', '');
+        $ok = !empty($list['ok']);
+        foreach ((array) ($list['data'] ?? []) as $t) {
+            $t = (array) $t;
+            $ends = (int) ($t['expires_at'] ?? 0);
+            if (preg_match(AccountGateway::KEY_NAME, (string) ($t['name'] ?? '')) && ($t['name'] === $name || ($ends > 0 && $ends <= time()))) {
+                $ok = !empty(self::key($acct, 'revoke', (string) $t['name'])['ok']) && $ok;
+            }
+        }
+
+        return $ok;
+    }
+
+    /** "{Company}-Sahdev-Staff-" and 16 random characters: the client sees whose key it is. cPanel allows 50 characters. */
+    private static function keyName(): string
+    {
+        try {
+            $company = html_entity_decode((string) Capsule::table('tblconfiguration')->where('setting', 'CompanyName')->value('value'), ENT_QUOTES);
+        } catch (\Throwable $e) {
+            $company = '';
+        }
+        $company = trim(substr(trim((string) preg_replace('/[^A-Za-z0-9]+/', '-', $company), '-'), 0, 20), '-');
+
+        return ($company !== '' ? $company . '-' : '') . 'Sahdev-Staff-' . bin2hex(random_bytes(8));
+    }
+
+    private static function bind(array $acct, array $server, $row, bool $full): int
+    {
+        $hours = $full ? 1 : max(1, min(24, (int) (self::settings()['mcp_token_hours'] ?? 2)));
         $expires = time() + $hours * 3600;
-        $name = 'sahdev-mcp-' . substr(bin2hex(random_bytes(8)), 0, 16);
-        $made = self::key($acct, 'create', $name, $expires);
+        $name = self::keyName();
+        $made = self::key($acct, 'create', $name, $expires, !$full);
+        if (!$full && empty($made['ok']) && ($made['stage'] ?? '') === 'cpanel') {
+            // A cPanel that does not know read-only keys: a full one, as before 6.10.57.
+            $full = true;
+            $made = self::key($acct, 'create', $name, $expires);
+        }
         $token = is_array($made['data'] ?? null) ? (string) ($made['data']['token'] ?? '') : '';
         if (empty($made['ok']) || $token === '') {
             throw new \RuntimeException('cPanel did not make a key for this account: ' . ($made['error'] ?? 'no key in its answer') . '.');
@@ -119,7 +163,7 @@ class McpBinding
         $old = $row ? (string) $row->token_name : '';
         $now = date('Y-m-d H:i:s');
         $values = ['connection_id' => (int) $json['connection_id'], 'token_name' => $name, 'expires_at' => date('Y-m-d H:i:s', $expires),
-            'rules_hash' => self::rulesHash($server), 'updated_at' => $now];
+            'rules_hash' => self::rulesHash($server) . ($full ? '' : self::READ_ONLY), 'updated_at' => $now];
         if ($row) {
             Capsule::table(self::TABLE)->where('id', $row->id)->update($values);
         } else {
@@ -138,9 +182,9 @@ class McpBinding
         return substr(hash('sha256', (string) json_encode(McpServers::rules($server))), 0, 16);
     }
 
-    private static function key(array $acct, string $op, string $name, int $expires = 0): array
+    private static function key(array $acct, string $op, string $name, int $expires = 0, bool $readOnly = false): array
     {
-        return self::$keyMaker ? call_user_func(self::$keyMaker, $acct, $op, $name, $expires) : AccountGateway::accountKey($acct, $op, $name, $expires, microtime(true) + 20);
+        return self::$keyMaker ? call_user_func(self::$keyMaker, $acct, $op, $name, $expires, $readOnly) : AccountGateway::accountKey($acct, $op, $name, $expires, microtime(true) + 20, $readOnly);
     }
 
     private static function cloud(): Cloud\CloudProvider
