@@ -13,6 +13,9 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.10.49', 'date' => '2026-12-24', 'title' => 'Hosting Changes fits a narrow window', 'changes' => [
+            ['fixed', 'Under Workspace menu > Hosting Changes, the list no longer makes the whole page scroll sideways on a narrow window. Only the table itself scrolls.'],
+        ]],
         ['version' => '6.10.48', 'date' => '2026-12-24', 'title' => 'Customer memory works again after a chat with an emoji', 'changes' => [
             ['fixed', 'One live chat with an emoji could stop the job that writes short summaries of tickets and chats, so newer conversations got none. An emoji no longer stops it, and the missing summaries are written by themselves.'],
             ['improved', 'When a single conversation cannot be saved, the others are still done and the activity log names the one that failed.'],
