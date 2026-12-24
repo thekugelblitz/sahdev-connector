@@ -87,6 +87,7 @@ map_tests() {
   esac
   case "$f" in
     lib/AutoResolve.php|lib/AccountProposals*.php) add test_auto_resolve.php ;;
+    docs/saas/contracts/settings-registry.json|scripts/settings_ui_build.php) add test_sahdev_chat_styles.php ;;
   esac
   case "$f" in
     lib/AutoResolve.php|lib/AutopilotProcessor.php|lib/TicketAgent.php|lib/ProductDomainCatalogService.php|lib/CronProcessor.php) add test_ticket_agent.php test_autopilot_handover.php test_autopilot_draft_default.php ;;
