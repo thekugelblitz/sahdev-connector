@@ -1029,7 +1029,7 @@ $allowedActions = [
     'save_canned_response', 'save_kb_article', 'get_analytics', 'get_ticket_insights',
     'trigger_cron_run', 'get_insights_queue', 'analyze_single_insight', 'test_whmcs_cron_http',
     'run_tools_for_ticket', 'get_tools_ticket_status', 'run_tools_queue', 'get_tools_operations', 'get_diagnostic_method',
-    'run_manual_tool', 'autopilot_test_run', 'set_ui_theme', 'set_theme_mode', 'get_header_server_widget', 'snooze_cloud_banner', 'refresh_cloud_balance',
+    'run_manual_tool', 'autopilot_test_run', 'auto_resolve_switch', 'set_ui_theme', 'set_theme_mode', 'get_header_server_widget', 'snooze_cloud_banner', 'refresh_cloud_balance',
     'server_sso',
     // Sahdev 3.2 Organization Assistant: Copilot, Safe Ops, Chat, Metrics
     'copilot_send_message', 'copilot_stream', 'copilot_execute_op', 'copilot_rollback_op',
@@ -1257,6 +1257,7 @@ $excludeReplyIds = \SahdevCloud\Lib\DraftRefine::excluded($_POST['exclude_messag
         'get_tools_operations'        => \SahdevCloud\Lib\PermissionService::PERM_TOOLS_EXECUTE,
         'run_manual_tool'             => \SahdevCloud\Lib\PermissionService::PERM_TOOLS_EXECUTE,
         'autopilot_test_run'          => \SahdevCloud\Lib\PermissionService::PERM_SETTINGS_MANAGE,
+        'auto_resolve_switch'         => \SahdevCloud\Lib\PermissionService::PERM_TICKET_AI,
         'trigger_cron_run'            => \SahdevCloud\Lib\PermissionService::PERM_SETTINGS_MANAGE,
         'test_whmcs_cron_http'        => \SahdevCloud\Lib\PermissionService::PERM_SETTINGS_MANAGE,
         'analyze_single_insight'      => \SahdevCloud\Lib\PermissionService::PERM_TICKET_AI,
@@ -1855,6 +1856,9 @@ try {
             $autopilot = new \SahdevCloud\Lib\AutopilotProcessor($settingsArray);
             $response = $autopilot->runForceTicket($forceTicketId, $bypassSafety, ($_POST['send_live'] ?? '') === '1');
         }
+    } elseif ($action === 'auto_resolve_switch') {
+        $note = \SahdevCloud\Lib\AutoResolve::byStaff(\WHMCS\Database\Capsule::table('tbltickets')->where('id', (int) ($_POST['ticket_id'] ?? 0))->first(), (int) $adminId, ($_POST['on'] ?? '') === '1');
+        $response = ['status' => in_array($note, ['on', 'off'], true) ? 'success' : 'error', 'message' => \SahdevCloud\Lib\AutoResolve::NOTES[$note]];
     } elseif ($action === 'set_ui_theme') {
         // Quick-switch UI theme preference (classic / remastered)
         $theme = strtolower(trim((string) ($_POST['theme'] ?? '')));

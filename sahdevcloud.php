@@ -34,7 +34,7 @@ function sahdevcloud_config()
         // Default language
         'language' => 'english',
         // Version number
-        'version' => '6.10.49',
+        'version' => '6.10.50',
         'fields' => [
             // Settings are handled in a custom admin UI built in sahdevcloud_output,
             // but we can define standard WHMCS module settings here if we want them rendered automatically.
@@ -1003,6 +1003,10 @@ function sahdevcloud_activate()
             'autopilot_tag_skipped'       => ['boolean', 1],
             'autopilot_draft_mode'        => ['boolean', 1],
             'autopilot_display_name'      => ['string_col', null],
+            'autopilot_client_choice'     => ['boolean', 0],
+            'autopilot_choice_clients'    => ['text', null],
+            'autopilot_terms_url'         => ['text', null],
+            'autopilot_client_daily'      => ['integer', 5],
 
             'autopilot_cron_last_run_at'  => ['timestamp', null],
             'autopilot_cron_last_message' => ['text', null],
@@ -1060,6 +1064,10 @@ function sahdevcloud_activate()
             'autopilot_tag_skipped'       => ['boolean', 1],
             'autopilot_draft_mode'        => ['boolean', 1],
             'autopilot_display_name'      => ['string_col', null],
+            'autopilot_client_choice'     => ['boolean', 0],
+            'autopilot_choice_clients'    => ['text', null],
+            'autopilot_terms_url'         => ['text', null],
+            'autopilot_client_daily'      => ['integer', 5],
 
             'autopilot_cron_last_run_at'  => ['timestamp', null],
             'autopilot_cron_last_message' => ['text', null],
@@ -1383,6 +1391,14 @@ function sahdevcloud_clientarea($vars)
     // 6.10.9: a one-time code that links the client's Telegram or Discord account to the customer bot.
     if ($page === 'bots') {
         return \SahdevCloud\Lib\BotLinks::clientarea();
+    }
+    // 6.10.50: the client's switch in a ticket, and the terms it accepts (readable without login).
+    if ($page === 'ai-terms') {
+        return \SahdevCloud\Lib\AutoResolve::termsPage();
+    }
+    if ($page === 'autoresolve' && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
+        header('Location: ' . \SahdevCloud\Lib\AutoResolve::clientPost($_POST));
+        exit;
     }
     if ($page === 'access' || $page === 'approve' || $page === 'changes') {
         return \SahdevCloud\Lib\AccountProposalsPage::clientarea($page, (string) ($vars['modulelink'] ?? 'index.php?m=sahdevcloud'));

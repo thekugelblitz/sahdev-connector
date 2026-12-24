@@ -26,13 +26,13 @@ check(preg_match("/'autopilot_draft_mode'\s*=>\s*\['boolean', 1\]/", $admin) ===
 $registry = json_decode(file_get_contents($root . '/docs/saas/contracts/settings-registry.json'), true)['settings'];
 check($registry['autopilot_draft_mode']['default'] === true, 'Cloud registry default is draft');
 
-// The decision itself, taken from the source: absent or null = draft, only an explicit 0 replies.
+// The decision itself: absent or null = draft, only an explicit 0 replies. AutoResolve::maySend is the only place that reads it.
+require $root . '/lib/AutoResolve.php';
+$send = function ($s) { return \SahdevCloud\Lib\AutoResolve::maySend($s, 1); };
+check(!$send([]) && !$send(['autopilot_draft_mode' => null]) && !$send(['autopilot_draft_mode' => 1]) && $send(['autopilot_draft_mode' => 0]) && $send(['autopilot_draft_mode' => '0']), 'draft unless explicitly 0');
+check(substr_count($processor, 'autopilot_draft_mode') === 1, 'the processor does not decide on Draft Mode by itself');
 preg_match_all('/\$isDraftMode = (.+?);/', $processor, $m);
-check(count($m[1]) === 2, 'both posting paths found');
-foreach ($m[1] as $expr) {
-    $decide = eval('return function ($s) { $o = new class { public $settings; public function go() { return ' . $expr . '; } }; $o->settings = $s; return $o->go(); };');
-    check($decide([]) && $decide(['autopilot_draft_mode' => null]) && $decide(['autopilot_draft_mode' => 1]) && !$decide(['autopilot_draft_mode' => 0]) && !$decide(['autopilot_draft_mode' => '0']), 'draft unless explicitly 0');
-}
+check(count($m[1]) === 3 && count(preg_grep('/AutoResolve::maySend/', $m[1])) === 3, 'every posting path asks maySend');
 
 check(strpos($processor, 'Identity.Profile') === false, 'the admin record is not logged');
 $clean = \SahdevCloud\Lib\Cloud\CloudLogShipper::redactText('{"id":1,"password":"p1","passwordhash":"$2y$10$abc","authdata":"a1","firstname":"Ann"}');

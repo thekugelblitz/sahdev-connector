@@ -246,7 +246,7 @@ class AutopilotProcessor
         try {
             $this->showWorking($ticketId, $autopilotAdminId, true);
             // Build the reply text
-            $isDraftMode = !$send && !empty($this->settings['autopilot_draft_mode'] ?? 1); // missing setting = draft, never a public reply
+            $isDraftMode = !$send && !AutoResolve::maySend($this->settings, $ticketId);
             $replyText = $this->generateReply($ticketId, $ticket, !$isDraftMode, $changes);
 
             if (empty(trim($replyText))) {
@@ -498,7 +498,7 @@ class AutopilotProcessor
             return 'waiting';
         }
 
-        $isDraftMode = !empty($this->settings['autopilot_draft_mode'] ?? 1); // missing setting = draft, never a public reply
+        $isDraftMode = !AutoResolve::maySend($this->settings, $ticketId); // Draft Mode, or the client did not choose it
         $this->showWorking($ticketId, $autopilotAdminId, true);
         $replyText = $this->generateReply($ticketId, $ticket, !$isDraftMode);
 
@@ -516,6 +516,7 @@ class AutopilotProcessor
         }
 
         $tokensUsed = $this->lastTokens;
+        $isDraftMode = $isDraftMode || !AutoResolve::maySend($this->settings, $ticketId); // switched off meanwhile
 
         if ($isDraftMode || $this->problems) {
             // Draft Mode, or the reply did not pass its check: an internal admin note instead of a public reply
@@ -1005,7 +1006,10 @@ class AutopilotProcessor
 
     private function isHandedOver(int $ticketId): bool
     {
-        return Capsule::table('tblsahdevcli_autopilot_log')->where('ticket_id', $ticketId)->whereIn('skip_reason', ['handover', 'limit_reached'])->exists();
+        $q = Capsule::table('tblsahdevcli_autopilot_log')->where('ticket_id', $ticketId)->whereIn('skip_reason', ['handover', 'limit_reached']);
+        $again = AutoResolve::reopenedAt($ticketId); // staff gave the ticket back
+
+        return ($again === '' ? $q : $q->where('created_at', '>', $again))->exists();
     }
 
     /**
@@ -1203,7 +1207,7 @@ class AutopilotProcessor
     private function settleTicket(int $ticketId, bool $live): void
     {
         // Staff must act: Autopilot handed over, someone tried to misuse it, or a reply meant for the client was held back.
-        $held = $this->problems && empty($this->settings['autopilot_draft_mode'] ?? 1);
+        $held = $this->problems && AutoResolve::maySend($this->settings, $ticketId);
         if (!$this->lastHandover && $this->abuse === '' && !$held) {
             if ($live) {
                 $this->setTicketStatus($ticketId, $this->chosenStatus('autopilot_status_reply') ?: self::SOLVED); // without it WHMCS leaves "Answered"
@@ -1237,7 +1241,7 @@ class AutopilotProcessor
     }
 
     /** Replies and drafts Autopilot made by itself in this ticket. */
-    private function attempts(int $ticketId): int
+    public static function attempts(int $ticketId): int
     {
         return Capsule::table('tblsahdevcli_autopilot_log')->where('ticket_id', $ticketId)->whereIn('ai_decision', ['replied', 'drafted'])->where('counted', 1)
             ->where(function ($q) { $q->whereNull('skip_reason')->orWhere('skip_reason', '!=', 'manual_test'); })->count();
@@ -1251,7 +1255,7 @@ class AutopilotProcessor
         if (!$this->isHandedOver($ticketId)) {
             return 'skipped';
         }
-        $live = empty($this->settings['autopilot_draft_mode'] ?? 1);
+        $live = AutoResolve::maySend($this->settings, $ticketId);
         $this->steps = [];
         try {
             if ($live) {
@@ -1420,6 +1424,10 @@ class AutopilotProcessor
             'autopilot_cron_last_message'=> ['type' => 'string', 'default' => null, 'nullable' => true],
             'autopilot_draft_mode'       => ['type' => 'boolean', 'default' => 1],
             'autopilot_display_name'     => ['type' => 'string', 'default' => null, 'nullable' => true],
+            'autopilot_client_choice'    => ['type' => 'boolean', 'default' => 0],
+            'autopilot_choice_clients'   => ['type' => 'text', 'nullable' => true],
+            'autopilot_terms_url'        => ['type' => 'text', 'nullable' => true],
+            'autopilot_client_daily'     => ['type' => 'integer', 'default' => 5],
 
         ];
 

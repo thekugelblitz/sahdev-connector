@@ -13065,6 +13065,43 @@ add_hook('TicketOpen', 1, function ($vars) {
     }
 });
 
+// 6.10.50: the client chooses whether Autopilot may answer a ticket: the box on the new ticket page, the switch in
+// WHMCS's "Ticket Information" box, and the same switch for staff. Nothing shows until autopilot_client_choice is on.
+add_hook('TicketOpen', 2, function ($vars) {
+    try {
+        \SahdevCloud\Lib\AutoResolve::opened((int) ($vars['ticketid'] ?? 0), $_POST);
+    } catch (\Throwable $e) {
+        // Never block a new ticket; without a record it stays off.
+    }
+});
+add_hook('ClientAreaFooterOutput', 2, function ($vars) {
+    try {
+        return \SahdevCloud\Lib\AutoResolve::ticketBox((array) $vars);
+    } catch (\Throwable $e) {
+        return '';
+    }
+});
+add_hook('ClientAreaPrimarySidebar', 2, function ($sidebar) {
+    try {
+        $box = is_object($sidebar) && basename((string) ($_SERVER['SCRIPT_NAME'] ?? '')) === 'viewticket.php' ? $sidebar->getChild('Ticket Information') : null;
+        $row = $box ? \SahdevCloud\Lib\AutoResolve::clientRow($_GET) : '';
+        if ($row !== '') {
+            $box->addChild('Sahdev Auto-resolve', ['label' => $row, 'order' => 95]);
+        }
+    } catch (\Throwable $e) {
+        // The ticket page works without the switch.
+    }
+});
+add_hook('AdminAreaViewTicketPage', 2, function ($vars) {
+    try {
+        $P = '\SahdevCloud\Lib\PermissionService';
+
+        return $P::hasPermission((int) $P::resolveCurrentAdminId(), $P::PERM_TICKET_AI) ? \SahdevCloud\Lib\AutoResolve::staffPanel((int) ($vars['ticketid'] ?? 0)) : '';
+    } catch (\Throwable $e) {
+        return '';
+    }
+});
+
 // 6.10.9: a staff reply on a ticket also reaches the client's linked Telegram/Discord account (customer bot).
 add_hook('TicketAdminReply', 1, function ($vars) {
     \SahdevCloud\Lib\BotLinks::pushTicketReply((array) $vars);

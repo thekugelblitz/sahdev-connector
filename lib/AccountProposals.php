@@ -339,6 +339,16 @@ final class AccountProposals
         Capsule::table(self::TABLE)->where('id', $id)->where('status', 'offered')->update(['status' => 'withdrawn', 'result' => mb_strimwidth($why, 0, 250, '…'), 'touched_at' => self::now()]);
     }
 
+    /** 6.10.50: the client or staff switched Autopilot off: what it offered in this ticket ends. */
+    public static function withdrawTicket(int $ticketId, string $why): void
+    {
+        if (Capsule::schema()->hasTable(self::TABLE)) {
+            foreach (Capsule::table(self::TABLE)->where('ticket_id', $ticketId)->where('status', 'offered')->pluck('id')->all() as $id) {
+                self::dropOffer((int) $id, $why);
+            }
+        }
+    }
+
     /**
      * 6.10.34: a PIN alone approves nothing, the reply must also say yes. Unclear is no: "yes, but first ..." gets a question back.
      * shortcut: word lists for English, Hindi and Hinglish; other languages write YES, as the offer says. Add words when clients need them.

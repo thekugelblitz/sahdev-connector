@@ -9,6 +9,10 @@
         "fix": "Broken in v5. Ported with the intended behaviour fixed."
     },
     "items": {
+        "ajax_action:auto_resolve_switch": {
+            "disposition": "connector",
+            "reviewed": "6.10.50: the client's choice per ticket; local record, pages and WHMCS writes, no AI call."
+        },
         "ajax_action:mobile_bi": {
             "disposition": "connector",
             "reviewed": "6.10.30: Business reports, Ask, quality, goals and the app. The staff app's Business screens: mobile_bi reads (catalog, report, findings), mobile_bi_write marks a finding or asks for a draft. Bearer token, permission metrics_view, the same answers as the WHMCS page; refusals carry error_code."
@@ -20,6 +24,10 @@
         "copilot_tool:business_report": {
             "disposition": "connector",
             "reviewed": "6.10.30: Business reports, Ask, quality, goals and the app. Copilot's read-only business_report tool: one Business report as plain facts for Copilot's own answer. No AI call here, permission metrics_view and the same unrestricted-read rule as financial_metrics; paid reports need the add-on."
+        },
+        "file:lib/AutoResolve.php": {
+            "disposition": "connector",
+            "reviewed": "6.10.50: the client's choice per ticket; local record, pages and WHMCS writes, no AI call."
         },
         "file:lib/BiAsk.php": {
             "disposition": "connector",
@@ -40,6 +48,110 @@
         "js_function:ui/business.js:openGoals": {
             "disposition": "connector",
             "reviewed": "6.10.30: Business reports, Ask, quality, goals and the app. The owner's goals for three Overview numbers and notes on days, kept in tblsahdevcli_bi_kv of this WHMCS only; the Overview shows the goals as a table and the notes and incidents as marks on its charts. No AI."
+        },
+        "method:AutoResolve::e": {
+            "disposition": "connector",
+            "reviewed": "6.10.50: the client's choice per ticket; local record, pages and WHMCS writes, no AI call."
+        },
+        "method:AutoResolve::ids": {
+            "disposition": "connector",
+            "reviewed": "6.10.50: the client's choice per ticket; local record, pages and WHMCS writes, no AI call."
+        },
+        "method:AutoResolve::attemptsMax": {
+            "disposition": "connector",
+            "reviewed": "6.10.50: the client's choice per ticket; local record, pages and WHMCS writes, no AI call."
+        },
+        "method:AutoResolve::staffPanel": {
+            "disposition": "connector",
+            "reviewed": "6.10.50: the client's choice per ticket; local record, pages and WHMCS writes, no AI call."
+        },
+        "method:AutoResolve::termsHtml": {
+            "disposition": "connector",
+            "reviewed": "6.10.50: the client's choice per ticket; local record, pages and WHMCS writes, no AI call."
+        },
+        "method:AutoResolve::termsPage": {
+            "disposition": "connector",
+            "reviewed": "6.10.50: the client's choice per ticket; local record, pages and WHMCS writes, no AI call."
+        },
+        "method:AutoResolve::ticket": {
+            "disposition": "connector",
+            "reviewed": "6.10.50: the client's choice per ticket; local record, pages and WHMCS writes, no AI call."
+        },
+        "method:AutoResolve::clientPost": {
+            "disposition": "connector",
+            "reviewed": "6.10.50: the client's choice per ticket; local record, pages and WHMCS writes, no AI call."
+        },
+        "method:AutoResolve::clientRow": {
+            "disposition": "connector",
+            "reviewed": "6.10.50: the client's choice per ticket; local record, pages and WHMCS writes, no AI call."
+        },
+        "method:AutoResolve::ticketBox": {
+            "disposition": "connector",
+            "reviewed": "6.10.50: the client's choice per ticket; local record, pages and WHMCS writes, no AI call."
+        },
+        "method:AutoResolve::termsId": {
+            "disposition": "connector",
+            "reviewed": "6.10.50: the client's choice per ticket; local record, pages and WHMCS writes, no AI call."
+        },
+        "method:AutoResolve::termsUrl": {
+            "disposition": "connector",
+            "reviewed": "6.10.50: the client's choice per ticket; local record, pages and WHMCS writes, no AI call."
+        },
+        "method:AutoResolve::name": {
+            "disposition": "connector",
+            "reviewed": "6.10.50: the client's choice per ticket; local record, pages and WHMCS writes, no AI call."
+        },
+        "method:AutoResolve::opened": {
+            "disposition": "connector",
+            "reviewed": "6.10.50: the client's choice per ticket; local record, pages and WHMCS writes, no AI call."
+        },
+        "method:AutoResolve::write": {
+            "disposition": "connector",
+            "reviewed": "6.10.50: the client's choice per ticket; local record, pages and WHMCS writes, no AI call."
+        },
+        "method:AutoResolve::byStaff": {
+            "disposition": "connector",
+            "reviewed": "6.10.50: the client's choice per ticket; local record, pages and WHMCS writes, no AI call."
+        },
+        "method:AutoResolve::byClient": {
+            "disposition": "connector",
+            "reviewed": "6.10.50: the client's choice per ticket; local record, pages and WHMCS writes, no AI call."
+        },
+        "method:AutoResolve::reopenedAt": {
+            "disposition": "connector",
+            "reviewed": "6.10.50: the client's choice per ticket; local record, pages and WHMCS writes, no AI call."
+        },
+        "method:AutoResolve::accepted": {
+            "disposition": "connector",
+            "reviewed": "6.10.50: the client's choice per ticket; local record, pages and WHMCS writes, no AI call."
+        },
+        "method:AutoResolve::last": {
+            "disposition": "connector",
+            "reviewed": "6.10.50: the client's choice per ticket; local record, pages and WHMCS writes, no AI call."
+        },
+        "method:AutoResolve::isOn": {
+            "disposition": "connector",
+            "reviewed": "6.10.50: the client's choice per ticket; local record, pages and WHMCS writes, no AI call."
+        },
+        "method:AutoResolve::maySend": {
+            "disposition": "connector",
+            "reviewed": "6.10.50: the client's choice per ticket; local record, pages and WHMCS writes, no AI call."
+        },
+        "method:AutoResolve::offered": {
+            "disposition": "connector",
+            "reviewed": "6.10.50: the client's choice per ticket; local record, pages and WHMCS writes, no AI call."
+        },
+        "method:AutoResolve::settings": {
+            "disposition": "connector",
+            "reviewed": "6.10.50: the client's choice per ticket; local record, pages and WHMCS writes, no AI call."
+        },
+        "method:AutoResolve::ensureSchema": {
+            "disposition": "connector",
+            "reviewed": "6.10.50: the client's choice per ticket; local record, pages and WHMCS writes, no AI call."
+        },
+        "method:AccountProposals::withdrawTicket": {
+            "disposition": "connector",
+            "reviewed": "6.10.50: the client's choice per ticket; local record, pages and WHMCS writes, no AI call."
         },
         "method:BiAi::call": {
             "disposition": "connector",
@@ -309,6 +421,10 @@
             "disposition": "connector",
             "reviewed": "6.10.29: Business reports, profit and pricing. Shape helpers for a report's controls and for a paged table; the locked panel of a report group."
         },
+        "table:tblsahdevcli_auto_resolve": {
+            "disposition": "connector",
+            "reviewed": "6.10.50: the client's choice per ticket; local record, pages and WHMCS writes, no AI call."
+        },
         "table:tblsahdevcli_bi_costs": {
             "disposition": "connector",
             "reviewed": "6.10.29: Business reports, profit and pricing. What servers, licences and domains cost (typed on the Costs screen of this WHMCS only, kept in tblsahdevcli_bi_costs) and what each client, product and server leaves after those costs, payment fees and support time. SQL and rules, no AI; reads WHMCS core tables, writes only Sahdev's own."
@@ -340,6 +456,22 @@
         "method:AutopilotProcessor::statusesToSave": {
             "disposition": "connector",
             "reviewed": "6.10.25: Autopilot reads its statuses from the WHMCS status and escalation rule tables; WHMCS only, no AI call"
+        },
+        "column:tblsahdevcli_settings.autopilot_terms_url": {
+            "disposition": "connector",
+            "reviewed": "6.10.50: the client's choice per ticket; local record, pages and WHMCS writes, no AI call."
+        },
+        "column:tblsahdevcli_settings.autopilot_client_daily": {
+            "disposition": "connector",
+            "reviewed": "6.10.50: the client's choice per ticket; local record, pages and WHMCS writes, no AI call."
+        },
+        "column:tblsahdevcli_settings.autopilot_client_choice": {
+            "disposition": "connector",
+            "reviewed": "6.10.50: the client's choice per ticket; local record, pages and WHMCS writes, no AI call."
+        },
+        "column:tblsahdevcli_settings.autopilot_choice_clients": {
+            "disposition": "connector",
+            "reviewed": "6.10.50: the client's choice per ticket; local record, pages and WHMCS writes, no AI call."
         },
         "column:tblsahdevcli_settings.autopilot_agent": {
             "disposition": "connector",
@@ -754,6 +886,22 @@
         "file:lib/BotNotify.php": {
             "disposition": "connector",
             "reviewed": "6.10.9: Telegram and Discord bots. The bots run on Sahdev Cloud; WHMCS keeps the chats, tickets and account links. Cloud calls the signed console actions bot_message (a bot user's live chat through ChatService::handleClientMessage), bot_link (a one-time client area code, 15 minutes, single use, stored hashed), bot_ticket_open / bot_tickets / bot_ticket_reply (linked users only, as their own client) and ticket_reply (staff bot, as the actor admin). WHMCS pushes staff chat replies and TicketAdminReply replies to Cloud POST /api/v1/bots/send and staff alerts to POST bots/notify (BotNotify), after the response, 5 s timeout, paused 10 minutes when Cloud answers disabled. Table tblsahdevcli_bot_links (client_id <-> channel user) and tblsahdevcli_bot_link_codes; client page index.php?m=sahdevcloud&page=bots; admin page Sahdev Cloud > Telegram & Discord bots. No AI call here; calls go through Cloud."
+        },
+        "hook:TicketOpen@2#1": {
+            "disposition": "connector",
+            "reviewed": "6.10.50: the client's choice per ticket; local record, pages and WHMCS writes, no AI call."
+        },
+        "hook:ClientAreaPrimarySidebar@2#1": {
+            "disposition": "connector",
+            "reviewed": "6.10.50: the client's choice per ticket; local record, pages and WHMCS writes, no AI call."
+        },
+        "hook:ClientAreaFooterOutput@2#1": {
+            "disposition": "connector",
+            "reviewed": "6.10.50: the client's choice per ticket; local record, pages and WHMCS writes, no AI call."
+        },
+        "hook:AdminAreaViewTicketPage@2#1": {
+            "disposition": "connector",
+            "reviewed": "6.10.50: the client's choice per ticket; local record, pages and WHMCS writes, no AI call."
         },
         "hook:TicketAdminReply@1#1": {
             "disposition": "connector",

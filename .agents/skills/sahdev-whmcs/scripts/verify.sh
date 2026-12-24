@@ -86,7 +86,10 @@ map_tests() {
     *LiveChatToolService*) add test_livechat_tools.php ;;
   esac
   case "$f" in
-    lib/AutopilotProcessor.php|lib/TicketAgent.php|lib/ProductDomainCatalogService.php|lib/CronProcessor.php) add test_ticket_agent.php test_autopilot_handover.php test_autopilot_draft_default.php ;;
+    lib/AutoResolve.php|lib/AccountProposals*.php) add test_auto_resolve.php ;;
+  esac
+  case "$f" in
+    lib/AutoResolve.php|lib/AutopilotProcessor.php|lib/TicketAgent.php|lib/ProductDomainCatalogService.php|lib/CronProcessor.php) add test_ticket_agent.php test_autopilot_handover.php test_autopilot_draft_default.php ;;
   esac
   case "$f" in
     *AdminController*|*AdminPreferences*|*AdminTheme*|ui/admin-theme*|ui/settings*) add test_settings_theme.php; addb test_settings_ui.cjs test_ticket_theme_switch_ui.cjs ;;

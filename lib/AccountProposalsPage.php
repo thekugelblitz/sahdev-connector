@@ -524,7 +524,7 @@ final class AccountProposalsPage
         return 'index.php?m=sahdevcloud&page=' . $page . ($id ? '&id=' . $id : '');
     }
 
-    private static function token(): string
+    public static function token(): string
     {
         if (self::$token !== null) {
             return self::$token;
@@ -533,7 +533,7 @@ final class AccountProposalsPage
         return function_exists('generate_token') ? (string) generate_token('plain') : '';
     }
 
-    private static function tokenOk(array $post): bool
+    public static function tokenOk(array $post): bool
     {
         if (self::$token !== null) {
             return hash_equals(self::$token, (string) ($post['token'] ?? ''));
