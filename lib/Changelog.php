@@ -13,6 +13,10 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.10.55', 'date' => '2026-12-24', 'title' => 'The AI assistant page follows the same rules as tickets', 'changes' => [
+            ['fixed', 'PIN approvals on the client\'s AI assistant page now follow the same rules as in tickets, and a client\'s PIN typed as a chat message is hidden there too.'],
+            ['fixed', 'When an account owner switches off "Let our support AI check my hosting" under Hosting Access & PIN, the AI assistant page follows it too. The assistant can still answer questions and check the website from outside.'],
+        ]],
         ['version' => '6.10.54', 'date' => '2026-12-24', 'title' => 'Client PINs hidden in staff replies too', 'changes' => [
             ['fixed', 'When staff type a client\'s PIN in a ticket reply or note, it is now hidden there at once, as in client replies. PINs already in replies and notes on that ticket are hidden at the same time. Other numbers stay as they are.'],
         ]],

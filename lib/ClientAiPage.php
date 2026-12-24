@@ -154,6 +154,11 @@ final class ClientAiPage
         if (($refusal = ClientAi::refusal($clientId, $s)) !== '') {
             return ['ok' => false, 'message' => $refusal, '_code' => 403];
         }
+        foreach (['text', 'title', 'name', 'instructions'] as $k) {
+            if (isset($post[$k])) { // 6.10.55: a PIN typed as a message is hidden before it is saved or sent to the AI
+                $post[$k] = ClientAccess::hide($clientId, (string) $post[$k]);
+            }
+        }
         $uuid = (string) ($post['uuid'] ?? '');
         $chat = $uuid !== '' ? ClientAi::chat($uuid, $clientId) : null;
         if ($uuid !== '' && !$chat) {
