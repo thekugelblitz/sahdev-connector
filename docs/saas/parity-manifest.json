@@ -16096,6 +16096,86 @@
             "disposition": "connector",
             "reviewed": "6.10.55: one check of the client's PIN for tickets, live chat and the AI assistant page, and hiding it in text. Runs in WHMCS. No AI call."
         },
+        "column:tblsahdevcli_settings.client_ai_chat_cents": {
+            "disposition": "connector",
+            "reviewed": "6.10.56: the AI assistant page follows the ticket auto-resolve rules (terms, attempts, money per chat, misuse). Decided and stored in WHMCS; the answers, settings and maximums come from Cloud."
+        },
+        "column:tblsahdevcli_settings.client_ai_limits": {
+            "disposition": "connector",
+            "reviewed": "6.10.56: the AI assistant page follows the ticket auto-resolve rules (terms, attempts, money per chat, misuse). Decided and stored in WHMCS; the answers, settings and maximums come from Cloud."
+        },
+        "column:tblsahdevcli_settings.client_ai_max_failed": {
+            "disposition": "connector",
+            "reviewed": "6.10.56: the AI assistant page follows the ticket auto-resolve rules (terms, attempts, money per chat, misuse). Decided and stored in WHMCS; the answers, settings and maximums come from Cloud."
+        },
+        "js_function:ui/client-ai.js:drawGate": {
+            "disposition": "connector",
+            "reviewed": "6.10.56: the AI assistant page follows the ticket auto-resolve rules (terms, attempts, money per chat, misuse). Decided and stored in WHMCS; the answers, settings and maximums come from Cloud."
+        },
+        "js_function:ui/client-ai.js:setTerms": {
+            "disposition": "connector",
+            "reviewed": "6.10.56: the AI assistant page follows the ticket auto-resolve rules (terms, attempts, money per chat, misuse). Decided and stored in WHMCS; the answers, settings and maximums come from Cloud."
+        },
+        "method:AutoResolve::pageAccepted": {
+            "disposition": "connector",
+            "reviewed": "6.10.56: the AI assistant page follows the ticket auto-resolve rules (terms, attempts, money per chat, misuse). Decided and stored in WHMCS; the answers, settings and maximums come from Cloud."
+        },
+        "method:AutoResolve::pageRows": {
+            "disposition": "connector",
+            "reviewed": "6.10.56: the AI assistant page follows the ticket auto-resolve rules (terms, attempts, money per chat, misuse). Decided and stored in WHMCS; the answers, settings and maximums come from Cloud."
+        },
+        "method:AutoResolve::pageSwitch": {
+            "disposition": "connector",
+            "reviewed": "6.10.56: the AI assistant page follows the ticket auto-resolve rules (terms, attempts, money per chat, misuse). Decided and stored in WHMCS; the answers, settings and maximums come from Cloud."
+        },
+        "method:AutopilotProcessor::alertSeniors": {
+            "disposition": "connector",
+            "reviewed": "6.10.56: the AI assistant page follows the ticket auto-resolve rules (terms, attempts, money per chat, misuse). Decided and stored in WHMCS; the answers, settings and maximums come from Cloud."
+        },
+        "method:AutopilotProcessor::escalateNew": {
+            "disposition": "connector",
+            "reviewed": "6.10.56: the AI assistant page follows the ticket auto-resolve rules (terms, attempts, money per chat, misuse). Decided and stored in WHMCS; the answers, settings and maximums come from Cloud."
+        },
+        "method:ClientAi::afterFailure": {
+            "disposition": "connector",
+            "reviewed": "6.10.56: the AI assistant page follows the ticket auto-resolve rules (terms, attempts, money per chat, misuse). Decided and stored in WHMCS; the answers, settings and maximums come from Cloud."
+        },
+        "method:ClientAi::chatTicket": {
+            "disposition": "connector",
+            "reviewed": "6.10.56: the AI assistant page follows the ticket auto-resolve rules (terms, attempts, money per chat, misuse). Decided and stored in WHMCS; the answers, settings and maximums come from Cloud."
+        },
+        "method:ClientAi::failed": {
+            "disposition": "connector",
+            "reviewed": "6.10.56: the AI assistant page follows the ticket auto-resolve rules (terms, attempts, money per chat, misuse). Decided and stored in WHMCS; the answers, settings and maximums come from Cloud."
+        },
+        "method:ClientAi::highest": {
+            "disposition": "connector",
+            "reviewed": "6.10.56: the AI assistant page follows the ticket auto-resolve rules (terms, attempts, money per chat, misuse). Decided and stored in WHMCS; the answers, settings and maximums come from Cloud."
+        },
+        "method:ClientAi::misuse": {
+            "disposition": "connector",
+            "reviewed": "6.10.56: the AI assistant page follows the ticket auto-resolve rules (terms, attempts, money per chat, misuse). Decided and stored in WHMCS; the answers, settings and maximums come from Cloud."
+        },
+        "method:ClientAi::misuseHeld": {
+            "disposition": "connector",
+            "reviewed": "6.10.56: the AI assistant page follows the ticket auto-resolve rules (terms, attempts, money per chat, misuse). Decided and stored in WHMCS; the answers, settings and maximums come from Cloud."
+        },
+        "method:ClientAi::misuses": {
+            "disposition": "connector",
+            "reviewed": "6.10.56: the AI assistant page follows the ticket auto-resolve rules (terms, attempts, money per chat, misuse). Decided and stored in WHMCS; the answers, settings and maximums come from Cloud."
+        },
+        "method:ClientAi::spend": {
+            "disposition": "connector",
+            "reviewed": "6.10.56: the AI assistant page follows the ticket auto-resolve rules (terms, attempts, money per chat, misuse). Decided and stored in WHMCS; the answers, settings and maximums come from Cloud."
+        },
+        "method:ClientAi::stopped": {
+            "disposition": "connector",
+            "reviewed": "6.10.56: the AI assistant page follows the ticket auto-resolve rules (terms, attempts, money per chat, misuse). Decided and stored in WHMCS; the answers, settings and maximums come from Cloud."
+        },
+        "method:ClientAi::stoppedText": {
+            "disposition": "connector",
+            "reviewed": "6.10.56: the AI assistant page follows the ticket auto-resolve rules (terms, attempts, money per chat, misuse). Decided and stored in WHMCS; the answers, settings and maximums come from Cloud."
+        },
         "method:AccountProposals::hidePins": {
             "disposition": "connector",
             "reviewed": "6.10.54: hides the client's working PIN in staff replies and notes of a ticket. Runs in WHMCS. No AI call."

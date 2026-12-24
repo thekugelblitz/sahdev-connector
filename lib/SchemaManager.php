@@ -283,6 +283,9 @@ class SchemaManager
                 'client_ai_day_usd'            => ['type' => 'string', 'length' => 16, 'default' => '0'],
                 'client_ai_month_usd'          => ['type' => 'string', 'length' => 16, 'default' => '0'],
                 'client_ai_images_day'         => ['type' => 'integer', 'default' => 20],
+                'client_ai_max_failed'         => ['type' => 'integer', 'default' => 5],  // 6.10.56: failed changes in one chat before staff take over
+                'client_ai_chat_cents'         => ['type' => 'integer', 'default' => 50], // 6.10.56: most AI credit for one chat (US cents)
+                'client_ai_limits'             => ['type' => 'text', 'nullable' => true], // 6.10.56: the maximums from Cloud (ClientAi::CAPS), JSON
                 'client_ai_instructions'       => ['type' => 'text', 'nullable' => true],
                 'client_ai_disclaimer'         => ['type' => 'string', 'length' => 255, 'default' => null, 'nullable' => true],
                 'client_ai_terms_url'          => ['type' => 'string', 'length' => 255, 'default' => null, 'nullable' => true],

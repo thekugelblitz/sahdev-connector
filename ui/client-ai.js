@@ -215,8 +215,11 @@
       form.addEventListener('dragover', function (e) { e.preventDefault(); });
       form.addEventListener('drop', function (e) { if (e.dataTransfer && e.dataTransfer.files.length) { e.preventDefault(); addPics(e.dataTransfer.files); } });
     }
+    el.form = form;
+    el.gate = h('div', { class: 'sdai-gate', hidden: true });
+    el.foot = h('div', {});
     var main = h('main', { class: 'sdai-main' }, [head, banner, el.scroll,
-      h('div', { class: 'sdai-composer-wrap' }, [form, footNote()])]);
+      h('div', { class: 'sdai-composer-wrap' }, [el.gate, form, el.foot])]);
     root.appendChild(side); root.appendChild(h('div', { class: 'sdai-scrim', onclick: function () { root.classList.remove('is-side-open'); } })); root.appendChild(main);
     document.addEventListener('click', function (e) { if (!e.target.closest || !e.target.closest('.sdai-menu, .sdai-item-more')) closeMenus(); });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { closeMenus(); closeDialog(); root.classList.remove('is-side-open'); } });
@@ -317,14 +320,51 @@
       })) : null,
       m.text ? h('div', { class: 'sdai-bubble', text: m.text }) : null]);
   }
+  // 6.10.56: in place of the message box: the terms before the first message, or why this chat goes no further.
+  function drawGate() {
+    var stop = B.accepted ? S.stopped : null;
+    el.form.hidden = !B.accepted || !!stop;
+    el.gate.hidden = !el.form.hidden;
+    el.gate.innerHTML = '';
+    if (el.foot.getAttribute('data-on') !== String(B.accepted)) { // drawn again only when it changes, so its links keep the focus
+      el.foot.setAttribute('data-on', String(B.accepted));
+      el.foot.innerHTML = '';
+      var note = footNote();
+      if (note) el.foot.appendChild(note);
+    }
+    if (stop) {
+      el.gate.appendChild(h('p', { text: stop.text }));
+      el.gate.appendChild(h('div', { class: 'sdai-gate-do' }, [
+        stop.ticket ? h('a', { class: 'sdai-btn is-primary', href: B.links.tickets, text: 'Your tickets' }) : h('button', { type: 'button', class: 'sdai-btn is-primary', text: 'Send to our team', onclick: askPerson }),
+        h('button', { type: 'button', class: 'sdai-btn', text: 'New chat', onclick: newChat })]));
+    } else if (!B.accepted) {
+      var terms = h('a', { href: B.terms_url, target: '_blank', rel: 'noopener', text: 'AI support terms' });
+      if (!B.may_accept) { el.gate.appendChild(h('p', {}, ['The client has not accepted the ', terms, ' yet. Only the client can do that.'])); return; }
+      var ok = h('button', { type: 'button', class: 'sdai-btn is-primary', text: 'I accept the terms' });
+      ok.addEventListener('click', function () { ok.disabled = true; setTerms(true).then(function () { ok.disabled = false; }); });
+      el.gate.appendChild(h('p', {}, [B.name + ' is AI, not a person. It can read your services and hosting to help you. It changes something only after you approve that change with your PIN. Please read the ', terms, ' first.']));
+      el.gate.appendChild(h('div', { class: 'sdai-gate-do' }, [ok]));
+    }
+  }
+  function setTerms(on) {
+    return api('terms', { on: on ? 1 : 0 }).then(function (r) {
+      if (!r.ok) { toast(r.message); return; }
+      B.accepted = r.accepted;
+      drawGate(); draw();
+      if (on) el.text.focus();
+    });
+  }
   // 6.10.6: the note under the message box, with "by chatting here you agree to our Terms and Privacy Policy".
   function footNote() {
     var L = B.legal || {};
     var link = function (href, text) { return h('a', { href: href, target: '_blank', rel: 'noopener', text: text }); };
     var docs = [L.terms ? link(L.terms, 'Terms of Service') : null, L.terms && L.privacy ? ' and ' : null, L.privacy ? link(L.privacy, 'Privacy Policy') : null];
     var agree = L.terms || L.privacy ? [(B.disclaimer ? ' ' : '') + 'By chatting here you agree to our '].concat(docs, ['.']) : [];
-    if (!B.disclaimer && !agree.length) return null;
-    return h('p', { class: 'sdai-foot' }, [B.disclaimer || null].concat(agree));
+    var own = B.accepted && B.may_accept ? [' ', link(B.terms_url, 'AI support terms'), ' · ', h('button', { type: 'button', text: 'Switch off', onclick: function () {
+      dialog('Switch off ' + B.name + '?', 'It answers nothing and changes nothing until you accept the terms again. Your chats stay here.', null, 'Switch off', false, function () { setTerms(false); });
+    } })] : [];
+    if (!B.disclaimer && !agree.length && !own.length) return null;
+    return h('p', { class: 'sdai-foot' }, [B.disclaimer || null].concat(agree, own));
   }
   function drawMeter() {
     el.meter.innerHTML = '';
@@ -550,7 +590,7 @@
     var list = (B.starters || []).slice(0, 6);
     var cards = h('div', { class: 'sdai-cards', 'data-n': String(list.length) });
     list.forEach(function (s) {
-      cards.appendChild(h('button', { type: 'button', class: 'sdai-card', onclick: function () { el.text.value = s.prompt; grow(); send(); } },
+      cards.appendChild(h('button', { type: 'button', class: 'sdai-card', onclick: function () { el.text.value = s.prompt; grow(); send(); }, disabled: !B.accepted },
         [icon('spark', 20), h('strong', { text: s.title }), h('span', { text: s.prompt })]));
     });
     return h('div', { class: 'sdai-hero' }, [orb(false), h('h1', { text: 'Hi' + (B.first ? ' ' + B.first : '') + '! I\'m ' + B.name }),
@@ -558,6 +598,7 @@
   }
   function draw() {
     el.thread.innerHTML = '';
+    drawGate();
     var proj = S.project && projectOf(S.project);
     el.title.textContent = S.chat ? (proj ? proj.name + ' › ' : '') + S.chat.title : (proj ? proj.name : '');
     el.person.style.display = S.chat ? '' : 'none';
@@ -694,6 +735,7 @@
     });
     S.msgs = S.msgs.filter(function (m) { return m.id > 0; });
     if (r.projects) S.projects = r.projects;
+    if ('stopped' in r) S.stopped = r.stopped;
     if (typeof r.busy === 'boolean') { if (r.busy && !S.busy) S.busySince = Date.now(); S.busy = r.busy; S.busyWhat = r.busy_what || ''; S.draft = r.busy ? (r.draft || '') : ''; }
   }
 
@@ -715,13 +757,14 @@
   }
   function newChat() {
     stopPoll();
-    S.chat = null; S.msgs = []; S.lastId = 0; S.busy = false; S.busyWhat = ''; S.project = null;
+    S.chat = null; S.msgs = []; S.lastId = 0; S.busy = false; S.busyWhat = ''; S.project = null; S.stopped = null;
     history.replaceState(null, '', location.pathname + location.search);
     root.classList.remove('is-side-open');
     drawList(); draw();
     el.text.focus();
   }
   function send() {
+    if (el.form.hidden) return;
     var text = el.text.value.trim();
     var pics = S.pics.filter(function (p) { return p.url; }).map(function (p) { return p.url; });
     if ((!text && !pics.length) || S.pics.some(function (p) { return !p.url; }) || S.sending || S.busy) return;

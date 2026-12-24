@@ -744,6 +744,24 @@ class CloudSync
             Capsule::table('tblsahdevcli_settings')->update($update);
         }
         $this->sendTicketStatuses((array) ($resp['json']['settings'] ?? []));
+        $this->sendClientAi((array) ($resp['json']['settings'] ?? []), $local);
+    }
+
+    /**
+     * 6.10.56: the AI assistant page's settings lived only in WHMCS. Cloud leaves them out until this install has sent its
+     * own once (client_ai_synced), so Cloud's defaults never replace them; after that they follow Cloud like the others.
+     */
+    private function sendClientAi(array $cloud, array $local): void
+    {
+        if (!array_key_exists('client_ai_limits', $cloud) || !empty($cloud['client_ai_synced']) || !array_key_exists('client_ai_chat_cents', $local)) {
+            return;
+        }
+        $own = array_filter($local, function ($key) { return strpos((string) $key, 'client_ai_') === 0 && $key !== 'client_ai_limits'; }, ARRAY_FILTER_USE_KEY);
+        try {
+            $this->client->request('PUT', 'settings', ['settings' => $own + ['client_ai_synced' => 1]]);
+        } catch (\Throwable $e) {
+            error_log('Sahdev CloudSync AI assistant settings: ' . $e->getMessage()); // tried again on the next pull
+        }
     }
 
     /** A local column value and Cloud's typed value mean the same thing ('1' = true, '0.70' = 0.7, null = ''). */

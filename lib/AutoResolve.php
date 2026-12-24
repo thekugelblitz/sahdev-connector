@@ -19,7 +19,7 @@ class AutoResolve
     const TABLE = 'tblsahdevcli_auto_resolve';
 
     /** Raise it when the meaning of termsHtml() changes: the record says which text a client accepted. */
-    const TERMS_VERSION = '1';
+    const TERMS_VERSION = '2'; // 2: also covers the AI assistant page
 
     const NOTES = [
         'on' => 'Switched on.',
@@ -137,7 +137,7 @@ class AutoResolve
             return 'no';
         }
         $today = Capsule::table(self::TABLE)->where('client_id', (int) $who['client_id'])->where('by_type', 'client')->where('is_on', 1)
-            ->where('created_at', '>=', date('Y-m-d') . ' 00:00:00')->where('ticket_id', '!=', (int) $ticket->id)->distinct()->count('ticket_id');
+            ->where('created_at', '>=', date('Y-m-d') . ' 00:00:00')->whereNotIn('ticket_id', [self::PAGE, (int) $ticket->id])->distinct()->count('ticket_id');
         if ($today >= max(1, (int) ($s['autopilot_client_daily'] ?? 5))) {
             return 'limit';
         }
@@ -174,6 +174,49 @@ class AutoResolve
         ModuleLogger::info('AutoResolve', 'Switched ' . ($on ? 'on' : 'off') . " by {$type} {$byId}", (int) $ticket->id);
 
         return $on ? 'on' : 'off';
+    }
+
+    // ------------------------------------------------------------------ the AI assistant page (page=ai): one yes per user, apart from tickets
+
+    /** The ticket_id of the rows about the AI assistant page. */
+    const PAGE = 0;
+
+    /** The newest rows of the client's users for the AI assistant page: user id => row. */
+    private static function pageRows(int $clientId): array
+    {
+        self::ensureSchema();
+        $rows = [];
+        foreach (Capsule::table(self::TABLE)->where('ticket_id', self::PAGE)->where('client_id', $clientId)->orderBy('id')->get() as $row) {
+            $rows[(int) $row->by_id] = $row;
+        }
+
+        return $rows;
+    }
+
+    /** The acceptance of today's terms that lets this user write to the assistant, or null. Staff logged in as the client go by any user's. */
+    public static function pageAccepted(array $who)
+    {
+        foreach (self::pageRows((int) $who['client_id']) as $userId => $row) {
+            if ((int) $row->is_on === 1 && $row->terms === self::termsId() && (!empty($who['masquerade']) || $userId === (int) $who['user_id'])) {
+                return $row;
+            }
+        }
+
+        return null;
+    }
+
+    /** The user accepts the terms for the AI assistant page, or stops. Staff logged in as the client can do neither. */
+    public static function pageSwitch(array $who, bool $on): bool
+    {
+        self::ensureSchema();
+        if (!empty($who['masquerade'])) {
+            return false;
+        }
+        Capsule::table(self::TABLE)->insert(['ticket_id' => self::PAGE, 'client_id' => (int) $who['client_id'], 'is_on' => $on ? 1 : 0, 'by_type' => 'client',
+            'by_id' => (int) $who['user_id'], 'by_name' => mb_substr((string) $who['name'], 0, 120), 'terms' => $on ? self::termsId() : '', 'created_at' => date('Y-m-d H:i:s')]);
+        ModuleLogger::info('AutoResolve', 'AI assistant page switched ' . ($on ? 'on' : 'off') . ' by user ' . (int) $who['user_id'] . ' of client ' . (int) $who['client_id'], null);
+
+        return true;
     }
 
     /** TicketOpen: the box was ticked on the new ticket page. */
@@ -303,17 +346,20 @@ class AutoResolve
         $n = self::e(self::name());
         $list = function (string $title, array $lines) { return '<h2 style="font-size:1.3em;margin:24px 0 8px">' . $title . '</h2><ul><li>' . implode('</li><li>', $lines) . '</li></ul>'; };
 
-        return '<div style="max-width:72ch"><p>' . $n . ' is an AI engineer that can work on your support ticket. It is software, not a person. It works on a ticket only after you switch it on there.</p>'
-            . $list('What it can read', ['The messages and details of the ticket, and earlier contact you had with our support.', 'Your services with us, for example domain, plan and dates.',
-                'The files, settings, databases and logs of your hosting account, to find the cause. Your account page &ldquo;Hosting Access &amp; PIN&rdquo; can switch this off for all tickets.'])
-            . $list('What it can change', ['Nothing by itself. It writes in the ticket what it wants to change.', 'It makes that change only after you approve it with your PIN, each time again. Ticking the box is not an approval.',
+        return '<div style="max-width:72ch"><p>' . $n . ' is an AI engineer that can work on your support tickets and answer you in the AI assistant of this client area. It is software, not a person. '
+            . 'It works on a ticket only after you switch it on there, and in the assistant only after you accept these terms there. One yes never counts for the other.</p>'
+            . $list('What it can read', ['The messages and details of the ticket or chat, pictures you add, and earlier contact you had with our support.', 'Your services with us, for example domain, plan and dates.',
+                'The files, settings, databases and logs of your hosting account, to find the cause. Your account page &ldquo;Hosting Access &amp; PIN&rdquo; can switch this off for all tickets and chats.'])
+            . $list('What it can change', ['Nothing by itself. It writes in the ticket or chat what it wants to change.', 'It makes that change only after you approve it with your PIN, each time again. Accepting these terms is not an approval.',
                 'It tells you whether a change can be undone and for how long. Some changes cannot be undone.'])
             . $list('What you should know', [$n . ' can be wrong or incomplete. Check important results, and ask our team when you are not sure.', 'Keep your own backup of your website and data.',
-                'Never send your PIN by email. Write it only when you are logged in to this client area.', 'It cannot promise refunds, credits, discounts or a time by which something is done. Only our staff can.'])
-            . $list('Your data', ['To write an answer, the text of the ticket and what was found are processed by companies that provide AI models to us. Passwords that are recognised are hidden before that.',
+                'Never send your PIN by email. Write it only when you are logged in to this client area, and in the assistant only in the PIN box.', 'It cannot promise refunds, credits, discounts or a time by which something is done. Only our staff can.',
+                'It refuses requests that break our rules, such as access to somebody else&rsquo;s account, and our senior staff are told.'])
+            . $list('Your data', ['To write an answer, the text of the ticket or chat and what was found are processed by companies that provide AI models to us. Passwords that are recognised are hidden before that.',
                 'We keep a record of what was checked, offered, approved and changed, and of when you switched ' . $n . ' on or off. Our privacy policy applies.'])
             . $list('How to stop it', ['Press &ldquo;Switch off&rdquo; in the ticket at any time. Offers that wait for your approval are then withdrawn.',
-                'Or ask for a person in the ticket. After a few attempts without a solution, our team takes over by itself.'])
+                'In the assistant, press &ldquo;Switch off&rdquo; under the message box. It then answers nothing and changes nothing until you accept again.',
+                'Or ask for a person in the ticket or chat. After a few attempts without a solution, our team takes over by itself.'])
             . '<p style="margin-top:24px;opacity:.8">Version ' . self::TERMS_VERSION . '. Our general terms of service also apply.</p></div>';
     }
 

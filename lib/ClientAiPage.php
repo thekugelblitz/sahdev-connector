@@ -16,7 +16,7 @@ use WHMCS\Database\Capsule;
  */
 final class ClientAiPage
 {
-    const OPS = ['list', 'open', 'send', 'poll', 'manage', 'step', 'ticket', 'service', 'project_save', 'project_delete', 'project_note_delete'];
+    const OPS = ['list', 'open', 'send', 'poll', 'manage', 'step', 'ticket', 'service', 'project_save', 'project_delete', 'project_note_delete', 'terms'];
 
     /**
      * 6.10.3: when PHP can finish the web request early (PHP-FPM), "send" answers at once and the AI runs after the
@@ -73,6 +73,10 @@ final class ClientAiPage
             'chats' => ClientAi::chats((int) $who['client_id']),
             'projects' => ClientAi::projects((int) $who['client_id']),
             'incidents' => self::incidents((int) $who['client_id']),
+            // 6.10.56: the terms, accepted once per user before the first message (AutoResolve::pageSwitch).
+            'accepted' => AutoResolve::pageAccepted($who) !== null,
+            'may_accept' => empty($who['masquerade']),
+            'terms_url' => (strpos($terms = AutoResolve::termsUrl(), 'https://') === 0 ? '' : $base) . $terms,
             'may_approve' => empty($who['masquerade']) && AccountProposals::may($who, 'approve'),
             'links' => ['pin' => $base . 'index.php?m=sahdevcloud&page=access', 'changes' => $base . 'index.php?m=sahdevcloud&page=changes',
                 'tickets' => $base . 'supporttickets.php'],
@@ -164,8 +168,17 @@ final class ClientAiPage
         if ($uuid !== '' && !$chat) {
             return ['ok' => false, 'message' => 'This chat is no longer here.', '_code' => 404];
         }
+        if (($op === 'send' || ($op === 'step' && ($post['op'] ?? '') === 'approve')) && !AutoResolve::pageAccepted($who)) {
+            return ['ok' => false, 'message' => 'Accept the AI support terms first.', 'terms' => true, '_code' => 403];
+        }
         try {
             switch ($op) {
+                case 'terms':
+                    if (!AutoResolve::pageSwitch($who, !empty($post['on']))) {
+                        return ['ok' => false, 'message' => 'Only the client can accept the terms.'];
+                    }
+
+                    return ['ok' => true, 'accepted' => AutoResolve::pageAccepted($who) !== null];
                 case 'list':
                     return ['ok' => true, 'chats' => ClientAi::chats($clientId, !empty($post['archived']), ClientAi::plain($post['q'] ?? '')), 'projects' => ClientAi::projects($clientId)];
                 case 'project_save':
@@ -290,6 +303,9 @@ final class ClientAiPage
         if (($limit = ClientAi::overLimit($clientId, 'message', $s)) !== '') {
             return ['ok' => false, 'message' => $limit, 'limit' => true];
         }
+        if ($chat && ($why = ClientAi::stopped($chat, $s)) !== '') {
+            return ['ok' => false, 'message' => ClientAi::stoppedText($why, ClientAi::chatTicket((int) $chat->id) !== null)];
+        }
         if (!$chat) {
             // A new chat in a project works on the project's account unless the customer picked another one.
             $sid = self::ownService($clientId, $serviceId) ?: ($project ? self::ownService($clientId, (int) $project->service_id) : 0);
@@ -359,8 +375,10 @@ final class ClientAiPage
     private static function state($chat, int $after): array
     {
         $busy = (int) $chat->busy_until > ClientAi::now();
+        $why = $busy ? '' : ClientAi::stopped($chat);
+        $ticket = $why !== '' && ClientAi::chatTicket((int) $chat->id) !== null;
 
-        return ['ok' => true, 'chat' => ClientAi::chatShape($chat), 'messages' => ClientAi::messages((int) $chat->id, $after), 'busy' => $busy,
+        return ['ok' => true, 'chat' => ClientAi::chatShape($chat), 'stopped' => $why === '' ? null : ['text' => ClientAi::stoppedText($why, $ticket), 'ticket' => $ticket], 'messages' => ClientAi::messages((int) $chat->id, $after), 'busy' => $busy,
             'busy_what' => $busy ? (string) $chat->busy_what : '', 'draft' => $busy ? (string) ($chat->draft ?? '') : '']
             // 6.10.4: a finished answer may have saved project notes.
             + (!$busy && (int) ($chat->project_id ?? 0) > 0 ? ['projects' => ClientAi::projects((int) $chat->client_id)] : []);

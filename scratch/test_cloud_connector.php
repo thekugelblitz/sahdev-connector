@@ -623,6 +623,17 @@ namespace {
         expect(count($put) === $puts && (!$puts || json_decode((string) $put[0]['body'], true) === ['settings' => ['autopilot_ticket_statuses' => $json]]), 'ticket statuses sent only when they differ: ' . json_encode($put));
     }
 
+    // 6.10.56: the AI assistant page's settings go up once; Cloud leaves them out until then.
+    Capsule::$tables['tblsahdevcli_settings'][0] += ['client_ai_enabled' => 1, 'client_ai_chat_cents' => 50, 'client_ai_limits' => null];
+    foreach ([[['client_ai_limits' => '{"cents":50}', 'client_ai_synced' => false], 1], [['client_ai_limits' => '{"cents":50}', 'client_ai_synced' => true, 'client_ai_enabled' => true], 0], [[], 0]] as [$cloud, $puts]) {
+        $calls = [];
+        $script = [[200, json_encode(['status' => 'success', 'settings' => $cloud]), ''], [200, '{"status":"success"}', ''], [200, '{"status":"success"}', '']];
+        $sync->aroundPage(['settings'], function () { return ''; });
+        $put = array_values(array_filter($calls, function ($c) { return $c['method'] === 'PUT' && substr($c['url'], -9) === '/settings'; }));
+        expect(count($put) === $puts && (!$puts || json_decode((string) $put[0]['body'], true) === ['settings' => ['client_ai_enabled' => 1, 'client_ai_chat_cents' => 50, 'client_ai_synced' => 1]])
+            && (int) Capsule::$tables['tblsahdevcli_settings'][0]['client_ai_enabled'] === 1, 'AI assistant settings sent once, never replaced by a default: ' . json_encode($put));
+    }
+
     // Before the first import nothing is pulled, so Cloud defaults never overwrite a fresh install.
     Capsule::$tables['tblsahdevcli_settings'][0]['cloud_synced_at'] = null;
     $calls = [];

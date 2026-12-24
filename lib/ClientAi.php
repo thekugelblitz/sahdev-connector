@@ -64,6 +64,9 @@ final class ClientAi
         'client_ai_month_usd' => '0',
         // 6.10.5: pictures (screenshots) one customer may add a day (0 = pictures off).
         'client_ai_images_day' => 20,
+        // 6.10.56: per chat, as a ticket has them: failed changes before staff take over, and AI credit in US cents.
+        'client_ai_max_failed' => 5,
+        'client_ai_chat_cents' => 50,
         'client_ai_instructions' => '',
         'client_ai_disclaimer' => '{name} is AI and can make mistakes. Check important information.',
         // 6.10.6: the company's Terms of Service and Privacy Policy, linked under the AI chats ('' = WHMCS's terms URL / none).
@@ -173,6 +176,13 @@ final class ClientAi
             if (!$schema->hasColumn(self::CHATS, 'learned_upto')) {
                 $schema->table(self::CHATS, function ($t) { $t->integer('learned_upto')->default(0); });
             }
+            // 6.10.56: what the chat cost (micro-USD) and, for staff only, attempts to misuse the assistant (JSON).
+            if (!$schema->hasColumn(self::CHATS, 'misuse')) {
+                $schema->table(self::CHATS, function ($t) {
+                    $t->bigInteger('cost_micro')->default(0);
+                    $t->text('misuse')->nullable();
+                });
+            }
             if (!$schema->hasColumn(self::PROJECTS, 'notes')) {
                 $schema->table(self::PROJECTS, function ($t) {
                     $t->text('notes')->nullable();
@@ -216,6 +226,23 @@ final class ClientAi
 
     // ── Settings ────────────────────────────────────────────────────────────────
 
+    /** 6.10.56: setting => [its key in Cloud's client_ai_limits, the most without Cloud, the least]. A least of 0 means "no limit". */
+    const CAPS = ['client_ai_day_messages' => ['messages', 1000, 0], 'client_ai_day_changes' => ['changes', 200, 0],
+        'client_ai_max_failed' => ['failed', 10, 1], 'client_ai_chat_cents' => ['cents', 1000, 1]];
+
+    /** The most an admin may set: the super admin's maximum from Sahdev Cloud, else our own. */
+    public static function highest(string $key): int
+    {
+        try {
+            $cloud = json_decode((string) Capsule::table('tblsahdevcli_settings')->value('client_ai_limits'), true);
+        } catch (\Throwable $e) {
+            $cloud = null; // older table
+        }
+        [$name, $most] = self::CAPS[$key];
+
+        return isset($cloud[$name]) ? max(1, min($most, (int) $cloud[$name])) : $most;
+    }
+
     /** Every client_ai_* setting, defaults filled in. */
     public static function settings(): array
     {
@@ -232,6 +259,9 @@ final class ClientAi
         $out['client_ai_access'] = isset(self::ACCESS[$out['client_ai_access']]) ? $out['client_ai_access'] : 'active';
         foreach (['client_ai_day_messages', 'client_ai_month_messages', 'client_ai_day_changes', 'client_ai_max_chars', 'client_ai_keep_days', 'client_ai_images_day'] as $k) {
             $out[$k] = (int) $out[$k];
+        }
+        foreach (self::CAPS as $k => $cap) {
+            $out[$k] = max($cap[2], min(self::highest($k), (int) $out[$k]));
         }
         foreach (['client_ai_day_usd', 'client_ai_month_usd'] as $k) {
             $out[$k] = max(0.0, round((float) $out[$k], 2));
@@ -267,9 +297,11 @@ final class ClientAi
             'client_ai_products' => implode(',', array_slice(array_unique(array_filter(array_map('intval', (array) ($in['products'] ?? [])))), 0, 300)),
             'client_ai_hosting' => isset(self::HOSTING[$in['hosting'] ?? '']) ? (string) $in['hosting'] : 'look',
             'client_ai_blocked' => implode(' ', McpServers::patterns($in['blocked'] ?? '')),
-            'client_ai_day_messages' => $num($in['day_messages'] ?? null, 0, 1000, 30),
+            'client_ai_day_messages' => $num($in['day_messages'] ?? null, 0, self::highest('client_ai_day_messages'), 30),
             'client_ai_month_messages' => $num($in['month_messages'] ?? null, 0, 30000, 300),
-            'client_ai_day_changes' => $num($in['day_changes'] ?? null, 0, 200, 10),
+            'client_ai_day_changes' => $num($in['day_changes'] ?? null, 0, self::highest('client_ai_day_changes'), 10),
+            'client_ai_max_failed' => $num($in['max_failed'] ?? null, 1, self::highest('client_ai_max_failed'), 5),
+            'client_ai_chat_cents' => $num($in['chat_cents'] ?? null, 1, self::highest('client_ai_chat_cents'), 50),
             'client_ai_max_chars' => $num($in['max_chars'] ?? null, 200, 20000, 4000),
             'client_ai_keep_days' => $num($in['keep_days'] ?? null, 7, 3650, 365),
             'client_ai_day_usd' => (string) max(0, min(10000, round((float) ($in['day_usd'] ?? 0), 2))),
@@ -877,6 +909,9 @@ final class ClientAi
             }
         }
         $s = self::settings();
+        if (($why = self::stopped($chat, $s)) !== '') {
+            return $no(self::stoppedText($why, self::chatTicket((int) $chat->id) !== null));
+        }
         if ($s['client_ai_hosting'] !== 'approve') {
             return $no('Changes from the assistant are switched off. Please ask us in a ticket.');
         }
@@ -907,7 +942,7 @@ final class ClientAi
             self::saveSteps($msg, $data, $steps);
             self::add((int) $chat->id, 'note', 'Not done: ' . $steps[$i]['title'] . '. ' . $steps[$i]['result']);
 
-            return $no('Not done: ' . $steps[$i]['result']);
+            return $no('Not done: ' . $steps[$i]['result'] . self::afterFailure($who, $chat, $s));
         }
         self::count((int) $who['client_id'], ['changes' => 1]);
         $outcome = (string) $r['outcome'];
@@ -928,7 +963,116 @@ final class ClientAi
         self::add((int) $chat->id, 'note', ($outcome === 'done' ? 'Done: ' : 'Not done: ') . $steps[$i]['title'] . '. ' . $result,
             ['op_id' => $opId, 'tool' => (string) $do['tool'], 'result' => mb_substr((string) ($r['result'] ?? ''), 0, 2000)]);
 
-        return ['ok' => $outcome === 'done', 'message' => $result];
+        return ['ok' => $outcome === 'done', 'message' => $result . ($outcome === 'done' ? '' : self::afterFailure($who, $chat, $s))];
+    }
+
+    /** What Sahdev Cloud charged for this chat, counted for the customer's day and for the chat. */
+    public static function spend(int $clientId, int $chatId, float $usd): void
+    {
+        $micro = (int) round(max(0.0, $usd) * 1000000);
+        self::count($clientId, ['cost_micro' => $micro]);
+        try {
+            Capsule::table(self::CHATS)->where('id', $chatId)->increment('cost_micro', $micro);
+        } catch (\Throwable $e) {
+            // older table: only the day is counted
+        }
+    }
+
+    // ── 6.10.56: when a chat ends and staff take over ───────────────────────────
+
+    /** Approved changes of this chat that did not work. */
+    public static function failed(int $chatId): int
+    {
+        $n = 0;
+        foreach (Capsule::table(self::MESSAGES)->where('chat_id', $chatId)->where('role', 'assistant')->where('data_json', 'like', '%"steps"%')->pluck('data_json') as $json) {
+            foreach ((array) (json_decode((string) $json, true)['steps'] ?? []) as $st) {
+                $n += in_array($st['state'] ?? '', ['failed', 'refused'], true) ? 1 : 0;
+            }
+        }
+
+        return $n;
+    }
+
+    /** Why this chat goes no further: 'failed' (too many failed changes), 'spent' (its AI credit is used) or ''. */
+    public static function stopped($chat, ?array $s = null): string
+    {
+        $s = $s ?? self::settings();
+        if (self::failed((int) $chat->id) >= (int) $s['client_ai_max_failed']) {
+            return 'failed';
+        }
+
+        return (int) ($chat->cost_micro ?? 0) >= (int) $s['client_ai_chat_cents'] * 10000 ? 'spent' : '';
+    }
+
+    /** What the customer reads when a chat goes no further. */
+    public static function stoppedText(string $why, bool $ticket): string
+    {
+        return ($why === 'failed' ? 'Several changes in this chat did not work, so a person should look at it. ' : 'This chat has reached its limit. ')
+            . ($ticket ? 'Our team has it in your ticket. For something else, start a new chat.' : 'Send it to our team, or start a new chat for something else.');
+    }
+
+    /** The ticket opened for this chat: id and tid, or null. */
+    public static function chatTicket(int $chatId): ?array
+    {
+        $json = Capsule::table(self::MESSAGES)->where('chat_id', $chatId)->where('role', 'note')->where('data_json', 'like', '%"tid"%')->value('data_json');
+        $t = $json ? json_decode((string) $json, true) : null;
+
+        return is_array($t) ? ['id' => (int) ($t['ticket'] ?? 0), 'tid' => (string) ($t['tid'] ?? '')] : null;
+    }
+
+    /** After a change that did not work: at the limit the chat goes to staff by itself. Returns what to add to the message. */
+    private static function afterFailure(array $who, $chat, array $s): string
+    {
+        if (self::failed((int) $chat->id) < (int) $s['client_ai_max_failed']) {
+            return '';
+        }
+        $r = self::ticket($who, $chat, true);
+
+        return !empty($r['tid']) ? ' Our team takes over in ticket #' . $r['tid'] . '.' : ' Press "Send to our team", so a person can look at it.';
+    }
+
+    /**
+     * 6.10.56: somebody tried to get what they may not have, or a text (file, page, message) gave the assistant orders.
+     * Kept on the chat for staff only; the first one in a chat alerts the Full Administrators.
+     */
+    public static function misuse(int $chatId, array $args): array
+    {
+        $clip = static function ($v, int $max): string {
+            return mb_substr(trim(FixAgent::redact((string) (is_scalar($v) ? $v : json_encode($v)))), 0, $max);
+        };
+        $new = ['at' => self::now(), 'what' => $clip($args['what'] ?? '', 1000), 'looks' => ($args['looks_like'] ?? '') === 'mistake' ? 'mistake' : 'exploit', 'why' => $clip($args['why'] ?? '', 600)];
+        $chat = Capsule::table(self::CHATS)->where('id', $chatId)->first();
+        $all = self::misuses($chat);
+        Capsule::table(self::CHATS)->where('id', $chatId)->update(['misuse' => json_encode(array_slice(array_merge($all, [$new]), -20), JSON_UNESCAPED_UNICODE)]);
+        ModuleLogger::warning('ClientAi.Misuse', 'Possible misuse of Sahdev in AI assistant chat ' . $chatId . ' (' . $new['looks'] . '): ' . $new['what'], null);
+        if (!$all) {
+            try {
+                AutopilotProcessor::alertSeniors('Possible misuse of Sahdev in the AI assistant', 'Client #' . (int) $chat->client_id . ', looks like ' . ($new['looks'] === 'mistake' ? 'a mistake' : 'an exploit')
+                    . '. See Customer AI Assistant > Chats in WHMCS.', ['event_type' => 'system_alert', 'action_type' => 'misuse', 'click_action' => 'FLUTTER_NOTIFICATION_CLICK']);
+            } catch (\Throwable $e) {
+                ModuleLogger::warning('ClientAi.Misuse', 'Could not alert senior staff: ' . $e->getMessage(), null);
+            }
+        }
+
+        return ['success' => true, 'note' => 'Senior staff were told. Refuse briefly and politely, propose no change in this answer, and promise no review.'];
+    }
+
+    /** @return array the misuse records of a chat row, oldest first */
+    public static function misuses($chat): array
+    {
+        $all = json_decode((string) ($chat->misuse ?? ''), true);
+
+        return is_array($all) ? $all : [];
+    }
+
+    /** Steps the assistant prepared in the same answer as a misuse: not offered to the customer, but kept for staff. */
+    public static function misuseHeld(int $chatId, array $steps): void
+    {
+        $all = self::misuses(Capsule::table(self::CHATS)->where('id', $chatId)->first());
+        if ($all && $steps) {
+            $all[count($all) - 1]['held'] = array_values(array_map(function ($st) { return mb_substr((string) $st['title'], 0, 200); }, $steps));
+            Capsule::table(self::CHATS)->where('id', $chatId)->update(['misuse' => json_encode($all, JSON_UNESCAPED_UNICODE)]);
+        }
     }
 
     /** The MCP context for this customer: their own services only, never portal logins, changes only as steps. */
@@ -947,12 +1091,18 @@ final class ClientAi
 
     // ── A person ────────────────────────────────────────────────────────────────
 
-    /** Opens a support ticket for the customer with the chat so far. Returns ok, message, tid, id. */
-    public static function ticket(array $who, $chat): array
+    /** Opens a support ticket for the customer with the chat so far ($auto: at the limit of failed changes). Returns ok, message, tid, id. */
+    public static function ticket(array $who, $chat, bool $auto = false): array
     {
-        $open = Capsule::table(self::MESSAGES)->where('chat_id', $chat->id)->where('role', 'note')->where('data_json', 'like', '%"tid"%')->value('data_json');
-        if ($open) {
-            return ['ok' => false, 'message' => 'A ticket was already opened for this chat: #' . (string) (json_decode((string) $open, true)['tid'] ?? '') . '.'];
+        $why = self::stopped($chat); // 6.10.56: a chat that goes no further reaches staff as an escalation
+        $note = $why === '' ? '' : ' Your team takes over: ' . ($why === 'failed' ? self::failed((int) $chat->id) . ' approved changes did not work.' : 'the AI credit for one chat is used.');
+        if ($open = self::chatTicket((int) $chat->id)) {
+            if ($auto && $open['id'] > 0) { // the customer opened it earlier: now staff must take over
+                AccountProposals::send('AddTicketNote', ['ticketid' => $open['id'], 'markdown' => true, 'message' => 'Sahdev:' . $note]);
+                AutopilotProcessor::escalateNew($open['id']);
+            }
+
+            return ['ok' => false, 'message' => 'A ticket was already opened for this chat: #' . $open['tid'] . '.', 'tid' => $open['tid']];
         }
         $body = self::handover($who, $chat);
         $dept = 0;
@@ -971,8 +1121,11 @@ final class ClientAi
         }
         // Staff only: where the whole chat is, with the work the assistant did.
         AccountProposals::send('AddTicketNote', ['ticketid' => (int) $r['id'], 'markdown' => true,
-            'message' => 'Sahdev: the full chat with the AI assistant, with every check it ran and each step\'s state, is in WHMCS > Addons > Sahdev > '
+            'message' => 'Sahdev:' . $note . ' The full chat with the AI assistant, with every check it ran and each step\'s state, is in WHMCS > Addons > Sahdev > '
                 . 'Customer AI Assistant > Chats: addonmodules.php?module=sahdevcloud&action=client_ai&tab=chats&chat=' . (int) $chat->id]);
+        if ($why !== '') {
+            AutopilotProcessor::escalateNew((int) $r['id']);
+        }
         self::add((int) $chat->id, 'note', 'Ticket #' . $r['tid'] . ' opened. Our team will reply there.', ['ticket' => (int) $r['id'], 'tid' => (string) $r['tid']]);
 
         return ['ok' => true, 'message' => 'Ticket #' . $r['tid'] . ' opened.', 'tid' => (string) $r['tid'], 'id' => (int) $r['id']];
@@ -1094,7 +1247,7 @@ final class ClientAi
                         $chat->memory = $memory;
                         $chat->memory_upto = $upto;
                     }
-                    self::count((int) $who['client_id'], ['cost_micro' => (int) round(max(0.0, (float) ($res['credits'] ?? 0)) * 1000000)]);
+                    self::spend((int) $who['client_id'], (int) $chat->id, (float) ($res['credits'] ?? 0));
                 }
             } catch (\Throwable $e) {
                 ModuleLogger::warning('client_ai', 'Chat memory not updated: ' . $e->getMessage());
@@ -1177,6 +1330,8 @@ final class ClientAi
             }
             if (in_array($status, ['active', 'archived', 'deleted'], true)) {
                 $rows->where('c.status', $status);
+            } elseif ($status === 'misuse') {
+                $rows->whereNotNull('c.misuse');
             }
             if (($q = trim($q)) !== '') {
                 $like = '%' . str_replace(['%', '_'], ['\%', '\_'], mb_substr($q, 0, 80)) . '%';
