@@ -296,7 +296,11 @@ namespace {
     $u = \SahdevCloud\Lib\AccountTransaction::undo((int) $op->id, 'customer Ann Lee', 0);
     check(!empty($u['ok']) && count($undone) === 1 && $undone[0][1] === 'undo' && Capsule::table('tblsahdevcli_account_ops')->where('id', $op->id)->value('status') === 'undone',
         'the customer undoes the assistant\'s change through Sahdev Cloud');
+    // 6.10.62: the step in the chat follows the undo made on "Changes to your hosting".
+    $shape = function () use ($chatRow, $last) { foreach (ClientAi::messages((int) $chatRow->id) as $m) { if ($m['id'] === $last['id']) { return $m['data']['steps'][0]; } } };
+    check($shape()['state'] === 'undone' && $shape()['undo'] === false, 'an undone change shows as undone in the chat');
     Capsule::table('tblsahdevcli_account_ops')->where('id', $op->id)->update(['status' => 'kept']);
+    check($shape()['state'] === 'applied' && $shape()['undo'] === true, 'made again, it shows as done');
 
     // ── 6.10.34: a fix Autopilot prepared, approved in the ticket with YES and the PIN ──
     $X = \SahdevCloud\Lib\AccountProposals::class;
@@ -780,6 +784,30 @@ namespace {
     ClientAi::misuse((int) $c->id, ['what' => 'again', 'looks_like' => 'mistake']);
     check(count($AP::$alerts) === 1 && count(ClientAi::misuses(ClientAi::chat($c->uuid, 9))) === 2, 'one alert per chat, every attempt recorded');
     check(ClientAi::staffChats('', 'misuse')['total'] === 1, 'staff can list these chats');
+    // 6.10.62: open pages stay in sync: a short answer while nothing changed, all of it once something did.
+    $sync = function ($rev, $uuid) use ($call) { return $call(['ai_op' => 'sync', 'uuid' => $uuid, 'rev' => $rev]); };
+    $first = $sync('', $c->uuid);
+    check($first['ok'] && $first['messages'] && $first['chats'] && is_array($first['projects']) && array_keys($first['usage']) === ['day', 'month'] && is_bool($first['accepted']), 'the first sync carries all the page shows, and no costs');
+    check($sync($first['rev'], $c->uuid) === ['ok' => true, 'rev' => $first['rev']], 'nothing new: one short answer');
+    $row = Capsule::table(ClientAi::MESSAGES)->where('chat_id', $c->id)->orderBy('id')->first();
+    $was = $row->data_json;
+    Capsule::table(ClientAi::MESSAGES)->where('id', $row->id)->update(['data_json' => json_encode(['steps' => [['key' => 'z', 'state' => 'declined', 'title' => 'x']]])]);
+    $next = $sync($first['rev'], $c->uuid);
+    check($next['rev'] !== $first['rev'] && $next['messages'][0]['data']['steps'][0]['state'] === 'declined', 'a step answered in another tab changes an old message here too');
+    Capsule::table(ClientAi::MESSAGES)->where('id', $row->id)->update(['data_json' => $was]);
+    ClientAi::add((int) $c->id, 'user', 'from the phone');
+    $next = $sync($first['rev'], $c->uuid);
+    check(end($next['messages'])['text'] === 'from the phone', 'a message sent elsewhere arrives');
+    $home = $sync('', '');
+    check($home['ok'] && !isset($home['messages']) && $home['chats'], 'without an open chat the list stays in sync');
+    ClientAi::manage(ClientAi::chat($c->uuid, 9), 'rename', 'New name');
+    check(in_array('New name', array_column($sync($home['rev'], '')['chats'], 'title'), true), 'a chat renamed elsewhere gets its new name');
+    ClientAi::manage(ClientAi::chat($c->uuid, 9), 'delete');
+    check(!empty($sync('', $c->uuid)['gone']), 'a chat deleted elsewhere is reported as gone');
+    $long = ClientAi::create($ann, 42, 'Long chat', 0);
+    for ($i = 1; $i <= 405; $i++) { Capsule::table(ClientAi::MESSAGES)->insert(['chat_id' => $long->id, 'role' => 'user', 'text' => 'line ' . $i, 'created_at' => 1]); }
+    $m = ClientAi::messages((int) $long->id);
+    check(count($m) === 400 && $m[0]['text'] === 'line 6' && $m[399]['text'] === 'line 405', 'a very long chat opens with its newest messages, in order');
     \SahdevCloud\Lib\AccountProposals::$api = null;
 
     echo $failures ? "FAILED: {$failures} of " . ($passes + $failures) . "\n" : "PASS: all {$passes} client AI checks\n";

@@ -16120,6 +16120,30 @@
             "disposition": "connector",
             "reviewed": "6.10.59: the AI assistant page follows the ticket auto-resolve rules (terms, attempts, money per chat, misuse). Decided and stored in WHMCS; the answers, settings and maximums come from Cloud."
         },
+        "js_function:ui/client-ai.js:watch": {
+            "disposition": "connector",
+            "reviewed": "6.10.62: the AI assistant page keeps itself in sync with the WHMCS it runs in (tabs, browsers, devices). Chats live in WHMCS; Cloud has no part in it."
+        },
+        "js_function:ui/client-ai.js:sync": {
+            "disposition": "connector",
+            "reviewed": "6.10.62: the AI assistant page keeps itself in sync with the WHMCS it runs in (tabs, browsers, devices). Chats live in WHMCS; Cloud has no part in it."
+        },
+        "js_function:ui/client-ai.js:shown": {
+            "disposition": "connector",
+            "reviewed": "6.10.62: the AI assistant page keeps itself in sync with the WHMCS it runs in (tabs, browsers, devices). Chats live in WHMCS; Cloud has no part in it."
+        },
+        "js_function:ui/client-ai.js:redraw": {
+            "disposition": "connector",
+            "reviewed": "6.10.62: the AI assistant page keeps itself in sync with the WHMCS it runs in (tabs, browsers, devices). Chats live in WHMCS; Cloud has no part in it."
+        },
+        "js_function:ui/client-ai.js:left": {
+            "disposition": "connector",
+            "reviewed": "6.10.62: the AI assistant page keeps itself in sync with the WHMCS it runs in (tabs, browsers, devices). Chats live in WHMCS; Cloud has no part in it."
+        },
+        "js_function:ui/client-ai.js:awake": {
+            "disposition": "connector",
+            "reviewed": "6.10.62: the AI assistant page keeps itself in sync with the WHMCS it runs in (tabs, browsers, devices). Chats live in WHMCS; Cloud has no part in it."
+        },
         "js_function:ui/client-ai.js:drawGate": {
             "disposition": "connector",
             "reviewed": "6.10.59: the AI assistant page follows the ticket auto-resolve rules (terms, attempts, money per chat, misuse). Decided and stored in WHMCS; the answers, settings and maximums come from Cloud."

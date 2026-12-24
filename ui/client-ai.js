@@ -9,7 +9,7 @@
   try { B = JSON.parse(bootEl.textContent || '{}'); } catch (e) { return; }
 
   var S = { chats: B.chats || [], projects: B.projects || [], project: null, archived: false, chat: null, msgs: [], lastId: 0, busy: false, busyWhat: '', busySince: 0,
-    sending: false, poll: null, tick: null, q: '', used: { day: B.limits.used_day, month: B.limits.used_month } };
+    sending: false, stepping: false, poll: null, tick: null, watch: null, syncing: false, again: false, rev: '', calls: 0, seen: Date.now(), said: '', lost: 0, q: '', used: { day: B.limits.used_day, month: B.limits.used_month } };
 
   // ── Small helpers ─────────────────────────────────────────────────────────
   function h(tag, attrs, kids) {
@@ -49,17 +49,24 @@
   }
   function orb(busy) { return h('span', { class: 'sdai-orb' + (busy ? ' is-busy' : ''), 'aria-hidden': 'true' }); }
 
+  // Other tabs of this browser hear about a change at once; other browsers and devices find it with sync().
+  var others = window.BroadcastChannel ? new BroadcastChannel('sdai') : null;
   function api(op, data) {
     var body = new URLSearchParams();
     body.set('ai_op', op); body.set('token', B.token);
     Object.keys(data || {}).forEach(function (k) { if (data[k] !== undefined && data[k] !== null) body.set(k, String(data[k])); });
-    return fetch(B.api, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-Requested-With': 'XMLHttpRequest' }, body: body })
+    var asks = op === 'sync' || op === 'poll';
+    return fetch(B.api, { method: 'POST', signal: asks && window.AbortSignal && AbortSignal.timeout ? AbortSignal.timeout(20000) : undefined, credentials: 'same-origin', headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-Requested-With': 'XMLHttpRequest' }, body: body })
       .then(function (r) {
         return r.text().then(function (t) {
           var j; try { j = JSON.parse(t); } catch (e) { j = { ok: false, message: r.status === 403 ? 'This page is out of date. Reload it and try again.' : 'The assistant did not answer. Please try again.', network: true }; }
           return j;
         });
-      }, function () { return { ok: false, network: true, message: 'No connection. Check your internet and try again.' }; });
+      }).catch(function () { return { ok: false, network: true, message: 'No connection. Check your internet and try again.' }; })
+      .then(function (j) {
+        if (!asks) { S.calls++; if (others && op !== 'list' && op !== 'open') others.postMessage(op); }
+        return j;
+      });
   }
 
   // Readable text from the accent colour on buttons.
@@ -663,7 +670,7 @@
   }
   function stepsBlock(m, steps) {
     var box = h('div', { class: 'sdai-steps' });
-    var names = { 'new': 'Waits for you', applied: 'Done', declined: 'Declined', failed: 'Did not work', refused: 'Not run' };
+    var names = { 'new': 'Waits for you', applied: 'Done', declined: 'Declined', undone: 'Undone', failed: 'Did not work', refused: 'Not run' };
     steps.forEach(function (st, i) {
       var state = st.state || 'new';
       var card = h('div', { class: 'sdai-step is-' + state }, [h('div', { class: 'sdai-step-head' }, [
@@ -673,14 +680,14 @@
       if (st.result) card.appendChild(h('p', { class: 'sdai-step-result', text: st.result }));
       if (state === 'applied' && st.undo) card.appendChild(h('p', { class: 'sdai-step-result' }, [h('a', { href: B.links.changes, text: 'Undo in Changes to your hosting' }), ' (48 hours)']));
       if (state === 'new') {
-        var earlier = steps.slice(0, i).some(function (p) { return p.state !== 'applied' && p.state !== 'declined'; });
+        var earlier = steps.slice(0, i).some(function (p) { return p.state !== 'applied' && p.state !== 'declined' && p.state !== 'undone'; });
         var doRow = h('div', { class: 'sdai-step-do' });
         if (!B.may_approve) {
           doRow.appendChild(h('span', { class: 'sdai-step-msg', text: 'Only the account owner, or a user the owner allowed, can approve changes.' }));
         } else if (earlier) {
           doRow.appendChild(h('span', { class: 'sdai-step-result', text: 'Approve or decline the step above first.' }));
         } else {
-          var pin = h('input', { type: 'password', inputmode: 'numeric', autocomplete: 'off', maxlength: '6', placeholder: 'PIN', 'aria-label': 'Your 6-digit PIN' });
+          var pin = h('input', { type: 'password', inputmode: 'numeric', autocomplete: 'off', maxlength: '6', placeholder: 'PIN', 'data-key': m.id + ':' + st.key, 'aria-label': 'Your 6-digit PIN' });
           var msg = h('span', { class: 'sdai-step-msg', role: 'alert' });
           var ok = h('button', { type: 'button', class: 'sdai-btn is-primary', text: 'Approve' });
           var no = h('button', { type: 'button', class: 'sdai-btn', text: 'Decline' });
@@ -688,12 +695,12 @@
             if (op === 'approve' && !/^\d{6}$/.test(pin.value)) { msg.textContent = 'Enter your 6-digit PIN.'; pin.focus(); return; }
             ok.disabled = no.disabled = true; msg.textContent = '';
             if (op === 'approve') ok.textContent = 'Working…';
+            S.stepping = true;
             api('step', { uuid: S.chat.uuid, message_id: m.id, key: st.key, op: op, pin: pin.value, after: S.lastId }).then(function (r) {
+              S.stepping = false;
               if (r.messages) merge(r);
               if (r.ok) { draw(); toast(op === 'approve' ? r.message : 'Declined.'); return; }
-              ok.disabled = no.disabled = false; ok.textContent = 'Approve';
-              msg.textContent = r.message || 'Did not work.';
-              draw();
+              draw(); toast(r.message || 'Did not work.');
             });
           };
           ok.addEventListener('click', function () { go('approve'); });
@@ -733,7 +740,7 @@
       if (at >= 0) S.msgs[at] = m; else S.msgs.push(m);
       S.lastId = Math.max(S.lastId, m.id);
     });
-    S.msgs = S.msgs.filter(function (m) { return m.id > 0; });
+    S.msgs = S.msgs.filter(function (m) { return m.id > 0; }).sort(function (a, b) { return a.id - b.id; });
     if (r.projects) S.projects = r.projects;
     if ('stopped' in r) S.stopped = r.stopped;
     if (typeof r.busy === 'boolean') { if (r.busy && !S.busy) S.busySince = Date.now(); S.busy = r.busy; S.busyWhat = r.busy_what || ''; S.draft = r.busy ? (r.draft || '') : ''; }
@@ -812,18 +819,77 @@
   }
   function startPoll() {
     stopPoll();
-    S.poll = setInterval(function () {
-      if (!S.chat) return;
-      api('poll', { uuid: S.chat.uuid, after: S.lastId }).then(function (r) {
+    var asking = false;
+    var mine = S.poll = setInterval(function () {
+      if (!S.chat || asking) return;
+      var uuid = S.chat.uuid;
+      asking = true;
+      api('poll', { uuid: uuid, after: S.lastId }).then(function (r) {
+        asking = false;
+        if (S.poll !== mine || !S.chat || S.chat.uuid !== uuid) return; // a late answer would bring back an old state
+        if (r.gone) { left(r); return; }
         if (!r.ok) return;
-        var had = S.lastId;
+        var had = S.lastId, what = S.busyWhat;
         merge(r);
-        if (!S.sending && !r.busy) { stopPoll(); refreshList(); }
-        if (S.lastId !== had || !r.busy || S.busyWhat !== r.busy_what || r.draft) { draw(); scrollDown(false); }
+        if (!S.sending && !r.busy) { stopPoll(); watch(true); }
+        if (S.lastId !== had || !r.busy || S.busyWhat !== what || r.draft) redraw();
       });
     }, 800);
   }
   function stopPoll() { clearInterval(S.poll); S.poll = null; }
+
+  // ── In sync ───────────────────────────────────────────────────────────────
+  // 6.10.62: each open tab and browser keeps asking for news: messages, answers being written, steps, chats, projects.
+  // The server answers with one short line while nothing changed. A hidden tab waits and catches up when it is shown.
+  var FAST = 2000, SLOW = 15000, QUIET = 600000;
+  function watch(now) {
+    clearTimeout(S.watch);
+    if (document.hidden) return;
+    S.watch = setTimeout(sync, now ? 0 : Date.now() - S.seen < QUIET ? FAST : SLOW);
+  }
+  function sync() {
+    if (S.syncing) { S.again = true; return; }
+    if (S.poll || S.sending || S.stepping) { watch(); return; }
+    var uuid = S.chat ? S.chat.uuid : '', calls = S.calls, archived = S.archived;
+    S.syncing = true;
+    api('sync', { uuid: uuid, archived: archived ? 1 : 0, rev: S.rev }).then(function (r) {
+      S.syncing = false;
+      watch(S.again); S.again = false;
+      // This tab did something meanwhile: the answer may be older than what it shows.
+      if ((S.chat ? S.chat.uuid : '') !== uuid || S.calls !== calls || S.archived !== archived || S.poll || S.sending || S.stepping) return;
+      if (r.gone) { left(r); return; }
+      if (r.network) { if (++S.lost === 3) toast('No connection. This chat updates again when it is back.'); return; }
+      S.lost = 0;
+      if (!r.ok) { if (S.said !== r.message) toast(S.said = r.message); return; }
+      S.said = ''; S.rev = r.rev;
+      if (!r.chats) return;
+      S.seen = Date.now();
+      var list = JSON.stringify([S.chats, S.projects]), page = shown(), account = S.chat ? S.chat.service_id : 0;
+      if (uuid) { merge(r); S.project = r.chat.project || null; }
+      S.chats = r.chats; S.projects = r.projects;
+      if (r.usage) { S.used.day = r.usage.day; S.used.month = r.usage.month; drawMeter(); }
+      if (typeof r.accepted === 'boolean') B.accepted = r.accepted;
+      if (uuid && el.accountSel && r.chat.service_id !== account) { el.accountSel.value = String(r.chat.service_id || 0); drawHosting(); }
+      if (JSON.stringify([S.chats, S.projects]) !== list) drawList();
+      if (shown() !== page) redraw();
+      if (S.busy) startPoll();
+    });
+  }
+  function shown() {
+    return JSON.stringify([S.msgs, S.stopped, S.busy, S.chat && [S.chat.title, S.chat.project], B.accepted, S.project && [projectOf(S.project), S.chat ? 0 : S.chats]]);
+  }
+  /** Draws the chat again without losing a PIN being typed or the place the reader is at. */
+  function redraw() {
+    var pins = function () { return [].slice.call(el.thread.querySelectorAll('input[data-key]')); };
+    var near = el.scroll.scrollHeight - el.scroll.scrollTop - el.scroll.clientHeight < 160;
+    var typed = {};
+    pins().forEach(function (p) { typed[p.getAttribute('data-key')] = { value: p.value, on: p === document.activeElement }; });
+    draw();
+    pins().forEach(function (p) { var t = typed[p.getAttribute('data-key')]; if (t) { p.value = t.value; if (t.on) p.focus({ preventScroll: true }); } });
+    if (near) scrollDown(true);
+  }
+  function left(r) { S.sending = false; newChat(); toast(r.message); watch(true); }
+  function awake() { S.seen = Date.now(); watch(true); }
   function askPerson() {
     if (!S.chat) return;
     dialog('Ask a person?', 'We open a support ticket with this chat in it, so our team can take over. You get their reply by email and under Support tickets.', null, 'Open a ticket', false, function () {
@@ -869,6 +935,14 @@
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
   setTimeout(fit, 600);
 
+  // ── In sync: when to ask at once ──────────────────────────────────────────
+  if (others) others.onmessage = function () { S.seen = Date.now(); watch(true); };
+  document.addEventListener('visibilitychange', function () { if (document.hidden) clearTimeout(S.watch); else awake(); });
+  window.addEventListener('focus', awake);
+  window.addEventListener('online', awake);
+  window.addEventListener('pageshow', function (e) { if (e.persisted) awake(); });
+  ['pointerdown', 'keydown'].forEach(function (t) { document.addEventListener(t, function () { S.seen = Date.now(); }, true); });
+
   // ── Start ─────────────────────────────────────────────────────────────────
   layout();
   fit();
@@ -877,4 +951,5 @@
   if (m) openChat(m[1]);
   else if (mp && projectOf(mp[1])) openProject(mp[1]);
   else el.text.focus({ preventScroll: true });
+  watch();
 })();

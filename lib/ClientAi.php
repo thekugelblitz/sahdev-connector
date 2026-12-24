@@ -768,14 +768,33 @@ final class ClientAi
         return $id;
     }
 
-    /** Messages after $after (ids), in order, shaped for the page. */
+    /** Messages after $after (ids), in order, shaped for the page; a long chat opens with its newest ones. */
     public static function messages(int $chatId, int $after = 0, int $limit = 400): array
     {
-        $rows = Capsule::table(self::MESSAGES)->where('chat_id', $chatId)->where('id', '>', $after)->orderBy('id')->limit($limit)->get();
+        $rows = Capsule::table(self::MESSAGES)->where('chat_id', $chatId)->where('id', '>', $after)->orderBy('id', $after > 0 ? 'asc' : 'desc')->limit($limit)->get()->all();
         $out = [];
-        foreach ($rows as $m) {
+        $ops = [];
+        foreach ($after > 0 ? $rows : array_reverse($rows) as $m) {
             $data = json_decode((string) $m->data_json, true);
+            foreach (is_array($data) ? ($data['steps'] ?? []) : [] as $st) {
+                $ops[] = (int) ($st['op_id'] ?? 0);
+            }
             $out[] = ['id' => (int) $m->id, 'role' => (string) $m->role, 'text' => (string) $m->text, 'data' => is_array($data) ? $data : new \stdClass(), 'at' => (int) $m->created_at];
+        }
+        if ($ops = array_filter($ops)) {
+            // 6.10.62: undone or made again on "Changes to your hosting": the step in the chat says so too.
+            try {
+                $undone = array_flip(array_map('intval', Capsule::table(AccountTransaction::TABLE)->whereIn('id', $ops)->where('status', 'undone')->pluck('id')->all()));
+            } catch (\Throwable $e) {
+                $undone = [];
+            }
+            foreach ($undone ? $out : [] as $i => $m) {
+                foreach (is_array($m['data']) ? ($m['data']['steps'] ?? []) : [] as $k => $st) {
+                    if (isset($undone[(int) ($st['op_id'] ?? 0)])) {
+                        $out[$i]['data']['steps'][$k] = ['state' => 'undone', 'undo' => false, 'result' => 'Undone in Changes to your hosting.'] + $st;
+                    }
+                }
+            }
         }
 
         return $out;
