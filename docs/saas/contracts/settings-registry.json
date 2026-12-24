@@ -127,6 +127,34 @@
             "label": "Autopilot tag skipped",
             "secret": false
         },
+        "autopilot_client_choice": {
+            "type": "boolean",
+            "default": false,
+            "group": "Autopilot",
+            "label": "Autopilot client choice",
+            "secret": false
+        },
+        "autopilot_choice_clients": {
+            "type": "text",
+            "default": null,
+            "group": "Autopilot",
+            "label": "Autopilot client choice only for these clients",
+            "secret": false
+        },
+        "autopilot_terms_url": {
+            "type": "string",
+            "default": null,
+            "group": "Autopilot",
+            "label": "Autopilot terms page",
+            "secret": false
+        },
+        "autopilot_client_daily": {
+            "type": "integer",
+            "default": 5,
+            "group": "Autopilot",
+            "label": "Autopilot tickets per client per day",
+            "secret": false
+        },
         "autopilot_ticket_statuses": {
             "type": "text",
             "default": null,

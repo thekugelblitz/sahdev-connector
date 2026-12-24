@@ -45,6 +45,10 @@ $fix = [
         'help' => 'Example: "My IP is blocked, please unblock it." The AI asks for details and passes the ticket to your team. Recommended: a status such as Escalated. Used in live mode and in Draft Mode.'],
     'autopilot_status_reply' => ['label' => '2. The AI answered the customer', 'control' => 'select', 'options' => $opts(['__none__' => 'Answered (default)']),
         'help' => 'Example: "How do I forward my email?" The AI sends the steps. To check every AI answer, choose a status such as "AI Review" that shows in Awaiting Reply, and set the ticket to Answered after your check. Otherwise leave it on Answered. The customer already has this answer. To check before the customer sees it, turn on Draft Mode: drafts wait in Reply-Drafting and this box is not used.'],
+    'autopilot_client_choice' => ['label' => 'Ask the client', 'help' => 'Shows the box on the new ticket page and the switch in each ticket. While Draft mode is on, chosen tickets are drafts too. Every change on the hosting still needs the client\'s PIN.', 'control' => 'switch'],
+    'autopilot_choice_clients' => ['label' => 'Only for these clients', 'help' => 'WHMCS client numbers with a comma between them, for a first test. Empty: every client.', 'control' => 'text'],
+    'autopilot_client_daily' => ['label' => 'Tickets one client may switch on per day', 'help' => 'After this many, new tickets go to your team until the next day.', 'control' => 'number', 'min' => 1, 'max' => 100],
+    'autopilot_terms_url' => ['label' => 'Your own terms page', 'help' => 'The address the box links to, starting with https://. Empty: the terms page that Sahdev brings with it.', 'control' => 'text'],
     'autopilot_ticket_statuses' => ['hidden' => true],
     'autopilot_tag_skipped' => ['label' => 'Tag skipped tickets', 'help' => 'Adds a WHMCS tag to tickets Autopilot skipped, so staff can find them.'],
     'cron_insights_interval_hours' => ['options' => $opts([1 => '1 hour', 3 => '3 hours', 6 => '6 hours', 12 => '12 hours', 24 => '24 hours'])],
@@ -196,6 +200,7 @@ $menu = [
     ['key' => 'ticket_ai', 'label' => 'Ticket AI', 'icon' => 'ticket', 'pages' => [
         ['key' => 'autopilot', 'label' => 'Autopilot', 'description' => 'Automatic AI replies to eligible tickets, posted by the cron.', 'sections' => [
             $s('Autopilot mode', ['autopilot_enabled', 'autopilot_draft_mode']),
+            $s('The client chooses', ['autopilot_client_choice', 'autopilot_choice_clients', 'autopilot_client_daily', 'autopilot_terms_url'], 'The client ticks a box on a new ticket and can switch Sahdev on or off in the ticket. Only those tickets get a reply sent by Autopilot; every other ticket stays a draft for your team.'),
             $s('Ticket status after the AI acts', ['autopilot_status_handover', 'autopilot_status_reply', 'autopilot_ticket_statuses'], 'Autopilot does one of two things with a ticket. Choose where each one goes. To add a status, for example Escalated, open System Settings > Support Ticket Statuses in WHMCS and tick the options for Active Tickets and Awaiting Reply.'),
             $s('Reply identity', ['autopilot_admin_id']),
             $s('Reply limits', ['autopilot_max_replies', 'autopilot_cron_max_per_run', 'autopilot_only_first_reply']),

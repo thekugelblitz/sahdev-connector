@@ -13,6 +13,13 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.10.50', 'date' => '2026-12-24', 'title' => 'The client chooses whether Autopilot may answer a ticket', 'changes' => [
+            ['new', 'Clients can let Sahdev work on a ticket: a box on the new ticket page, not ticked, with a link to the terms, and a switch in the "Ticket Information" box of each ticket. This is off until you turn on "Ask the client" with the Autopilot settings in the Sahdev portal, and your platform must offer it.'],
+            ['new', 'When it is on, Autopilot sends its reply only in tickets the client switched on. Every other ticket stays a draft for staff. Draft Mode still stops all replies, and every change on the hosting still needs the client\'s PIN.'],
+            ['new', 'Staff see on the ticket who switched it on or off, when, which terms the client accepted and how many attempts are used. Staff can switch it off at any time, and on again only when the client accepted the terms. Switching it on again after a handover lets Autopilot continue.'],
+            ['new', 'Switching it off, also while Sahdev is writing, keeps the reply as a draft and withdraws an offer that waits for the client\'s approval.'],
+            ['new', 'You can limit it to certain clients for a first test, set how many tickets a client may switch on per day, and link to your own terms page.'],
+        ]],
         ['version' => '6.10.49', 'date' => '2026-12-24', 'title' => 'Hosting Changes fits a narrow window', 'changes' => [
             ['fixed', 'Under Workspace menu > Hosting Changes, the list no longer makes the whole page scroll sideways on a narrow window. Only the table itself scrolls.'],
         ]],

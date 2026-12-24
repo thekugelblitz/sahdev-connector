@@ -69,6 +69,7 @@ namespace {
     require $root . '/lib/DiagnosticLock.php';
     require $root . '/lib/StaffStats.php';
     require $root . '/lib/DraftRefine.php';
+    require $root . '/lib/AutoResolve.php';
     // The processor loads its own helpers; the doubles above stand in for them.
     $src = preg_replace('/^\s*require_once [^
 ]*
@@ -634,6 +635,57 @@ namespace {
     $run(1, ['autopilot_agent' => 1]);
     check($status($id) === 'Escalation', 'misuse goes to staff in Draft Mode too: ' . $status($id));
     SahdevCloud\Lib\TicketAgent::$abuse = '';
+    $close();
+
+    // 6.10.50: with the client choice on, only a ticket the client switched on gets a reply; the others are drafts.
+    $choice = ['autopilot_client_choice' => 1];
+    $owned = function () use ($ticket) { $id = $ticket('guide'); Capsule::table('tbltickets')->where('id', $id)->update(['userid' => 1]); return $id; };
+    $switch = function ($id, $on, $type = 'client') { Capsule::table('tblsahdevcli_auto_resolve')->insert(['ticket_id' => $id, 'client_id' => 1, 'is_on' => $on, 'by_type' => $type, 'by_id' => 1, 'terms' => '1', 'created_at' => date('Y-m-d H:i:s')]); };
+    SahdevCloud\Lib\AutoResolve::ensureSchema();
+    CloudProvider::$answer = ['reply' => 'Open cPanel, then Forwarders.', 'handover' => false, 'tokens_used' => 5];
+    $id = $owned();
+    $run(0, $choice);
+    check($log($id) === ['drafted:'] && $text($id) === '' && $status($id) === 'Reply-Drafting', 'not chosen: a draft, though Draft Mode is off: ' . json_encode([$log($id), $status($id)]));
+    $close();
+    $id = $owned();
+    $switch($id, 1);
+    $run(0, $choice);
+    check($log($id) === ['replied:'] && $status($id) === 'AI Answered', 'chosen: answered');
+    $close();
+    $id = $owned();
+    $switch($id, 1);
+    $run(1, $choice);
+    check($log($id) === ['drafted:'] && $text($id) === '', 'Draft Mode stays above the choice');
+    $close();
+    $id = $owned();
+    $switch($id, 1);
+    $run(0, $choice + ['autopilot_choice_clients' => '9999']);
+    check($log($id) === ['drafted:'], 'a client who is not on the list gets drafts');
+    $close();
+    $id = $owned();
+    $switch($id, 1);
+    CloudProvider::$during = function () use ($switch, $id) { $switch($id, 0); };
+    $run(0, $choice);
+    CloudProvider::$during = null;
+    check($log($id) === ['drafted:'] && $text($id) === '', 'switched off while Sahdev writes: nothing is sent');
+    $close();
+    $id = $owned();
+    $run(0);
+    check($log($id) === ['replied:'], 'without the choice setting everything works as before');
+    $close();
+
+    // After a handover only staff bring Autopilot back.
+    $id = $owned();
+    $switch($id, 1);
+    CloudProvider::$answer['handover'] = true;
+    $run(0, $choice);
+    CloudProvider::$answer['handover'] = false;
+    check($log($id) === ['replied:handover'] && $status($id) === 'Escalation', 'handed over');
+    $again($id, 1); $switch($id, 1); $run(0, $choice);
+    check(count($log($id)) === 1, 'the client cannot bring it back alone');
+    Capsule::table('tblsahdevcli_autopilot_log')->where('ticket_id', $id)->update(['created_at' => date('Y-m-d H:i:s', time() - 60)]);
+    $switch($id, 1, 'staff'); $run(0, $choice);
+    check($log($id) === ['replied:handover', 'replied:'], 'staff can: ' . json_encode($log($id)));
     $close();
 
     // Upgrade from 6.0.6: the old values move over once and wait for Cloud.
