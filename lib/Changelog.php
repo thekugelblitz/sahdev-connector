@@ -13,6 +13,10 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.10.60', 'date' => '2026-12-24', 'title' => 'Fewer failed checks on hosting accounts', 'changes' => [
+            ['fixed', 'Checks on a hosting account no longer fail because Sahdev filled in a field in the wrong form. Sahdev corrects it or leaves out a field the check does not have.'],
+            ['improved', 'A change with a missing or wrong field is no longer offered for approval. Before, it could fail after the client had entered the PIN.'],
+        ]],
         ['version' => '6.10.59', 'date' => '2026-12-24', 'title' => 'Terms, limits and handover on the AI assistant page', 'changes' => [
             ['new', 'Clients accept the AI support terms once before their first message on the AI assistant page. Who accepted, when and which version is kept. Clients who already use the page can still read their old chats, and can switch it off again at the bottom of the page. Staff who are logged in as a client cannot accept for them.'],
             ['new', 'After a number of failed changes in one chat, Sahdev stops and opens a ticket with what it found, with the status for tickets your team must take over.'],

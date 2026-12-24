@@ -1418,6 +1418,10 @@
             "disposition": "connector",
             "reviewed": "6.9.81: MCP connectors bound from WHMCS servers. WHMCS > MCP connectors (mirrored on Sahdev Cloud Portal > MCP connectors) turns each cPanel server on or off with a mode, staff roles and a block template; when Ops Copilot or the fix chat needs a hosting account of the page, the connector makes a cPanel API key for that one account that expires by itself (mcp_token_hours), binds it through Sahdev Cloud POST /api/v1/mcp/bind (Cloud passes it to the MCP and keeps none), keeps only the key name, revokes replaced and expired keys, and renews on Cloud console action mcp_renew. No AI call here; calls go through Cloud."
         },
+        "method:McpTools::inputs": {
+            "disposition": "connector",
+            "reviewed": "6.10.60: holds the AI's inputs against the tool's schema before a call or a proposal. Runs in WHMCS. No AI call."
+        },
         "method:McpTools::loginOf": {
             "disposition": "connector",
             "reviewed": "6.9.81: MCP connectors bound from WHMCS servers. WHMCS > MCP connectors (mirrored on Sahdev Cloud Portal > MCP connectors) turns each cPanel server on or off with a mode, staff roles and a block template; when Ops Copilot or the fix chat needs a hosting account of the page, the connector makes a cPanel API key for that one account that expires by itself (mcp_token_hours), binds it through Sahdev Cloud POST /api/v1/mcp/bind (Cloud passes it to the MCP and keeps none), keeps only the key name, revokes replaced and expired keys, and renews on Cloud console action mcp_renew. No AI call here; calls go through Cloud."

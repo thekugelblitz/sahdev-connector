@@ -267,7 +267,7 @@ class McpTools
             $id = self::bindNow($serviceId, (int) ($ctx['admin_id'] ?? 0), false, $cpUser, $ctx);
             $login = self::loginOf($id);
 
-            return $login ? ['connection_id' => $id, 'login' => $login, 'service_id' => $serviceId, 'cp_user' => $cpUser] : ['error' => 'Sahdev Cloud did not list the bound account. Try again in a moment.'];
+            return $login ? ['connection_id' => $id, 'login' => $login, 'service_id' => $serviceId, 'cp_user' => $cpUser, 'domain' => (string) $accounts[$serviceId]['domain']] : ['error' => 'Sahdev Cloud did not list the bound account. Try again in a moment.'];
         }
         foreach (!empty($ctx['client']) ? [] : self::portalLogins() as $c) {
             if ((int) $c['connection_id'] === $connectionId) {
@@ -459,6 +459,12 @@ class McpTools
             }
             $arguments['content'] = $file['content'];
         }
+        // 6.10.60: before a change is offered for approval, and before a look costs a request.
+        $checked = self::inputs($tool, (array) ($found['input_schema'] ?? []), $arguments, !empty($found['writes']), (string) ($target['domain'] ?? ''));
+        if (isset($checked['error'])) {
+            return ['result' => ['success' => false] + $checked];
+        }
+        $arguments = $checked['arguments'];
         if (!empty($found['writes']) && !empty($ctx['propose'])) {
             // 6.9.82: the fix chat: a change waits for staff (FixChat shows it as a step with Apply; McpChanges runs it).
             $summary = trim((string) ($args['summary'] ?? ''));
@@ -477,7 +483,63 @@ class McpTools
         }
 
         return ['fields' => ['connection_id' => $target['connection_id'], 'tool' => $tool, 'arguments' => (object) $arguments, 'by' => $by],
-            'found' => $found, 'target' => $target];
+            'found' => $found, 'target' => $target, 'note' => $checked['note']];
+    }
+
+    /**
+     * Holds the AI's inputs against the tool's own schema. true/false and "1" become the listed value they mean. A look
+     * goes on without an input the tool does not have, and gets the account's own domain when that is what is missing.
+     * A change is never adjusted that way: the AI hears what is wrong and gets the schema.
+     *
+     * @return array{arguments: array, note: string}|array{error: string, input_schema: array}
+     */
+    private static function inputs(string $tool, array $schema, array $arguments, bool $writes, string $domain): array
+    {
+        $fields = (array) ($schema['properties'] ?? []);
+        if (!$fields) {
+            return ['arguments' => $arguments, 'note' => ''];
+        }
+        $wrong = $notes = [];
+        foreach ($arguments as $k => $v) {
+            if (!isset($fields[$k])) {
+                if (($schema['additionalProperties'] ?? true) !== false) {
+                    continue;
+                }
+                if ($writes) {
+                    $wrong[] = "it has no input \"{$k}\"";
+                } else {
+                    unset($arguments[$k]);
+                    $notes[] = "Ran without \"{$k}\": the tool has no such input.";
+                }
+                continue;
+            }
+            $enum = (array) (((array) $fields[$k])['enum'] ?? []);
+            if (!$enum || in_array($v, $enum, true) || !is_scalar($v)) {
+                continue;
+            }
+            $plain = is_bool($v) || in_array(strtolower((string) $v), ['true', 'false'], true) ? (string) (int) filter_var($v, FILTER_VALIDATE_BOOLEAN) : (string) $v;
+            $same = array_values(array_filter($enum, function ($e) use ($plain) { return is_scalar($e) && !is_bool($e) && (string) $e === $plain; }));
+            if ($same) {
+                $arguments[$k] = $same[0];
+            } else {
+                $wrong[] = "\"{$k}\" must be one of " . json_encode($enum, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+            }
+        }
+        foreach ((array) ($schema['required'] ?? []) as $k) {
+            if (array_key_exists($k, $arguments)) {
+                continue;
+            }
+            if ($k === 'domain' && !$writes && $domain !== '') {
+                $arguments[$k] = $domain;
+                $notes[] = "No domain was given, so this is for {$domain}.";
+            } else {
+                $wrong[] = "\"{$k}\" is missing";
+            }
+        }
+
+        return $wrong
+            ? ['error' => self::clip("Not run: {$tool} was called wrongly: " . implode('; ', $wrong) . '. Call it again with the inputs in input_schema.', 600), 'input_schema' => self::brief($schema)]
+            : ['arguments' => $arguments, 'note' => implode(' ', $notes)];
     }
 
     /** The whole text of a file with one piece of it replaced. @return array{content: string}|array{error: string} */
@@ -540,7 +602,8 @@ class McpTools
         $a = (array) ($json['action'] ?? []);
         $outcome = (string) ($a['outcome'] ?? '');
         $out = ['success' => $outcome === 'done', 'outcome' => $outcome, 'result' => self::text((array) ($a['result'] ?? [])),
-            'action_id' => (int) ($a['id'] ?? 0), 'reversible' => !empty($a['reversible']), 'writes' => !empty($found['writes']), 'connection_id' => (int) $fields['connection_id']];
+            'action_id' => (int) ($a['id'] ?? 0), 'reversible' => !empty($a['reversible']), 'writes' => !empty($found['writes']), 'connection_id' => (int) $fields['connection_id']]
+            + (!empty($prep['note']) ? ['note' => $prep['note']] : []);
         if ($outcome === 'unknown') {
             $out['error'] = !empty($ctx['client'])
                 ? 'No answer from the server: the change may or may not have happened. Do not try again; tell the customer to check, or to open a ticket.'

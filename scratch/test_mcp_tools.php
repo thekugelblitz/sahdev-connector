@@ -416,5 +416,47 @@ check(!empty($p['proposed']) && $p['proposal']['edit'] === ['find' => '$a = 1', 
 McpTools::$catalogSource = $keptSource;
 McpTools::$callSink = $keptSink;
 
+// --- 6.10.60: the AI's inputs are held against the tool's schema before anything is sent or offered.
+$flag = ['type' => 'integer', 'enum' => [0, 1]];
+$listFiles = ['type' => 'object', 'properties' => ['dir' => ['type' => 'string'], 'show_hidden' => $flag], 'required' => ['dir'], 'additionalProperties' => false];
+$siteErrors = ['type' => 'object', 'properties' => ['domain' => ['type' => 'string'], 'log' => ['type' => 'string', 'enum' => ['error', 'suexec']]], 'required' => ['domain'], 'additionalProperties' => false];
+$setPhp = ['type' => 'object', 'properties' => ['vhost' => ['type' => 'string'], 'force' => $flag], 'required' => ['vhost'], 'additionalProperties' => false];
+McpTools::$catalogSource = function ($connectionId) use ($listFiles, $siteErrors, $setPhp) {
+    $own = [['name' => 'list_files', 'description' => 'List files', 'input_schema' => $listFiles, 'writes' => false],
+        ['name' => 'site_errors', 'description' => 'Errors of a site', 'input_schema' => $siteErrors, 'writes' => false],
+        ['name' => 'set_php', 'description' => 'Set a PHP version', 'input_schema' => $setPhp, 'writes' => true]];
+
+    return ['status' => 'success', 'connections' => [['connection_id' => 112, 'server' => 'cpanel', 'name' => 'shop.example.test (shopuser)', 'mode' => 'full', 'source' => 'whmcs', 'service_id' => 42, 'tools' => $own]]];
+};
+fresh(['mcp_tools_enabled' => 1, 'mcp_tools_changes' => 1, 'mcp_servers_json' => $conf]);
+$answer = ['code' => 200, 'json' => ['status' => 'success', 'action' => ['id' => 6, 'outcome' => 'done', 'result' => ['content' => [['type' => 'text', 'text' => 'ok']]], 'error' => null, 'reversible' => false]]];
+$inCtx = ['admin_id' => 5, 'services' => [42]];
+$ask = function (string $tool, array $arguments, array $more = []) use ($inCtx, &$sent) {
+    $sent = [];
+
+    return McpTools::run('copilot', McpTools::CALL, ['service_id' => 42, 'tool' => $tool, 'arguments' => $arguments], 'x', $inCtx + $more);
+};
+foreach ([true, 'true', '1', 1] as $on) {
+    $r = $ask('list_files', ['dir' => 'public_html', 'show_hidden' => $on]);
+    check(!empty($r['success']) && (array) $sent[0]['arguments'] === ['dir' => 'public_html', 'show_hidden' => 1] && !isset($r['note']), 'a yes becomes the 1 the tool wants: ' . json_encode($on) . ' ' . json_encode($r));
+}
+$ask('list_files', ['dir' => 'x', 'show_hidden' => false]);
+check(((array) $sent[0]['arguments'])['show_hidden'] === 0, 'a no becomes 0');
+$r = $ask('list_files', ['dir' => 'x', 'include_hidden' => true]);
+check(!empty($r['success']) && (array) $sent[0]['arguments'] === ['dir' => 'x'] && strpos($r['note'], '"include_hidden"') !== false, 'a look runs without an input the tool lacks, and says so');
+$r = $ask('list_files', ['file' => 'a.php']);
+check(empty($r['success']) && !$sent && strpos($r['error'], '"dir" is missing') !== false && isset($r['input_schema']['properties']['dir']), 'a missing input is explained with the schema and nothing is sent');
+$r = $ask('site_errors', []);
+check(!empty($r['success']) && ((array) $sent[0]['arguments'])['domain'] === 'shop.example.test' && strpos($r['note'], 'shop.example.test') !== false, 'a look without a domain is for the account\'s own, and says so: ' . json_encode($r));
+$r = $ask('site_errors', ['domain' => 'blog.example.test', 'log' => 'modsec']);
+check(empty($r['success']) && !$sent && strpos($r['error'], '["error","suexec"]') !== false, 'a value that is not in the list is refused with the list');
+$r = $ask('set_php', ['vhost' => 'shop.example.test', 'forced' => 1], ['propose' => true]);
+check(empty($r['success']) && empty($r['proposed']) && !$sent && strpos($r['error'], 'no input "forced"') !== false, 'a change with an unknown input is not offered for approval');
+$r = $ask('set_php', [], ['propose' => true]);
+check(empty($r['proposed']) && strpos($r['error'], '"vhost" is missing') !== false, 'a change with a missing input is not offered');
+$r = $ask('set_php', ['vhost' => 'shop.example.test', 'force' => true], ['propose' => true]);
+check(!empty($r['proposed']) && $r['proposal']['arguments'] === ['vhost' => 'shop.example.test', 'force' => 1], 'a right change is offered, with the value the tool wants');
+McpTools::$catalogSource = $keptSource;
+
 echo $failures ? "\n{$failures} FAILED\n" : "\nPASS: all\n";
 exit($failures ? 1 : 0);
