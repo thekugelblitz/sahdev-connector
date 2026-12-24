@@ -1462,10 +1462,20 @@ namespace {
     $page = $C::render('approve', [], false, $rp);
     expect($sites['alice']['ini']['memory_limit'] === '768M' && $list['entries'][0]['id'] === $again && $list['entries'][0]['can_undo'] && $list['entries'][0]['why'] !== '' && $list['entries'][1]['redone_as'] === $again && !$list['entries'][1]['can_redo'],
         'Made again as a change of its own, with its own undo, from the same ticket');
-    expect(strpos($page, '<strong>Done</strong>') !== false && strpos($page, '#change-' . $again) !== false && strpos(implode("\n", $said(501)), 'Made again: ') !== false && !$X::askRedo($hop, $owner)['ok'], 'The page and the ticket say so; it is not made twice: ' . implode("\n", $said(501)));
+    expect(strpos($page, '<strong>Done</strong>') !== false && strpos($page, '#change-' . $again) !== false && strpos(implode("\n", $said(501)), 'Made again by Alice Owner: ') !== false && !$X::askRedo($hop, $owner)['ok'], 'The page and the ticket say so; it is not made twice: ' . implode("\n", $said(501)));
+
+    // 6.10.52: undo and redo stand in the ticket as the client's own message, and the status stays.
+    $own = array_values(array_filter($api, static function ($c) { return $c[0] === 'AddTicketReply' && isset($c[1]['clientid']); }));
+    $status = array_values(array_filter($api, static function ($c) { return $c[0] === 'UpdateTicket'; }));
+    $own = array_slice($own, -2);
+    $status = array_slice($status, -2);
+    expect(count($own) === 2 && strpos($own[0][1]['message'], 'Undone by Alice Owner: ') === 0 && $own[1][1]['clientid'] === 1 && !isset($own[1][1]['adminusername']) && count($status) === 2 && $status[1][1]['status'] === 'Open',
+        'Undo and redo come from the client: ' . json_encode([$own, $status]));
 
     // Staff undo: the client reads "our support team", and does not redo what staff took back.
     $r = $H::handle(['af_op' => 'undo', 'af_id' => $again], 7);
+    $by = array_values(array_filter($api, static function ($c) { return $c[0] === 'AddTicketReply' && strpos($c[1]['message'], 'Our staff undid') === 0; }));
+    expect($by && end($by)[1]['adminusername'] === 'Sid Staff' && end($by)[2] === 'staff7', 'A staff undo comes from the staff member who did it: ' . json_encode($by));
     $e = $CH::forClient($owner)['entries'][0];
     expect($r['ok'] && $sites['alice']['ini']['memory_limit'] === $was && !$e['can_redo'] && !$X::askRedo($again, $owner)['ok'] && end($e['events'])['what'] === 'Undone by our support team'
         && strpos(json_encode($e), 'Sid') === false, 'Staff undo is shown without a name and stays with staff: ' . json_encode($e['events']));

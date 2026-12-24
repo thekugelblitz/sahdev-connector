@@ -13,6 +13,11 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.10.52', 'date' => '2026-12-24', 'title' => 'All Autopilot settings in WHMCS, and approval by link', 'changes' => [
+            ['new', 'The Ticket Autopilot page in WHMCS now has the same settings as Sahdev Cloud: how Sahdev handles tickets, when it leaves a ticket to your team, "Let the client choose", the limits per ticket, and the timing. A change on one side shows on the other.'],
+            ['improved', 'When Sahdev offers a fix in a ticket, the approval link comes first: the client opens it, types the PIN there and approves. Replying with the PIN still works.'],
+            ['fixed', 'When a client undoes a change or makes it again, the message in the ticket now comes from that client, not from a staff member. When staff undo a change, it comes from the staff member who did it.'],
+        ]],
         ['version' => '6.10.51', 'date' => '2026-12-24', 'title' => 'The client\'s switch shows in every theme', 'changes' => [
             ['fixed', 'With some client area themes, the switch that lets Sahdev work on a ticket did not show in the "Ticket Information" box. It now shows there, also in the separate box that some themes have for phones.'],
         ]],
