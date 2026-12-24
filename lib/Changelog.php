@@ -13,6 +13,9 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.10.64', 'date' => '2026-12-25', 'title' => 'Sahdev sees long lists in full', 'changes' => [
+            ['fixed', 'Long lists from a hosting account, such as the files in a website folder, email accounts or DNS records, could reach Sahdev cut off after about 10 entries. Several times as many now fit. If a list is still too long, Sahdev is told how many entries are missing, so it can say so.'],
+        ]],
         ['version' => '6.10.63', 'date' => '2026-12-24', 'title' => 'Clients are sent to the right page for Undo', 'changes' => [
             ['fixed', 'When Sahdev tells a client that a change can be undone, it now names their own page "Changes to your hosting". Before, it could name a place only your staff can open. This covers the AI assistant page and ticket replies.'],
         ]],

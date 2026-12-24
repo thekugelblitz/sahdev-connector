@@ -458,5 +458,33 @@ $r = $ask('set_php', ['vhost' => 'shop.example.test', 'force' => true], ['propos
 check(!empty($r['proposed']) && $r['proposal']['arguments'] === ['vhost' => 'shop.example.test', 'force' => 1], 'a right change is offered, with the value the tool wants');
 McpTools::$catalogSource = $keptSource;
 
+// 6.10.64: long lists reach the AI as tables, so a normal website folder is not cut off.
+$text = new ReflectionMethod(McpTools::class, 'text');
+$text->setAccessible(true);
+$answer = static function (array $rows) use ($text): string {
+    return $text->invoke(null, ['content' => [['type' => 'text', 'text' => json_encode(['status' => 'ok', 'data' => ['data' => $rows]], JSON_PRETTY_PRINT)]]]);
+};
+$file = static function (int $i): array {
+    return ['absdir' => '/home/shopuser/public_html', 'nicemode' => '0755', 'ctime' => 1798048000 + $i, 'mode' => 16877, 'mtime' => 1798048000 + $i, 'uid' => 1922, 'exists' => 1,
+        'humansize' => $i . ' bytes', 'file' => "file{$i}.php", 'size' => (string) $i, 'fullpath' => "/home/shopuser/public_html/file{$i}.php", 'path' => '/home/shopuser/public_html', 'gid' => 1926, 'type' => 'file'];
+};
+$out = $answer(array_map($file, range(1, 40)));
+$list = json_decode($out, true)['data']['data'] ?? [];
+$at = array_flip($list['columns'] ?? []);
+check(count($list['rows'] ?? []) === 40 && !isset($list['rows_left_out']) && $list['rows'][39][$at['file']] === 'file40.php' && $list['rows'][39][$at['size']] === '40', 'all 40 files of a folder reach the AI: ' . strlen($out));
+check(($list['same_in_every_row']['type'] ?? '') === 'file' && !isset($at['type']), 'what is the same in every row is said once');
+$out = $answer(array_map($file, range(1, 900)));
+$list = json_decode($out, true)['data']['data'] ?? [];
+$shown = count($list['rows'] ?? []);
+check($shown > 30 && $shown < 900 && strpos($list['rows_left_out'] ?? '', (900 - $shown) . ' of 900') === 0, "a very long list keeps whole rows and says how many are left out: {$shown}");
+check(strlen(json_encode(['success' => true, 'result' => $out])) < 5600, 'and is not cut again inside the answer');
+$out = $answer([['name' => 'a', 'password' => 'fake-pass-one', 'n' => 1], ['name' => 'b', 'password' => 'fake-pass-two', 'note' => 'api_key: fake-key-text', 'n' => null]]);
+check(strpos($out, 'fake-') === false && strpos($out, '[redacted]') !== false, 'secrets stay out of a table: ' . $out);
+$out = $answer([['type' => 'A', 'address' => '192.0.2.1'], ['type' => 'MX', 'exchange' => 'mail.example.test']]);
+check(strpos($out, '"rows":[["A","192.0.2.1",null],["MX",null,"mail.example.test"]]') !== false, 'rows with different fields line up: ' . $out);
+check($text->invoke(null, ['content' => [['type' => 'text', 'text' => 'plain words']]]) === 'plain words', 'an answer that is not JSON stays as it is');
+$long = $text->invoke(null, ['content' => [['type' => 'text', 'text' => json_encode(['log' => str_repeat('line ', 3000), 'rows' => [['a' => 1], ['a' => 2]]])]]]);
+check(mb_strlen($long) === McpTools::OUT_CHARS && strpos($long, '{"log":"line line') === 0, 'one long text is cut as before');
+
 echo $failures ? "\n{$failures} FAILED\n" : "\nPASS: all\n";
 exit($failures ? 1 : 0);

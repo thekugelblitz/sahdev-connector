@@ -40,6 +40,8 @@ class McpTools
     const FOUND_CHARS = 3800;
     const MORE = 16;
     const OUT_CHARS = 6000;
+    /** A list in an answer, as the AI gets it inside JSON: the callers cut the whole at 6000. */
+    const LIST_CHARS = 5400;
     const ACCOUNTS = 10;
 
     /** Test seams: callable(int $connectionId): array Cloud's mcp/tools JSON; callable(array $fields): array ['code', 'json']; callable(int $serviceId, int $adminId, bool $renew): int. */
@@ -786,10 +788,72 @@ class McpTools
         return hash('sha256', 'mcp:catalog:' . $connectionId);
     }
 
-    /** The text of an MCP answer, shortened for the model. */
+    /** The text of an MCP answer, shortened for the model: JSON without blanks, its lists as tables, whole rows only. */
     private static function text(array $result): string
     {
-        return self::clip(CaseTimeline::redact(self::plain($result)), self::OUT_CHARS);
+        $plain = self::plain($result);
+        $data = json_decode($plain, true, 64, JSON_BIGINT_AS_STRING);
+        if (is_array($data)) {
+            $pack = static function (int $rows) use ($data): string {
+                return CaseTimeline::redact((string) json_encode(self::table($data, $rows), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+            };
+            $fits = static function (string $s): bool {
+                return strlen((string) json_encode($s)) <= self::LIST_CHARS;
+            };
+            $plain = $pack(PHP_INT_MAX);
+            // Too long: as many rows as fit. When the rows are not what is long, the text is cut below as before.
+            if (!$fits($plain) && $fits($pack(0))) {
+                [$low, $high] = [0, self::LIST_CHARS];
+                while ($high - $low > 1) {
+                    $mid = intdiv($low + $high, 2);
+                    $fits($pack($mid)) ? $low = $mid : $high = $mid;
+                }
+                $plain = $pack($low);
+            }
+        }
+
+        return self::clip(CaseTimeline::redact($plain), self::OUT_CHARS);
+    }
+
+    /** Every list of records in $v as one table: names once, values that are the same in every row once, at most $max rows. */
+    private static function table(array $v, int $max): array
+    {
+        foreach ($v as $k => $item) {
+            if (is_array($item)) {
+                $v[$k] = self::table($item, $max);
+            } elseif (is_string($k) && CaseTimeline::redact('"' . $k . '":"x"') !== '"' . $k . '":"x"') {
+                $v[$k] = '[redacted]'; // in a table the name no longer stands next to its value
+            }
+        }
+        $total = count($v);
+        if ($total < 2 || array_keys($v) !== range(0, $total - 1)) {
+            return $v;
+        }
+        $columns = [];
+        foreach ($v as $row) {
+            if (!is_array($row) || !$row || isset($row[0])) {
+                return $v;
+            }
+            $columns += $row;
+        }
+        $same = array_filter($columns, static function ($value, $name) use ($v): bool {
+            foreach ($v as $row) {
+                if (!array_key_exists($name, $row) || $row[$name] !== $value) {
+                    return false;
+                }
+            }
+
+            return true;
+        }, ARRAY_FILTER_USE_BOTH);
+        $names = array_keys(array_diff_key($columns, $same));
+        $rows = array_map(static function (array $row) use ($names): array {
+            return array_map(static function ($name) use ($row) {
+                return $row[$name] ?? null;
+            }, $names);
+        }, array_slice($v, 0, $max));
+
+        return ($total > $max ? ['rows_left_out' => ($total - $max) . ' of ' . $total . ': too long to show all. Say that the list is not complete.'] : [])
+            + ($same ? ['same_in_every_row' => $same] : []) + ['columns' => $names, 'rows' => $rows];
     }
 
     /** The text of an MCP answer as it came. */
