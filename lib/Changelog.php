@@ -13,6 +13,9 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.10.63', 'date' => '2026-12-24', 'title' => 'Clients are sent to the right page for Undo', 'changes' => [
+            ['fixed', 'When Sahdev tells a client that a change can be undone, it now names their own page "Changes to your hosting". Before, it could name a place only your staff can open. This covers the AI assistant page and ticket replies.'],
+        ]],
         ['version' => '6.10.62', 'date' => '2026-12-24', 'title' => 'The AI assistant page stays in sync', 'changes' => [
             ['improved', 'The client\'s AI assistant page now updates by itself, like live chat. When the same chat is open in two tabs, two browsers or on a phone, messages, the answer being written, approvals, chat names and the chat list show in all of them without a refresh.'],
             ['improved', 'A change the client undoes under "Changes to your hosting" now shows as Undone in the chat too.'],
