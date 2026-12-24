@@ -638,27 +638,11 @@ final class AccountProposals
         if (!empty($who['masquerade'])) {
             return $no('You are logged in as this client from the admin area. Only the customer can approve a change.');
         }
-        $until = ClientPin::lockedUntil($clientId);
-        if ($until) {
-            return $no('Too many wrong PINs. Approvals for this account are paused until ' . gmdate('H:i', $until) . ' UTC.');
+        $wrong = self::pinProblem($who, $pin, $via, $id);
+        if ($wrong !== '') {
+            return $no($wrong);
         }
         $now = self::now();
-        if (!ClientAccess::check($clientId, (int) $who['user_id'], $pin)) {
-            $wrong = ClientPin::wrong($clientId);
-            if ($id > 0) {
-                self::event($id, 'Wrong PIN (' . $via . ') from ' . $who['name']);
-            }
-            if ($wrong < ClientPin::WRONG_LIMIT) {
-                $left = ClientPin::WRONG_LIMIT - $wrong;
-
-                return $no('Wrong PIN. ' . $left . ' ' . ($left === 1 ? 'try' : 'tries') . ' left before approvals are paused for ' . (int) (ClientPin::COOLDOWN_SECONDS / 60) . ' minutes. '
-                    . 'Your PIN is under Support > Hosting Access & PIN.');
-            }
-            self::lockout($clientId, $who, $via);
-
-            return $no('Wrong PIN ' . ClientPin::WRONG_LIMIT . ' times. Approvals for this account are paused for ' . (int) (ClientPin::COOLDOWN_SECONDS / 60) . ' minutes, and we emailed the account owner.');
-        }
-        ClientPin::clear($clientId);
         $match = $id > 0 ? self::find($id, $who) : null;
         if (!$match) {
             return $no('Your PIN is right, but there is no such change waiting for this account.');
@@ -681,6 +665,34 @@ final class AccountProposals
         self::soon((int) $match->id);
 
         return ['ok' => true, 'id' => (int) $match->id, 'message' => 'Approved. ' . ChatService::assistantName() . ' makes the change now: ' . $match->label . '. The result follows in a few minutes.'];
+    }
+
+    /** Checks and counts a typed PIN, the same for every place a customer approves in: why it is refused, or '' when it is right. */
+    public static function pinProblem(array $who, string $pin, string $via, int $id = 0): string
+    {
+        $clientId = (int) $who['client_id'];
+        $until = ClientPin::lockedUntil($clientId);
+        if ($until) {
+            return 'Too many wrong PINs. Approvals for this account are paused until ' . gmdate('H:i', $until) . ' UTC.';
+        }
+        if (ClientAccess::check($clientId, (int) $who['user_id'], $pin)) {
+            ClientPin::clear($clientId);
+
+            return '';
+        }
+        $wrong = ClientPin::wrong($clientId);
+        if ($id > 0) {
+            self::event($id, 'Wrong PIN (' . $via . ') from ' . $who['name']);
+        }
+        if ($wrong < ClientPin::WRONG_LIMIT) {
+            $left = ClientPin::WRONG_LIMIT - $wrong;
+
+            return 'Wrong PIN. ' . $left . ' ' . ($left === 1 ? 'try' : 'tries') . ' left before approvals are paused for ' . (int) (ClientPin::COOLDOWN_SECONDS / 60) . ' minutes. '
+                . 'Your PIN is under Support > Hosting Access & PIN.';
+        }
+        self::lockout($clientId, $who, $via);
+
+        return 'Wrong PIN ' . ClientPin::WRONG_LIMIT . ' times. Approvals for this account are paused for ' . (int) (ClientPin::COOLDOWN_SECONDS / 60) . ' minutes, and we emailed the account owner.';
     }
 
     /** The one change waiting in a ticket or a chat of this client: its id, 0 for none, -1 for more than one. */
@@ -1185,9 +1197,7 @@ final class AccountProposals
                 return $text;
             }
             $hide = static function (string $s) use ($clientId): string {
-                return (string) preg_replace_callback('/(?<!\d)\d{6}(?!\d)/', static function ($m) use ($clientId) {
-                    return ClientAccess::owner($clientId, $m[0]) > 0 ? '******' : $m[0];
-                }, $s);
+                return ClientAccess::hide($clientId, $s);
             };
             $text = $hide($text);
             foreach (Capsule::table('tblticketreplies')->where('tid', $ticketId)->get() as $reply) {

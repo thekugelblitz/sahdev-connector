@@ -394,15 +394,16 @@ final class ClientAi
         } catch (\Throwable $e) {
             return [];
         }
+        $allowed = ClientAccess::aiAllowed($clientId); // the owner's switch under Hosting Access & PIN
         foreach ($rows as $r) {
             $out[] = ['id' => (int) $r->id, 'domain' => (string) $r->domain, 'product' => (string) ($r->product ?? ''), 'server_id' => (int) $r->server,
                 'next_due' => (string) ($r->nextduedate ?? ''), 'cycle' => (string) ($r->billingcycle ?? ''),
                 'server_name' => (string) ($r->server_name ?? ''), 'server_host' => (string) ($r->server_host ?? ''),
                 'ip' => trim((string) ($r->dedicatedip ?? '')) ?: (string) ($r->server_ip ?? ''),
                 'nameservers' => array_values(array_filter([(string) ($r->nameserver1 ?? ''), (string) ($r->nameserver2 ?? '')])),
-                'mcp' => $s['client_ai_hosting'] !== 'off' && McpTools::on('client_ai') && self::mcpServer((int) $r->server, $s) !== null,
+                'mcp' => $allowed && $s['client_ai_hosting'] !== 'off' && McpTools::on('client_ai') && self::mcpServer((int) $r->server, $s) !== null,
                 // 6.10.0: whether changes are possible there too (server in Full mode and "AI may change things" on).
-                'changes' => $s['client_ai_hosting'] === 'approve' && McpTools::changesAllowed(['may_change' => true])
+                'changes' => $allowed && $s['client_ai_hosting'] === 'approve' && McpTools::changesAllowed(['may_change' => true])
                     && ($srv = self::mcpServer((int) $r->server, $s)) !== null && McpServers::rules($srv)['mode'] === 'full'];
         }
 
@@ -882,8 +883,8 @@ final class ClientAi
         if (!empty($who['masquerade']) || !AccountProposals::may($who, 'approve')) {
             return $no('The owner of this account has not allowed you to approve changes.');
         }
-        if (!ClientAccess::check((int) $who['client_id'], (int) $who['user_id'], $pin)) {
-            return $no('That PIN is not right. Your PIN is in Support > Hosting Access & PIN.');
+        if (($wrong = AccountProposals::pinProblem($who, $pin, 'AI assistant')) !== '') {
+            return $no($wrong);
         }
         if (($limit = self::overLimit((int) $who['client_id'], 'change', $s)) !== '') {
             return $no($limit);
@@ -891,7 +892,7 @@ final class ClientAi
         $do = (array) ($steps[$i]['do'] ?? []);
         $serviceId = (int) ($do['service_id'] ?? 0);
         $own = Capsule::table('tblhosting')->where('id', $serviceId)->where('userid', (int) $who['client_id'])->where('domainstatus', 'Active')->first(['server']);
-        $server = $own ? self::mcpServer((int) $own->server, $s) : null;
+        $server = $own && ClientAccess::aiAllowed((int) $who['client_id']) ? self::mcpServer((int) $own->server, $s) : null;
         $acct = $server ? McpBinding::account($serviceId, (string) ($do['cp_user'] ?? '')) : null;
         if (!$acct) {
             return $no('The assistant may no longer work on this hosting account.');

@@ -136,6 +136,14 @@ final class ClientAccess
         return (int) Capsule::table(self::PINS)->where('client_id', $clientId)->where('pin_lookup', self::lookup($pin))->value('user_id');
     }
 
+    /** Hides this client's working PINs in a text. Other numbers (an invoice, a KVM PIN) stay. */
+    public static function hide(int $clientId, string $text): string
+    {
+        return (string) preg_replace_callback('/(?<!\d)\d{6}(?!\d)/', static function ($m) use ($clientId) {
+            return self::owner($clientId, $m[0]) > 0 ? '******' : $m[0];
+        }, $text);
+    }
+
     /** A new PIN for this user (the old one stops working at once). */
     public static function reset(array $who): string
     {

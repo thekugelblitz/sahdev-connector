@@ -16096,6 +16096,14 @@
             "disposition": "connector",
             "reviewed": "6.9.37: a change offered to the customer and approved with the customer PIN, then run through the same account transaction; receipt in the ticket or chat. Runs in WHMCS. No AI call."
         },
+        "method:AccountProposals::pinProblem": {
+            "disposition": "connector",
+            "reviewed": "6.10.58: one check of the client's PIN for tickets, live chat and the AI assistant page, and hiding it in text. Runs in WHMCS. No AI call."
+        },
+        "method:ClientAccess::hide": {
+            "disposition": "connector",
+            "reviewed": "6.10.58: one check of the client's PIN for tickets, live chat and the AI assistant page, and hiding it in text. Runs in WHMCS. No AI call."
+        },
         "method:AccountProposals::hidePins": {
             "disposition": "connector",
             "reviewed": "6.10.54: hides the client's working PIN in staff replies and notes of a ticket. Runs in WHMCS. No AI call."

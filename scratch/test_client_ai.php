@@ -253,6 +253,21 @@ namespace {
     check(empty($r['ok']), 'another client cannot approve the step');
     $r = ClientAi::step($ann, $chatRow, $last['id'], $step['key'], 'approve', $pin === '111111' ? '222222' : '111111');
     check(empty($r['ok']) && strpos($r['message'], 'PIN') !== false && count($calls) === 1, 'a wrong PIN runs nothing');
+    // 6.10.58: wrong PINs count here as in a ticket, and three pause every approval of the account.
+    check(strpos($r['message'], '2 tries left') !== false, 'a wrong PIN says how many tries are left');
+    for ($n = 0; $n < 2; $n++) {
+        $r = ClientAi::step($ann, $chatRow, $last['id'], $step['key'], 'approve', '12');
+    }
+    check(strpos($r['message'], 'paused') !== false, 'the third wrong PIN pauses approvals');
+    $r = ClientAi::step($ann, $chatRow, $last['id'], $step['key'], 'approve', $pin);
+    check(empty($r['ok']) && strpos($r['message'], 'paused until') !== false && count($calls) === 1, 'while paused, the right PIN runs nothing');
+    \SahdevCloud\Lib\ClientPin::clear(9);
+    // The owner's switch under Hosting Access & PIN closes the account here too.
+    Capsule::table(ClientAccess::CONSENT)->updateOrInsert(['client_id' => 9], ['ai_hosting' => 0]);
+    check(!array_filter(ClientAi::services(9), function ($v) { return $v['mcp'] || $v['changes']; }), 'with the switch off the assistant reaches no hosting account');
+    $r = ClientAi::step($ann, $chatRow, $last['id'], $step['key'], 'approve', $pin);
+    check(empty($r['ok']) && strpos($r['message'], 'no longer work') !== false && count($calls) === 1, 'with the switch off no waiting step runs');
+    Capsule::table(ClientAccess::CONSENT)->where('client_id', 9)->delete();
     $r = ClientAi::step(['masquerade' => true] + $ann, $chatRow, $last['id'], $step['key'], 'approve', $pin);
     check(empty($r['ok']) && count($calls) === 1, 'staff logged in as the client cannot approve');
     $r = ClientAi::step($ann, $chatRow, $last['id'], $step['key'], 'approve', $pin);
@@ -662,6 +677,11 @@ namespace {
     $row = ClientAi::chat($in['chat']['uuid'], 9);
     check($in['ok'] && $in['chat']['project'] === $pid && (int) $row->service_id === 42, 'a new chat in a project works on the project\'s account');
     check(strpos($bodies[0]['context'], 'project "Bakery shop"') !== false && strpos($bodies[0]['context'], 'Use British English.') !== false, 'the AI gets the project and its notes');
+    // 6.10.58: the customer's own PIN never reaches the chat's record or the AI; another number does.
+    $bodies = [];
+    $in = ClientAiPage::handle(['ai_op' => 'send', 'token' => 'tok', 'text' => 'yes ' . $pin . ' go, invoice 990099'], 'POST');
+    check(!empty($in['ok']) && strpos(json_encode($bodies), $pin) === false && strpos(json_encode($bodies), 'yes ****** go, invoice 990099') !== false, 'a PIN typed as a message is hidden from the AI');
+    check(!Capsule::table(ClientAi::MESSAGES)->where('text', 'like', '%' . $pin . '%')->exists() && !Capsule::table(ClientAi::CHATS)->where('title', 'like', '%' . $pin . '%')->exists(), 'and from the saved chat and its title');
     $loose = ClientAi::create($ann, 0, 'Loose chat');
     $mv = ClientAiPage::handle(['ai_op' => 'manage', 'token' => 'tok', 'uuid' => $loose->uuid, 'op' => 'move', 'project' => $pid], 'POST');
     check($mv['ok'] && (int) ClientAi::chat($loose->uuid, 9)->service_id === 42 && $mv['projects'][0]['chats'] === 2, 'a chat moves into a project and takes its account');
