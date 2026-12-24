@@ -253,7 +253,7 @@ namespace {
     check(empty($r['ok']), 'another client cannot approve the step');
     $r = ClientAi::step($ann, $chatRow, $last['id'], $step['key'], 'approve', $pin === '111111' ? '222222' : '111111');
     check(empty($r['ok']) && strpos($r['message'], 'PIN') !== false && count($calls) === 1, 'a wrong PIN runs nothing');
-    // 6.10.55: wrong PINs count here as in a ticket, and three pause every approval of the account.
+    // 6.10.58: wrong PINs count here as in a ticket, and three pause every approval of the account.
     check(strpos($r['message'], '2 tries left') !== false, 'a wrong PIN says how many tries are left');
     for ($n = 0; $n < 2; $n++) {
         $r = ClientAi::step($ann, $chatRow, $last['id'], $step['key'], 'approve', '12');
@@ -677,7 +677,7 @@ namespace {
     $row = ClientAi::chat($in['chat']['uuid'], 9);
     check($in['ok'] && $in['chat']['project'] === $pid && (int) $row->service_id === 42, 'a new chat in a project works on the project\'s account');
     check(strpos($bodies[0]['context'], 'project "Bakery shop"') !== false && strpos($bodies[0]['context'], 'Use British English.') !== false, 'the AI gets the project and its notes');
-    // 6.10.55: the customer's own PIN never reaches the chat's record or the AI; another number does.
+    // 6.10.58: the customer's own PIN never reaches the chat's record or the AI; another number does.
     $bodies = [];
     $in = ClientAiPage::handle(['ai_op' => 'send', 'token' => 'tok', 'text' => 'yes ' . $pin . ' go, invoice 990099'], 'POST');
     check(!empty($in['ok']) && strpos(json_encode($bodies), $pin) === false && strpos(json_encode($bodies), 'yes ****** go, invoice 990099') !== false, 'a PIN typed as a message is hidden from the AI');

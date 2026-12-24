@@ -120,7 +120,7 @@ class McpMobile
             return ['status' => 'error', 'message' => 'Which change?'];
         }
         if ($serviceId > 0) {
-            McpBinding::connection($serviceId, $adminId, false, (string) ($in['cp_user'] ?? '')); // a key with time left (and the admin's role allowed on that server)
+            McpBinding::connection($serviceId, $adminId, false, (string) ($in['cp_user'] ?? ''), null, true); // a full key with time left (and the admin's role allowed on that server)
         }
         $by = AccountProposals::adminActor($adminId) . ' (staff app)';
         $resp = self::$actionSink ? call_user_func(self::$actionSink, $id, $op, $by) : self::cloud()->mcpAction($id, $op, $by);
