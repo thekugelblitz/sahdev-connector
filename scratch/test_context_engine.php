@@ -501,6 +501,31 @@ namespace {
     check($listed === [4007, 4005, 4004, 4002, 4001], '"Messages Sahdev reads" lists what a draft reads');
     check(\SahdevCloud\Lib\DraftRefine::repeats(100) === [] && \SahdevCloud\Lib\DraftRefine::repeats(0) === [], 'a ticket without repeats loses nothing');
 
+    // ---- 13. A database that refuses 4-byte characters, as WHMCS's utf8mb3 connection does (6.10.48)
+    $pdo = Capsule::connection()->getPdo();
+    $pdo->sqliteCreateFunction('four_bytes', function ($v) { return preg_match('/[\x{10000}-\x{10FFFF}]/u', (string) $v) === 1 ? 1 : 0; }, 1);
+    foreach (['INSERT', 'UPDATE'] as $on) {
+        $pdo->exec("CREATE TRIGGER no4_{$on} BEFORE {$on} ON tblsahdevcli_conversation_memory WHEN four_bytes(NEW.digest) OR four_bytes(NEW.summary) OR NEW.ref = 'BROKEN' BEGIN SELECT RAISE(ABORT, 'Conversion from collation utf8mb3_unicode_ci impossible'); END");
+    }
+    $emoji = html_entity_decode('&#128545;');
+    $texts = [500 => 'Still down &#128545;&#128545;', 501 => 'Cannot be saved', 502 => 'A quiet ticket'];
+    foreach ($texts as $id => $text) {
+        Capsule::table('tbltickets')->insert(['id' => $id, 'tid' => $id === 501 ? 'BROKEN' : 'ABC-' . $id, 'userid' => 8, 'title' => 'T' . $id, 'message' => $text, 'status' => 'Open', 'date' => ago(600 - $id + 1), 'lastreply' => ago(600 - $id)]);
+    }
+    Capsule::table('tbltickets')->where('id', 500)->update(['status' => 'Closed']);
+    foreach ([5001, 5002] as $n) { Capsule::table('tblticketreplies')->insert(['id' => $n, 'tid' => 500, 'admin' => '', 'message' => 'Any news? ' . $n, 'date' => ago(100)]); }
+    CloudProvider::$connected = true;
+    CloudProvider::$throw = null;
+    CloudProvider::$summary = 'The customer is angry ' . $emoji;
+    \SahdevCloud\Lib\ModuleLogger::$lines = [];
+    $run = Memory::cron(true);
+    check($run['errors'] === 0, 'an emoji or a bad conversation does not stop the memory job: ' . json_encode($run));
+    check(strpos((string) Memory::row('ticket', 500)->digest, 'Still down &#128545;&#128545;') !== false, 'the emoji is kept as its code');
+    check(Memory::row('ticket', 502) !== null && Memory::row('ticket', 501) === null && !isset(Memory::ticketRows([501])[501]), 'only the conversation that cannot be saved is left out');
+    check(strpos(json_encode(\SahdevCloud\Lib\ModuleLogger::$lines), 'Could not save ticket 501') !== false, 'the log names it');
+    check(Memory::summarize(Memory::row('ticket', 500)) === true && Memory::row('ticket', 500)->summary === 'The customer is angry &#128545;', 'a summary with an emoji is saved too');
+    check(\SahdevCloud\Lib\ChatService::safeStorageText("cut \xF0\x9F\x98 here") === 'cut ? here', 'half a character does not break it');
+
     echo $failures === 0 ? "PASS: all {$passes} checks\n" : "FAIL: {$failures} of " . ($passes + $failures) . " checks\n";
     exit($failures === 0 ? 0 : 1);
 }

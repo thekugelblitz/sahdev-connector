@@ -285,7 +285,9 @@ class ConversationMemory
                     'message_count' => $count, 'last_message_id' => $lastId, 'sig' => $sig, 'person' => $person,
                 ], self::ticketMessages($id));
             }
-            $out[$id] = $row;
+            if ($row) {
+                $out[$id] = $row;
+            }
         }
 
         return $out;
@@ -639,7 +641,7 @@ class ConversationMemory
                 throw new \Exception('Empty summary.');
             }
             Capsule::table(self::TABLE)->where('id', $row->id)->update([
-                'summary' => ContextText::hideSecrets($text), 'summary_upto' => $more ? $last : max($last, (int) $row->last_message_id), 'summary_at' => $asked,
+                'summary' => ChatService::safeStorageText(ContextText::hideSecrets($text)), 'summary_upto' => $more ? $last : max($last, (int) $row->last_message_id), 'summary_at' => $asked,
                 'ai_state' => $more ? 'pending' : 'done', 'ai_attempts' => 0, 'ai_next_at' => null, 'updated_at' => date('Y-m-d H:i:s'),
             ]);
             if ($learn) {
@@ -847,7 +849,8 @@ class ConversationMemory
     {
         $facts = ContextText::facts(array_column($messages, 'text'));
         $values += [
-            'digest' => self::digest($messages),
+            // clean() turned the emoji codes of a stored chat into real emojis; WHMCS's connection may refuse those.
+            'digest' => ChatService::safeStorageText(self::digest($messages)),
             'facts_json' => json_encode($facts),
             'updated_at' => date('Y-m-d H:i:s'),
         ];
@@ -857,16 +860,26 @@ class ConversationMemory
             // New messages: a summary that kept failing gets a fresh start.
             $values += ['ai_attempts' => 0, 'ai_next_at' => null];
         }
-        self::$rebuilt++;
-        if ($row) {
-            Capsule::table(self::TABLE)->where('id', $row->id)->update($values);
-        } else {
-            try {
-                Capsule::table(self::TABLE)->insert($values + ['source_type' => $type, 'source_id' => $id, 'created_at' => date('Y-m-d H:i:s')]);
-            } catch (\Throwable $e) {
-                Capsule::table(self::TABLE)->where('source_type', $type)->where('source_id', $id)->update($values); // another request made it first
+        try {
+            if ($row) {
+                Capsule::table(self::TABLE)->where('id', $row->id)->update($values);
+            } else {
+                try {
+                    Capsule::table(self::TABLE)->insert($values + ['source_type' => $type, 'source_id' => $id, 'created_at' => date('Y-m-d H:i:s')]);
+                } catch (\Throwable $e) {
+                    Capsule::table(self::TABLE)->where('source_type', $type)->where('source_id', $id)->update($values); // another request made it first
+                    if (!self::row($type, $id)) {
+                        throw $e; // no: it could not be saved
+                    }
+                }
             }
+        } catch (\Throwable $e) {
+            // One conversation that cannot be saved must not stop the others.
+            ModuleLogger::warning('context_memory', "Could not save {$type} {$id}: " . substr($e->getMessage(), 0, 300));
+
+            return $row;
         }
+        self::$rebuilt++;
 
         return self::row($type, $id);
     }
