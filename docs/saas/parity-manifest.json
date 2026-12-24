@@ -3538,6 +3538,10 @@
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"
         },
+        "column:tblsahdevcli_autopilot_log.counted": {
+            "disposition": "connector",
+            "reviewed": "6.10.47: 0 when staff started the run; it is not one of the ticket's attempts."
+        },
         "column:tblsahdevcli_autopilot_log.created_at": {
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"
@@ -8929,9 +8933,41 @@
             "note": "No callers in v5 (generateReply sends the context to the provider directly).",
             "removed": "Retired in v5 (no callers)."
         },
-        "method:AutopilotProcessor::ensureReplyDraftingStatus": {
+        "method:AutopilotProcessor::attempts": {
             "disposition": "connector",
-            "note": "Local data, eligibility, persistence or WHMCS writes (unchanged in v6)."
+            "reviewed": "6.10.47: attempts, statuses and the WHMCS reply notice; local data and WHMCS writes, no AI call."
+        },
+        "method:AutopilotProcessor::clearDeadNotice": {
+            "disposition": "connector",
+            "reviewed": "6.10.47: attempts, statuses and the WHMCS reply notice; local data and WHMCS writes, no AI call."
+        },
+        "method:AutopilotProcessor::colleagueIsReplying": {
+            "disposition": "connector",
+            "reviewed": "6.10.47: attempts, statuses and the WHMCS reply notice; local data and WHMCS writes, no AI call."
+        },
+        "method:AutopilotProcessor::ensureStatus": {
+            "disposition": "connector",
+            "reviewed": "6.10.47: attempts, statuses and the WHMCS reply notice; local data and WHMCS writes, no AI call."
+        },
+        "method:AutopilotProcessor::escalate": {
+            "disposition": "connector",
+            "reviewed": "6.10.47: attempts, statuses and the WHMCS reply notice; local data and WHMCS writes, no AI call."
+        },
+        "method:AutopilotProcessor::handToStaff": {
+            "disposition": "connector",
+            "reviewed": "6.10.47: attempts, statuses and the WHMCS reply notice; local data and WHMCS writes, no AI call."
+        },
+        "method:AutopilotProcessor::hasNotice": {
+            "disposition": "connector",
+            "reviewed": "6.10.47: attempts, statuses and the WHMCS reply notice; local data and WHMCS writes, no AI call."
+        },
+        "method:AutopilotProcessor::maxAttempts": {
+            "disposition": "connector",
+            "reviewed": "6.10.47: attempts, statuses and the WHMCS reply notice; local data and WHMCS writes, no AI call."
+        },
+        "method:AutopilotProcessor::showWorking": {
+            "disposition": "connector",
+            "reviewed": "6.10.47: attempts, statuses and the WHMCS reply notice; local data and WHMCS writes, no AI call."
         },
         "method:AutopilotProcessor::ensureSchema": {
             "disposition": "connector",

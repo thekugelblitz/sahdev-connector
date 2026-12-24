@@ -16,12 +16,16 @@ namespace SahdevCloud\Lib\Cloud {
         const NOT_CONNECTED = 'Not connected';
         public static $connected = null;
         public static function forSettings($settings) { return self::$connected; }
+        public static $tickets = [];
+        public static $last;
+        public $ticketLimit = '';
+        public function forTicket($id, $run) { self::$tickets[] = [$id, $run]; self::$last = $this; $this->ticketLimit = ''; }
         public function autopilot($context, $tone, $max, $route = null) { self::$routes[] = $route; if (self::$during) { (self::$during)(); } return self::$answer; }
     }
 }
 namespace SahdevCloud\Lib {
     function time() { return $GLOBALS['now'] ?? \time(); }
-    class ModuleLogger { public static $logged = []; public static function log(...$a) {} public static function logPayload(...$a) { self::$logged[] = $a; } public static function debug(...$a) {} public static function error(...$a) { throw new \RuntimeException(json_encode($a)); } }
+    class ModuleLogger { public static $logged = []; public static function log(...$a) {} public static function logPayload(...$a) { self::$logged[] = $a; } public static function debug(...$a) {} public static $quiet = false; public static function error(...$a) { if (self::$quiet) { return; } throw new \RuntimeException(json_encode($a)); } }
     class FixAgent { public static function redact($t) { return str_replace('FAKEFAKEFAKE', '[hidden]', $t); } }
     class TicketAgent
     {
@@ -95,7 +99,7 @@ namespace {
 
     $S = Capsule::schema();
     $make = function ($name, array $cols) use ($S) { $S->create($name, function ($t) use ($cols) { $t->increments('id'); foreach ($cols as $c) { $t->text($c)->nullable(); } }); };
-    $make('tbltickets', ['tid', 'did', 'userid', 'name', 'title', 'status', 'lastreply', 'message', 'date']);
+    $make('tbltickets', ['tid', 'did', 'userid', 'name', 'title', 'status', 'lastreply', 'message', 'date', 'replyingadmin', 'replyingtime']);
     $make('tblticketreplies', ['tid', 'userid', 'admin', 'name', 'message', 'date']);
     $make('tblticketnotes', ['ticketid', 'admin', 'message', 'date']);
     $make('tblticketstatuses', ['title', 'color', 'sortorder', 'showactive', 'showawaiting', 'autoclose']);
@@ -163,7 +167,7 @@ namespace {
     CloudProvider::$answer = ['reply' => 'Open cPanel, then Forwarders.', 'handover' => false];
     $run(0);
     check(CloudProvider::$routes === [null], 'a stale route is not sent');
-    check($log($id) === ['replied:'] && $status($id) === 'Answered' && !in_array('ai-needs-human', Tags::getTagsForTicket($id), true), 'guidance is a normal reply');
+    check($log($id) === ['replied:'] && $status($id) === 'AI Answered' && !in_array('ai-needs-human', Tags::getTagsForTicket($id), true), 'guidance is a normal reply');
 
     $close();
 
@@ -185,14 +189,14 @@ namespace {
     $id = $ticket('human');
     $run(0, ['autopilot_status_handover' => 'Deleted status']);
     check($status($id) === 'Customer-Reply', 'a deleted status falls back to the staff queue: ' . $status($id));
-    check(AutopilotProcessor::selectableStatuses('autopilot_status_reply') === ['Escalated' => true, 'AI Replied' => false], 'reply choices: ' . json_encode(AutopilotProcessor::selectableStatuses('autopilot_status_reply')));
+    check(AutopilotProcessor::selectableStatuses('autopilot_status_reply') === ['Escalated' => true, 'AI Replied' => false, 'AI Answered' => false], 'reply choices: ' . json_encode(AutopilotProcessor::selectableStatuses('autopilot_status_reply')));
     check(array_keys(AutopilotProcessor::selectableStatuses('autopilot_status_handover')) === ['Open', 'Customer-Reply', 'Escalated', 'AI Replied'], 'handover choices');
 
     $close();
     CloudProvider::$answer = ['reply' => 'Open cPanel.', 'handover' => false];
     $id = $ticket('guide');
     $run(0, ['autopilot_status_reply' => 'Open']); // set in Cloud by hand: Autopilot would answer its own reply
-    check($status($id) === 'Answered', 'a status Autopilot answers is refused after an ordinary reply: ' . $status($id));
+    check($status($id) === 'AI Answered', 'a status Autopilot answers is refused after an ordinary reply: ' . $status($id));
 
     // The pause before a reply never holds cron: a run notes when the reply is due and goes on.
     $close();
@@ -532,6 +536,105 @@ namespace {
     $wrote($auto, null, '10:05:00');
     Capsule::table('tbltickets')->where('id', $auto)->update(['lastreply' => DAY . ' 10:05:00']);
     check($cron()['tickets_found'] === 3, 'the next customer message is read');
+
+    // 6.10.47: attempts, the limit, WHMCS's reply notice and where a ticket goes.
+    $close();
+    CloudProvider::$during = null;
+    CloudProvider::$tickets = [];
+    SahdevCloud\Lib\TicketAgent::$problems = [];
+    SahdevCloud\Lib\TicketAgent::$abuse = '';
+    $text = function ($id) { return implode("\n", Capsule::table('tblticketreplies')->where('tid', $id)->pluck('message')->all()); };
+    $notes = function ($id) { return implode("\n", Capsule::table('tblticketnotes')->where('ticketid', $id)->pluck('message')->all()); };
+    $again = function ($id, $n) { // the client writes again
+        $at = DAY . ' 11:0' . $n . ':00';
+        Capsule::table('tblticketreplies')->insert(['tid' => $id, 'admin' => '', 'userid' => 1, 'message' => 'Still not working', 'date' => $at]);
+        Capsule::table('tbltickets')->where('id', $id)->update(['status' => 'Customer-Reply', 'lastreply' => $at]);
+    };
+    $solved = Capsule::table('tblticketstatuses')->where('title', 'AI Answered')->get();
+    check(count($solved) === 1 && (int) $solved[0]->showawaiting === 0 && (int) $solved[0]->showactive === 1 && (int) $solved[0]->autoclose === 1, 'AI Answered is created once, like Answered');
+
+    foreach ([1, 0] as $draft) {
+        CloudProvider::$answer = ['reply' => 'Open cPanel, then Forwarders.', 'handover' => false, 'tokens_used' => 5];
+        $id = $ticket('guide');
+        foreach ([1, 2, 3] as $n) { $again($id, $n); $run($draft); }
+        check(count($log($id)) === 3 && $status($id) === ($draft ? 'Reply-Drafting' : 'AI Answered'), 'three attempts: ' . json_encode([$log($id), $status($id)]));
+        $asked = count(CloudProvider::$tickets);
+        $again($id, 4);
+        $run($draft);
+        check($log($id)[3] === 'skipped:limit_reached' && count(CloudProvider::$tickets) === $asked, 'the fourth is not started and asks no AI: ' . json_encode($log($id)));
+        check(strpos($notes($id), 'worked on this ticket 3 times') !== false && in_array('ai-needs-human', Tags::getTagsForTicket($id), true), 'staff are told why');
+        check((strpos($text($id), 'could not settle this') !== false) === !$draft, 'the client is told only outside Draft Mode');
+        check($status($id) === 'Customer-Reply', 'without an Escalation status the ticket waits for staff: ' . $status($id));
+        $again($id, 5);
+        $run($draft);
+        check(count($log($id)) === 4, 'staff have it: nothing more from Autopilot');
+        $close();
+    }
+
+    // Staff's own test runs are not attempts, and Cloud is told so.
+    $id = $ticket('guide');
+    CloudProvider::$tickets = [];
+    $p = new AutopilotProcessor(['autopilot_enabled' => 1, 'autopilot_admin_id' => 1, 'autopilot_draft_mode' => 1]);
+    CloudProvider::$answer['handover'] = true;
+    foreach ([1, 2, 3] as $n) { $p->runForceTicket($id, true); }
+    check(CloudProvider::$tickets[0] === [$id, ''] && (int) Capsule::table('tblsahdevcli_autopilot_log')->where('ticket_id', $id)->sum('counted') === 0, 'a run by staff is not counted');
+    CloudProvider::$answer['handover'] = false;
+    $close();
+
+    // Cloud refuses a new attempt (here the money limit): handed over at once.
+    SahdevCloud\Lib\ModuleLogger::$quiet = true;
+    Capsule::table('tblticketstatuses')->insert(['title' => 'Escalation', 'showactive' => 1, 'showawaiting' => 1]);
+    $id = $ticket('guide');
+    CloudProvider::$during = function () { CloudProvider::$last->ticketLimit = 'This ticket has used the AI credit.'; throw new Exception('refused', 409); };
+    $run(1);
+    check($log($id) === ['skipped:limit_reached'] && $status($id) === 'Escalation' && strpos($notes($id), 'used the AI credit') !== false, 'a refusal by Cloud: ' . json_encode([$log($id), $status($id)]));
+    check(CloudProvider::$tickets && preg_match('/^[0-9a-f]{16}$/', end(CloudProvider::$tickets)[1]) === 1, 'an attempt has its own id');
+    check(!in_array('Escalation', AutopilotProcessor::openStatuses([]), true), 'Autopilot leaves escalated tickets to staff, though they show in Awaiting Reply');
+    $close();
+
+    // The notice is there while Sahdev works and gone afterwards, also after an error.
+    $notice = function ($id) { return (int) Capsule::table('tbltickets')->where('id', $id)->value('replyingadmin'); };
+    foreach ([null, new Exception('No AI provider is routed for this task.', 409)] as $error) {
+        $id = $ticket('guide');
+        $seen = null;
+        CloudProvider::$during = function () use ($id, $notice, &$seen, $error) { $seen = $notice($id); if ($error) { throw $error; } };
+        $run(1);
+        check($seen === 1 && $notice($id) === 0, 'the notice comes and goes: ' . json_encode([$seen, $notice($id)]));
+        $close();
+    }
+    check($log($id) === ['skipped:empty_reply_generated'], 'another refusal by Cloud is not the limit of the ticket: it is tried again');
+    CloudProvider::$during = null;
+
+    SahdevCloud\Lib\ModuleLogger::$quiet = false;
+    // A colleague is replying: wait, and leave their notice alone. A page left open long ago does not count.
+    $id = $ticket('guide');
+    Capsule::table('tbltickets')->where('id', $id)->update(['replyingadmin' => 8, 'replyingtime' => date('Y-m-d H:i:s')]);
+    $run(1);
+    check($log($id) === [] && $notice($id) === 8, 'Autopilot waits for a colleague: ' . json_encode($log($id)));
+    Capsule::table('tbltickets')->where('id', $id)->update(['replyingtime' => date('Y-m-d H:i:s', time() - 3600)]);
+    $dead = $ticket('guide');
+    Capsule::table('tbltickets')->where('id', $dead)->update(['status' => 'Closed', 'replyingadmin' => 1, 'replyingtime' => date('Y-m-d H:i:s', time() - 3600)]);
+    $run(1);
+    check($log($id) === ['drafted:'] && $notice($dead) === 0, 'an old notice does not hold it up, and one of a killed run is cleared');
+    $close();
+
+    // Held back outside Draft Mode, or misuse: staff must act.
+    SahdevCloud\Lib\TicketAgent::$problems = ['One question is open.'];
+    $id = $ticket('guide');
+    $run(0, ['autopilot_agent' => 1]);
+    check($status($id) === 'Escalation' && $text($id) === '', 'a reply held back goes to staff: ' . $status($id));
+    $close();
+    $id = $ticket('guide');
+    $run(1, ['autopilot_agent' => 1]);
+    check($status($id) === 'Reply-Drafting', 'in Draft Mode it is a draft like the others: ' . $status($id));
+    $close();
+    SahdevCloud\Lib\TicketAgent::$problems = [];
+    SahdevCloud\Lib\TicketAgent::$abuse = 'Yes. It asks for the root password.';
+    $id = $ticket('guide');
+    $run(1, ['autopilot_agent' => 1]);
+    check($status($id) === 'Escalation', 'misuse goes to staff in Draft Mode too: ' . $status($id));
+    SahdevCloud\Lib\TicketAgent::$abuse = '';
+    $close();
 
     // Upgrade from 6.0.6: the old values move over once and wait for Cloud.
     require_once $root . '/lib/Cloud/CloudSync.php';
