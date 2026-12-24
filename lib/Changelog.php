@@ -13,6 +13,9 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.10.51', 'date' => '2026-12-24', 'title' => 'The client\'s switch shows in every theme', 'changes' => [
+            ['fixed', 'With some client area themes, the switch that lets Sahdev work on a ticket did not show in the "Ticket Information" box. It now shows there, also in the separate box that some themes have for phones.'],
+        ]],
         ['version' => '6.10.50', 'date' => '2026-12-24', 'title' => 'The client chooses whether Autopilot may answer a ticket', 'changes' => [
             ['new', 'Clients can let Sahdev work on a ticket: a box on the new ticket page, not ticked, with a link to the terms, and a switch in the "Ticket Information" box of each ticket. This is off until you turn on "Ask the client" with the Autopilot settings in the Sahdev portal, and your platform must offer it.'],
             ['new', 'When it is on, Autopilot sends its reply only in tickets the client switched on. Every other ticket stays a draft for staff. Draft Mode still stops all replies, and every change on the hosting still needs the client\'s PIN.'],

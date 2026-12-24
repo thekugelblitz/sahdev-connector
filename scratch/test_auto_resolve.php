@@ -100,6 +100,8 @@ namespace {
     check(Capsule::table(AccountProposals::TABLE)->orderBy('id')->pluck('status')->all() === ['withdrawn', 'done', 'offered'], 'its open offer ends, others stay');
     check(AutoResolve::clientPost(['sp_tid' => 'x', 'sp_c' => 'y', 'token' => 'tok']) === 'supporttickets.php', 'an unknown ticket goes to the list');
     $r = AutoResolve::clientRow(['tid' => 'T-1', 'c' => 'code1', 'sahdev_note' => 'off']);
+    $sw = AutoResolve::ticketSwitch(['templatefile' => 'viewticket'], ['tid' => 'T-1', 'c' => 'code1']);
+    check(strpos($sw, 'Switch on') !== false && substr_count($sw, '</script>') === 1 && strpos($sw, '<dev') === false && AutoResolve::ticketSwitch(['templatefile' => 'clientareahome'], ['tid' => 'T-1', 'c' => 'code1']) === '', 'the switch goes into the ticket page only');
     check(strpos($r, 'Switched off.') !== false && strpos($r, 'Switch on</button>') !== false && strpos($r, 'AI support terms') !== false, 'the ticket shows it with the way back');
     check(AutoResolve::byClient(Capsule::table('tbltickets')->find(1), $who, true) === 'on', 'the same ticket again does not count twice');
 

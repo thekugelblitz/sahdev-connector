@@ -233,7 +233,19 @@ class AutoResolve
             . 'var p=b.parentNode===f?b:b.parentNode;p.parentNode.insertBefore(d.firstChild,p);})();</script>';
     }
 
-    /** The row in WHMCS's "Ticket Information" box. $q: tid, c and note of the page's address. */
+    /** Puts clientRow() into WHMCS's "Ticket Information" boxes (some themes have a second one for phones), else above the reply form. */
+    public static function ticketSwitch(array $vars, array $q): string
+    {
+        $row = ($vars['templatefile'] ?? '') === 'viewticket' ? self::clientRow($q) : '';
+
+        return $row === '' ? '' : '<script>(function(){var h=' . json_encode($row, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) . ','
+            . 'p=document.querySelectorAll(\'[menuitemname^="Ticket Information"]\'),m=document.querySelector(\'textarea[name="replymessage"]\');'
+            . 'function add(to,before){var d=document.createElement("div");d.className="list-group-item";d.innerHTML=h;to.insertBefore(d,before||null)}'
+            . 'p.forEach(function(e){add(e.querySelector(".panel-body")||e.querySelector(".list-group")||e)});'
+            . 'if(!p.length&&m&&m.form)add(m.form.parentNode,m.form)})();</script>';
+    }
+
+    /** The switch itself. $q: tid, c and note of the page's address. */
     public static function clientRow(array $q): string
     {
         $who = AccountProposals::who();

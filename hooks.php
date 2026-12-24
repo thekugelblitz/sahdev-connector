@@ -13072,24 +13072,16 @@ add_hook('TicketOpen', 2, function ($vars) {
         \SahdevCloud\Lib\AutoResolve::opened((int) ($vars['ticketid'] ?? 0), $_POST);
     } catch (\Throwable $e) {
         // Never block a new ticket; without a record it stays off.
+        \SahdevCloud\Lib\ModuleLogger::error('AutoResolve', 'The tick on a new ticket could not be saved: ' . $e->getMessage(), (int) ($vars['ticketid'] ?? 0));
     }
 });
 add_hook('ClientAreaFooterOutput', 2, function ($vars) {
     try {
-        return \SahdevCloud\Lib\AutoResolve::ticketBox((array) $vars);
+        return \SahdevCloud\Lib\AutoResolve::ticketBox((array) $vars) . \SahdevCloud\Lib\AutoResolve::ticketSwitch((array) $vars, $_GET);
     } catch (\Throwable $e) {
+        \SahdevCloud\Lib\ModuleLogger::error('AutoResolve', 'The box or the switch could not be shown: ' . $e->getMessage());
+
         return '';
-    }
-});
-add_hook('ClientAreaPrimarySidebar', 2, function ($sidebar) {
-    try {
-        $box = is_object($sidebar) && basename((string) ($_SERVER['SCRIPT_NAME'] ?? '')) === 'viewticket.php' ? $sidebar->getChild('Ticket Information') : null;
-        $row = $box ? \SahdevCloud\Lib\AutoResolve::clientRow($_GET) : '';
-        if ($row !== '') {
-            $box->addChild('Sahdev Auto-resolve', ['label' => $row, 'order' => 95]);
-        }
-    } catch (\Throwable $e) {
-        // The ticket page works without the switch.
     }
 });
 add_hook('AdminAreaViewTicketPage', 2, function ($vars) {
