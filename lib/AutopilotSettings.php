@@ -195,7 +195,8 @@ class AutopilotSettings
     private static function departments(): array
     {
         try {
-            return Capsule::table('tblticketdepartments')->orderBy('order')->orderBy('id')->pluck('name', 'id')->all();
+            // WHMCS stores names with HTML entities ("Sales &amp; Billing").
+            return array_map('html_entity_decode', Capsule::table('tblticketdepartments')->orderBy('order')->orderBy('id')->pluck('name', 'id')->all());
         } catch (\Throwable $e) {
             return []; // the saved departments stay as they are
         }
@@ -207,7 +208,7 @@ class AutopilotSettings
         $out = [];
         try {
             foreach (Capsule::table('tbladmins')->where('disabled', 0)->orderBy('id')->get(['id', 'username', 'firstname', 'lastname']) as $a) {
-                $out[(int) $a->id] = trim($a->firstname . ' ' . $a->lastname) ?: (string) $a->username;
+                $out[(int) $a->id] = html_entity_decode(trim($a->firstname . ' ' . $a->lastname)) ?: (string) $a->username;
             }
         } catch (\Throwable $e) {
             // the saved account stays

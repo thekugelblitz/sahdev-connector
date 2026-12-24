@@ -13,6 +13,9 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.10.53', 'date' => '2026-12-24', 'title' => 'Clearer tick boxes on the Autopilot page', 'changes' => [
+            ['fixed', 'On the Ticket Autopilot page, boxes that are not ticked no longer look black with a dark WHMCS admin theme, and department names with "&" read correctly.'],
+        ]],
         ['version' => '6.10.52', 'date' => '2026-12-24', 'title' => 'All Autopilot settings in WHMCS, and approval by link', 'changes' => [
             ['new', 'The Ticket Autopilot page in WHMCS now has the same settings as Sahdev Cloud: how Sahdev handles tickets, when it leaves a ticket to your team, "Let the client choose", the limits per ticket, and the timing. A change on one side shows on the other.'],
             ['improved', 'When Sahdev offers a fix in a ticket, the approval link comes first: the client opens it, types the PIN there and approves. Replying with the PIN still works.'],
