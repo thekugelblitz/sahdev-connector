@@ -40,7 +40,7 @@ class ChatService
         }
         return preg_replace_callback('/[\x{10000}-\x{10FFFF}]/u', function ($match) {
             return '&#' . mb_ord($match[0], 'UTF-8') . ';';
-        }, $text);
+        }, mb_scrub($text, 'UTF-8'));
     }
 
     /**
