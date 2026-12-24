@@ -3118,6 +3118,8 @@ class AdminController
             .ap-badge-on  { background: #198754; color: #fff; padding:3px 10px; border-radius:12px; font-size:12px; }
             .ap-badge-off { background: #6c757d; color: #fff; padding:3px 10px; border-radius:12px; font-size:12px; }
             .ap-dept-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:8px; max-height:220px; overflow-y:auto; padding:8px; background: var(--sdv-bg-nested, #f8f9fa); border-radius:6px; border: 1px solid #dee2e6; }
+            /* Dark WHMCS themes draw their own dark boxes, which read as ticked on a light Sahdev theme. */
+            .autopilot-card input[type="checkbox"], .autopilot-card input[type="radio"] { appearance:auto !important; -webkit-appearance:auto !important; background:none !important; border:0 !important; width:16px !important; height:16px !important; accent-color: var(--sdv-link, #b4430f) !important; }
             .ap-dept-check { display:flex; align-items:center; gap:6px; font-size:13px; padding:4px 0; }
             .ap-log-table { font-size:12px; }
             .ap-log-replied { color: var(--sdv-success, #1f7a3e); font-weight:600; }

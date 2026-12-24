@@ -30,7 +30,7 @@ $out = AutopilotSettings::fromPost($post, $s);
 check(!isset($out['autopilot_allowed_depts']) && !isset($out['autopilot_blocked_depts']) && !isset($out['autopilot_admin_id']), 'no departments, no accounts: both stay as saved');
 
 Capsule::schema()->create('tblticketdepartments', function ($t) { $t->increments('id'); $t->string('name'); $t->integer('order'); });
-Capsule::table('tblticketdepartments')->insert([['id' => 1, 'name' => 'Sales <b>', 'order' => 1], ['id' => 2, 'name' => 'Support', 'order' => 2]]);
+Capsule::table('tblticketdepartments')->insert([['id' => 1, 'name' => 'Sales &amp; <b>', 'order' => 1], ['id' => 2, 'name' => 'Support', 'order' => 2]]);
 Capsule::schema()->create('tbladmins', function ($t) { $t->increments('id'); $t->string('username'); $t->string('firstname'); $t->string('lastname'); $t->integer('disabled'); });
 Capsule::table('tbladmins')->insert([['id' => 7, 'username' => 'ai', 'firstname' => 'Help', 'lastname' => 'Desk', 'disabled' => 0], ['id' => 8, 'username' => 'gone', 'firstname' => '', 'lastname' => '', 'disabled' => 1]]);
 
@@ -61,7 +61,7 @@ $old = ['autopilot_limits' => null] + $s; // a Cloud that does not send its maxi
 check(!isset(AutopilotSettings::fromPost($post, $old)['autopilot_ticket_cents']) && strpos(AutopilotSettings::html($old), 'autopilot_ticket_cents') === false, 'an older Cloud: no money limit shown');
 
 $h = AutopilotSettings::html($s);
-check(strpos($h, 'value="draft" checked') !== false && strpos($h, 'Let the client choose') !== false && strpos($h, 'The most you can set is 4.') !== false && strpos($h, 'Sales &lt;b&gt;') !== false
+check(strpos($h, 'value="draft" checked') !== false && strpos($h, 'Let the client choose') !== false && strpos($h, 'The most you can set is 4.') !== false && strpos($h, 'Sales &amp; &lt;b&gt;') !== false
     && strpos($h, 'name="autopilot_allowed_depts[]" value="2" checked') !== false && strpos($h, 'name="autopilot_allowed_depts[]" value="1" checked') === false && strpos($h, '<option value="7" selected>Help Desk') !== false, 'the page shows what is saved');
 check(strpos(AutopilotSettings::html(['autopilot_enabled' => 0] + $s), 'value="ask" checked') !== false && strpos(AutopilotSettings::html(['autopilot_draft_mode' => null] + $s), 'value="draft" checked') !== false, 'no Draft Mode value counts as drafts');
 // Everything the page shows can be saved, and the other way round.
