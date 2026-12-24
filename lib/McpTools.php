@@ -146,7 +146,7 @@ class McpTools
         return [
             ['type' => 'function', 'function' => [
                 'name' => self::FIND,
-                'description' => "Searches the tools of a customer's hosting account (through Sahdev Cloud's MCP connectors) and returns the best matches with their inputs. Search first, then call one with " . self::CALL . ". You may only use these:\n" . implode("\n", $lines) . $looks,
+                'description' => "Searches the tools of a customer's hosting account" . (!empty($ctx['client']) ? '' : " (through Sahdev Cloud's MCP connectors)") . " and returns the best matches with their inputs. Search first, then call one with " . self::CALL . ". You may only use these:\n" . implode("\n", $lines) . $looks,
                 'parameters' => ['type' => 'object', 'properties' => [
                     'query' => ['type' => 'string', 'description' => 'What you want to do or look at, in a few words, e.g. "list email accounts" or "php version". Use the technical word when there is one: "chmod", "inodes", "cron".'],
                 ] + $target, 'required' => ['query']],
