@@ -25,6 +25,10 @@
             "disposition": "connector",
             "reviewed": "6.10.30: Business reports, Ask, quality, goals and the app. Copilot's read-only business_report tool: one Business report as plain facts for Copilot's own answer. No AI call here, permission metrics_view and the same unrestricted-read rule as financial_metrics; paid reports need the add-on."
         },
+        "file:lib/AutopilotSettings.php": {
+            "disposition": "connector",
+            "reviewed": "6.10.52: the Autopilot settings page in WHMCS mirrors the portal; reads and saves settings, no AI call."
+        },
         "file:lib/AutoResolve.php": {
             "disposition": "connector",
             "reviewed": "6.10.50: the client's choice per ticket; local record, pages and WHMCS writes, no AI call."
@@ -48,6 +52,74 @@
         "js_function:ui/business.js:openGoals": {
             "disposition": "connector",
             "reviewed": "6.10.30: Business reports, Ask, quality, goals and the app. The owner's goals for three Overview numbers and notes on days, kept in tblsahdevcli_bi_kv of this WHMCS only; the Overview shows the goals as a table and the notes and incidents as marks on its charts. No AI."
+        },
+        "method:AutopilotSettings::e": {
+            "disposition": "connector",
+            "reviewed": "6.10.52: the Autopilot settings page in WHMCS mirrors the portal; reads and saves settings, no AI call."
+        },
+        "method:AutopilotSettings::ids": {
+            "disposition": "connector",
+            "reviewed": "6.10.52: the Autopilot settings page in WHMCS mirrors the portal; reads and saves settings, no AI call."
+        },
+        "method:AutopilotSettings::admins": {
+            "disposition": "connector",
+            "reviewed": "6.10.52: the Autopilot settings page in WHMCS mirrors the portal; reads and saves settings, no AI call."
+        },
+        "method:AutopilotSettings::departments": {
+            "disposition": "connector",
+            "reviewed": "6.10.52: the Autopilot settings page in WHMCS mirrors the portal; reads and saves settings, no AI call."
+        },
+        "method:AutopilotSettings::picker": {
+            "disposition": "connector",
+            "reviewed": "6.10.52: the Autopilot settings page in WHMCS mirrors the portal; reads and saves settings, no AI call."
+        },
+        "method:AutopilotSettings::tick": {
+            "disposition": "connector",
+            "reviewed": "6.10.52: the Autopilot settings page in WHMCS mirrors the portal; reads and saves settings, no AI call."
+        },
+        "method:AutopilotSettings::text": {
+            "disposition": "connector",
+            "reviewed": "6.10.52: the Autopilot settings page in WHMCS mirrors the portal; reads and saves settings, no AI call."
+        },
+        "method:AutopilotSettings::number": {
+            "disposition": "connector",
+            "reviewed": "6.10.52: the Autopilot settings page in WHMCS mirrors the portal; reads and saves settings, no AI call."
+        },
+        "method:AutopilotSettings::field": {
+            "disposition": "connector",
+            "reviewed": "6.10.52: the Autopilot settings page in WHMCS mirrors the portal; reads and saves settings, no AI call."
+        },
+        "method:AutopilotSettings::card": {
+            "disposition": "connector",
+            "reviewed": "6.10.52: the Autopilot settings page in WHMCS mirrors the portal; reads and saves settings, no AI call."
+        },
+        "method:AutopilotSettings::html": {
+            "disposition": "connector",
+            "reviewed": "6.10.52: the Autopilot settings page in WHMCS mirrors the portal; reads and saves settings, no AI call."
+        },
+        "method:AutopilotSettings::fromPost": {
+            "disposition": "connector",
+            "reviewed": "6.10.52: the Autopilot settings page in WHMCS mirrors the portal; reads and saves settings, no AI call."
+        },
+        "method:AutopilotSettings::shows": {
+            "disposition": "connector",
+            "reviewed": "6.10.52: the Autopilot settings page in WHMCS mirrors the portal; reads and saves settings, no AI call."
+        },
+        "method:AutopilotSettings::highest": {
+            "disposition": "connector",
+            "reviewed": "6.10.52: the Autopilot settings page in WHMCS mirrors the portal; reads and saves settings, no AI call."
+        },
+        "method:AutopilotSettings::choiceOffered": {
+            "disposition": "connector",
+            "reviewed": "6.10.52: the Autopilot settings page in WHMCS mirrors the portal; reads and saves settings, no AI call."
+        },
+        "method:AutopilotSettings::limits": {
+            "disposition": "connector",
+            "reviewed": "6.10.52: the Autopilot settings page in WHMCS mirrors the portal; reads and saves settings, no AI call."
+        },
+        "method:AccountProposals::tellAsClient": {
+            "disposition": "connector",
+            "reviewed": "6.10.52: the Autopilot settings page in WHMCS mirrors the portal; reads and saves settings, no AI call."
         },
         "method:AutoResolve::e": {
             "disposition": "connector",
@@ -460,6 +532,14 @@
         "method:AutopilotProcessor::statusesToSave": {
             "disposition": "connector",
             "reviewed": "6.10.25: Autopilot reads its statuses from the WHMCS status and escalation rule tables; WHMCS only, no AI call"
+        },
+        "column:tblsahdevcli_settings.autopilot_limits": {
+            "disposition": "connector",
+            "reviewed": "6.10.52: the Autopilot settings page in WHMCS mirrors the portal; reads and saves settings, no AI call."
+        },
+        "column:tblsahdevcli_settings.autopilot_ticket_cents": {
+            "disposition": "connector",
+            "reviewed": "6.10.52: the Autopilot settings page in WHMCS mirrors the portal; reads and saves settings, no AI call."
         },
         "column:tblsahdevcli_settings.autopilot_terms_url": {
             "disposition": "connector",

@@ -802,7 +802,7 @@ class AccountTransaction
         $r = self::undo($id, $by, $adminId);
         $r['entry'] = self::entry($id);
         if (!empty($r['ok'])) {
-            AccountProposals::undoneByStaff($id, $by);
+            AccountProposals::undoneByStaff($id, $by, $adminId);
             if (class_exists(__NAMESPACE__ . '\FixChat')) {
                 FixChat::changed($id);
             }

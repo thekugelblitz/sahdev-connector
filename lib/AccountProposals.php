@@ -326,8 +326,9 @@ final class AccountProposals
         }
 
         return ['id' => $id, 'text' => "---\n\n**Your approval is needed**\n\n" . $list . "\nNothing changes until you approve it:\n\n"
-            . "1. Log in to your client area and open Support > Hosting Access & PIN. Your PIN of 6 digits is there; the page emails you a code to show it.\n"
-            . "2. Reply to this ticket from the client area with **YES, PIN:** and the 6 digits. Or approve it on this page: " . self::link('approve', $id) . "\n\n"
+            . "1. Open this page: " . self::link('approve', $id) . " (log in to your client area if asked).\n"
+            . "2. Type your PIN of 6 digits there and approve. Your PIN is in your client area under Support > Hosting Access & PIN; that page emails you a code to show it.\n\n"
+            . "You can also reply to this ticket from the client area with only **YES, PIN:** and the 6 digits. "
             . "Do not reply by email with your PIN: it is not used then, and it is changed. If you want something different, write that without the PIN. "
             . (self::level('mcp') === 'pin_staff' ? 'After your approval a member of our staff starts the change. ' : '')
             . 'We tell you the result here, and whether the change can be undone. This offer ends on ' . gmdate('j M Y H:i', $now + self::OFFER_HOURS * 3600) . ' UTC.'];
@@ -819,7 +820,7 @@ final class AccountProposals
         }
         $id = self::openIn($clientId, $ticketId, '');
         if ($id !== 0 && !self::affirms((string) $reply->message)) {
-            self::tell($offer, 'Nothing was changed: your reply has a PIN, but not a clear yes. To approve the change as offered, reply with only **YES, PIN:** and your 6 digits. '
+            self::tell($offer, 'Nothing was changed: your reply has a PIN, but not a clear yes. To approve the change as offered, open ' . self::link('approve', (int) $offer->id) . ' and type your PIN there, or reply with only **YES, PIN:** and your 6 digits. '
                 . 'If you want something different, write that without the PIN.');
 
             return;
@@ -1010,6 +1011,7 @@ final class AccountProposals
     {
         $status = (string) ($r['status'] ?? '');
         $label = (string) $row->label;
+        $text = $done = ''; // done: what the client did, written under the client's name
         if ($row->fix === 'mcp') {
             // Autopilot looks at the result and writes what it found; this text goes out only when it cannot.
             $text = AutopilotProcessor::reportChange($row, $r) ? '' : (!empty($r['ok'])
@@ -1017,10 +1019,12 @@ final class AccountProposals
                 : 'Not finished: ' . $label . '. ' . $r['message'] . ' Our support team needs to look at it.');
             $see = $text !== '' ? self::historyText((int) $row->id) : '';
             $text .= $see !== '' ? "\n\n" . $see : '';
+        } elseif ($row->fix === 'undo' && $status === 'undone') {
+            $done = 'Undone by ' . $row->approved_by . ': ' . substr($label, 6) . '. It is as it was before the change. See it here: ' . self::changeLink((int) $row->undo_of);
         } elseif ($row->fix === 'undo') {
-            $text = $status === 'undone' ? 'Undone: ' . substr($label, 6) . '. It is as it was before the change. See it here: ' . self::changeLink((int) $row->undo_of) : 'Not undone: ' . $r['message'];
+            $text = 'Not undone: ' . $r['message'];
         } elseif ($row->fix === 'redo' && $status === 'kept') {
-            $text = 'Made again: ' . substr($label, 12) . '. See it, or undo it again, here: ' . self::changeLink((int) $r['id']);
+            $done = 'Made again by ' . $row->approved_by . ': ' . substr($label, 12) . '. See it, or undo it again, here: ' . self::changeLink((int) $r['id']);
         } elseif ($status === 'kept') {
             $until = (int) Capsule::table(AccountTransaction::TABLE)->where('id', (int) $r['id'])->value('undo_until');
             $text = 'Done: ' . $label . '. ' . ChatService::assistantName() . ' checked the site before and after, and it answers as well as before. '
@@ -1039,7 +1043,9 @@ final class AccountProposals
         if ($status === 'kept' && (string) $row->chat_uuid !== '' && ($entry = AccountTransaction::entry((int) $r['id']))) {
             $card = FixChat::changeCard($entry) + ['nonce' => bin2hex(random_bytes(12))];
         }
-        if ($text !== '') {
+        if ($done !== '') {
+            self::tellAsClient($row, $done, $card);
+        } elseif ($text !== '') {
             self::tell($row, $text, $card);
         }
         if ((int) $row->ticket_id > 0) {
@@ -1070,25 +1076,49 @@ final class AccountProposals
             . "This offer ends on " . gmdate('j M Y H:i', (int) $row->expires_at) . " UTC.";
     }
 
+    /**
+     * 6.10.52: what a client did (undo, redo) stands in the ticket as that client's message, not as a staff reply.
+     * WHMCS sets a ticket with a client's message to Customer-Reply; nobody waits for an answer here, so the status goes back.
+     */
+    private static function tellAsClient($row, string $text, ?array $card = null): void
+    {
+        $ticket = (int) $row->ticket_id > 0 ? Capsule::table('tbltickets')->where('id', (int) $row->ticket_id)->first(['userid', 'status']) : null;
+        if ($ticket && (int) $row->client_id > 0 && (int) $ticket->userid === (int) $row->client_id) {
+            $admin = self::adminName((int) $row->admin_id);
+            $r = self::api('AddTicketReply', ['ticketid' => (int) $row->ticket_id, 'clientid' => (int) $row->client_id, 'message' => $text, 'markdown' => true, 'noemail' => true], $admin);
+            if (($r['result'] ?? '') === 'success') {
+                self::api('UpdateTicket', ['ticketid' => (int) $row->ticket_id, 'status' => (string) $ticket->status], $admin);
+                $row = clone $row;
+                $row->ticket_id = 0; // only a live chat is left to tell
+            }
+        }
+        self::tell($row, $text, $card);
+    }
+
     /** Writes into the ticket (as the admin who offered) or the chat of the proposal. */
     private static function tell($row, string $text, ?array $card = null, ?string $chatText = null): bool
     {
         $told = false;
         if ((int) $row->ticket_id > 0) {
             // 6.10.34: what Autopilot offered, Autopilot answers, under its own name.
-            if ($row->fix === 'mcp' && self::$api === null) {
-                return AutopilotProcessor::say((int) $row->ticket_id, $text);
+            if (in_array($row->fix, ['mcp', 'undo', 'redo'], true) && self::$api === null) {
+                $told = AutopilotProcessor::say((int) $row->ticket_id, $text);
+                if ($row->fix === 'mcp') {
+                    return $told;
+                }
             }
-            $admin = self::adminName((int) $row->admin_id);
-            $a = Capsule::table('tbladmins')->where('username', $admin)->first(['firstname', 'lastname']);
-            $name = $a ? trim($a->firstname . ' ' . $a->lastname) : '';
-            // The full name, as on replies typed on the ticket page (WHMCS keeps this text on the reply).
-            $r = self::api('AddTicketReply', ['ticketid' => (int) $row->ticket_id, 'message' => $text, 'markdown' => true,
-                'adminusername' => $name !== '' ? $name : $admin], $admin);
-            if (($r['result'] ?? '') !== 'success') {
-                return false;
+            if (!$told) {
+                $admin = self::adminName((int) $row->admin_id);
+                $a = Capsule::table('tbladmins')->where('username', $admin)->first(['firstname', 'lastname']);
+                $name = $a ? trim($a->firstname . ' ' . $a->lastname) : '';
+                // The full name, as on replies typed on the ticket page (WHMCS keeps this text on the reply).
+                $r = self::api('AddTicketReply', ['ticketid' => (int) $row->ticket_id, 'message' => $text, 'markdown' => true,
+                    'adminusername' => $name !== '' ? $name : $admin], $admin);
+                if (($r['result'] ?? '') !== 'success') {
+                    return false;
+                }
+                $told = true;
             }
-            $told = true;
         }
         // 6.9.56: a proposal can have a ticket and a live chat; both are told.
         if ((string) $row->chat_uuid !== '') {
@@ -1161,13 +1191,18 @@ final class AccountProposals
     }
 
     /** 6.9.44: staff undid a change a customer approved: the customer is told where they approved it. */
-    public static function undoneByStaff(int $opId, string $by): void
+    public static function undoneByStaff(int $opId, string $by, int $adminId = 0): void
     {
         try {
             $op = Capsule::table(AccountTransaction::TABLE)->where('id', $opId)->first();
             $row = $op ? ChangeHistory::offers([$op])[$opId] ?? null : null;
             if ($row) {
                 self::event((int) $row->id, 'Undone by ' . $by);
+                if ($adminId > 0) { // 6.10.52: from the staff member who did it, not from who offered the change
+                    $row = clone $row;
+                    $row->admin_id = $adminId;
+                    $row->fix = 'staff_undo';
+                }
                 self::tell($row, 'Our staff undid this change: ' . $op->label . '. It is as it was before the change. See it here: ' . self::changeLink($opId));
             }
         } catch (\Throwable $e) {

@@ -3076,11 +3076,9 @@ class AdminController
             check_token('WHMCS.admin.default');
             try {
                 $picked = ['autopilot_status_handover' => $pickStatus('autopilot_status_handover'), 'autopilot_status_reply' => $pickStatus('autopilot_status_reply')] + $settings;
-                // Mode, identity, limits, delay, department filters and safety thresholds are Sahdev Cloud settings.
-                Capsule::table('tblsahdevcli_settings')->where('id', 1)->update([
+                Capsule::table('tblsahdevcli_settings')->where('id', 1)->update(\SahdevCloud\Lib\AutopilotSettings::fromPost($_POST, $settings) + [
                     'autopilot_max_urgency'       => in_array($_POST['autopilot_max_urgency'] ?? '', ['Low','Medium','High','Critical']) ? $_POST['autopilot_max_urgency'] : 'High',
                     'autopilot_tone'              => in_array($_POST['autopilot_tone'] ?? '', ['Professional','Technical','Friendly','Strict']) ? $_POST['autopilot_tone'] : 'Friendly',
-                    'autopilot_draft_mode'        => !empty($_POST['autopilot_draft_mode']) ? 1 : 0,
                     'autopilot_status_handover'   => $pickStatus('autopilot_status_handover'),
                     'autopilot_status_reply'      => $pickStatus('autopilot_status_reply'),
                     'autopilot_agent'             => !empty($_POST['autopilot_agent']) ? 1 : 0,
@@ -3137,7 +3135,7 @@ class AdminController
             <div class="ap-master-switch">
                 <div>
                     <div class="ap-toggle-label"><i class="fas fa-robot"></i> Autopilot Auto-Reply <span class="<?php echo $apOn ? 'ap-badge-on':'ap-badge-off'; ?>"><?php echo $apOn ? 'ENABLED':'DISABLED'; ?></span></div>
-                    <div class="text-muted" style="font-size:13px;">The mode, reply identity, limits, delay, department filters and safety thresholds are set in Sahdev Cloud.</div>
+                    <div class="text-muted" style="font-size:13px;">You can change these settings here or in Sahdev Cloud. Both sides show the same values.</div>
                 </div>
                 <div style="margin-left:auto;"><?php echo \SahdevCloud\Lib\Cloud\BridgePage::cloudButton('Autopilot in Sahdev Cloud', '/portal/sahdev/ticket_ai/autopilot'); ?></div>
             </div>
@@ -3145,8 +3143,9 @@ class AdminController
             <form method="post" action="<?php echo $actionUrl; ?>">
                 <?php echo $csrfToken; ?>
                 <input type="hidden" name="save_autopilot" value="1">
+                <?php echo \SahdevCloud\Lib\AutopilotSettings::html($settings); ?>
                 <div class="autopilot-card">
-                    <h4><i class="fas fa-sliders-h"></i> This install</h4>
+                    <h4><i class="fas fa-sliders-h"></i> Tone, ticket statuses and checks</h4>
                     <div class="row">
                         <div class="col-md-6">
                             <div class="form-group">
@@ -3214,15 +3213,6 @@ class AdminController
                             <li>Tick the options that include it in <strong>Active Tickets</strong> and <strong>Awaiting Reply</strong>. Leave auto close off.</li>
                             <li>Come back to this page, choose it in box 1 and save. To check AI answers too, add a second status for box 2, for example <code>AI Review</code>.</li>
                         </ol>
-                    </div>
-                    <div class="form-group">
-                        <label style="margin:0;display:flex;align-items:flex-start;gap:10px;cursor:pointer;">
-                            <input type="checkbox" name="autopilot_draft_mode" value="1" <?php echo !empty($settings['autopilot_draft_mode']) ? 'checked' : ''; ?> style="margin-top:3px">
-                            <div>
-                                <strong><i class="fas fa-edit" style="color: #f39c12"></i> Draft Mode — Post Internal Notes Instead of Public Replies</strong><br>
-                                <small class="text-muted">When enabled, Autopilot will create a private admin note prefixed with <code>🤖 Sahdev Autopilot Draft</code> instead of sending a live reply to the client. Use this to review AI responses before publishing.</small>
-                            </div>
-                        </label>
                     </div>
                     <div class="form-group">
                         <label style="margin:0;display:flex;align-items:flex-start;gap:10px;cursor:pointer;">
