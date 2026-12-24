@@ -13,6 +13,11 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.10.57', 'date' => '2026-12-24', 'title' => 'Read-only access while Sahdev checks a hosting account', 'changes' => [
+            ['improved', 'When Sahdev checks a cPanel account through an MCP connector, its access is now read-only: cPanel itself refuses any change. It gets full access only for a change that was approved, for one hour.'],
+            ['improved', 'The access token in the client\'s cPanel now has your company name: "YourCompany-Sahdev-Staff-" and random characters, so clients see whose it is. cPanel can still email the client when a token is made.'],
+            ['fixed', 'Expired access tokens are removed from the client\'s cPanel more reliably: when the server does not answer, Sahdev tries again.'],
+        ]],
         ['version' => '6.10.54', 'date' => '2026-12-24', 'title' => 'Client PINs hidden in staff replies too', 'changes' => [
             ['fixed', 'When staff type a client\'s PIN in a ticket reply or note, it is now hidden there at once, as in client replies. PINs already in replies and notes on that ticket are hidden at the same time. Other numbers stay as they are.'],
         ]],

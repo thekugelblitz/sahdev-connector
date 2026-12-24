@@ -471,6 +471,11 @@ class McpTools
                     'summary' => self::clip($summary !== '' ? $summary : $tool, 160)] + ($edit === null ? [] : ['edit' => $edit])]];
         }
 
+        if (!empty($found['writes']) && isset($target['service_id'])) {
+            // 6.10.57: the change was approved, so the account's read-only key is replaced by a full one.
+            $target['connection_id'] = self::bindNow((int) $target['service_id'], (int) ($ctx['admin_id'] ?? 0), false, (string) ($target['cp_user'] ?? ''), $ctx, true);
+        }
+
         return ['fields' => ['connection_id' => $target['connection_id'], 'tool' => $tool, 'arguments' => (object) $arguments, 'by' => $by],
             'found' => $found, 'target' => $target];
     }
@@ -521,7 +526,7 @@ class McpTools
         $json = (array) ($resp['json'] ?? []);
         if (($json['code'] ?? '') === 'expired' && isset($target['service_id'])) {
             // Refused before anything ran: a new key, then the same call once.
-            $fields['connection_id'] = self::bindNow((int) $target['service_id'], (int) ($ctx['admin_id'] ?? 0), true, (string) ($target['cp_user'] ?? ''), $ctx);
+            $fields['connection_id'] = self::bindNow((int) $target['service_id'], (int) ($ctx['admin_id'] ?? 0), true, (string) ($target['cp_user'] ?? ''), $ctx, !empty($found['writes']));
             $resp = self::post($fields);
             $json = (array) ($resp['json'] ?? []);
         }
@@ -587,7 +592,7 @@ class McpTools
         return self::changesAllowed($ctx) && ($login['mode'] ?? '') === 'full';
     }
 
-    private static function bindNow(int $serviceId, int $adminId, bool $renew, string $cpUser = '', array $ctx = []): int
+    private static function bindNow(int $serviceId, int $adminId, bool $renew, string $cpUser = '', array $ctx = [], bool $full = false): int
     {
         $server = null;
         if (!empty($ctx['client'])) {
@@ -597,7 +602,7 @@ class McpTools
                 throw new \RuntimeException('The assistant may not work on this hosting account.');
             }
         }
-        $id = self::$binder ? (int) call_user_func(self::$binder, $serviceId, $adminId, $renew, $cpUser) : McpBinding::connection($serviceId, $adminId, $renew, $cpUser, $server);
+        $id = self::$binder ? (int) call_user_func(self::$binder, $serviceId, $adminId, $renew, $cpUser, $full) : McpBinding::connection($serviceId, $adminId, $renew, $cpUser, $server, $full);
         if ($renew) {
             self::forget($id);
         }
