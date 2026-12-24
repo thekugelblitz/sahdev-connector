@@ -13,7 +13,7 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
-        ['version' => '6.10.48', 'date' => '2026-12-24', 'title' => 'Hosting Changes fits a narrow window', 'changes' => [
+        ['version' => '6.10.49', 'date' => '2026-12-24', 'title' => 'Hosting Changes fits a narrow window', 'changes' => [
             ['fixed', 'Under Workspace menu > Hosting Changes, the list no longer makes the whole page scroll sideways on a narrow window. Only the table itself scrolls.'],
         ]],
         ['version' => '6.10.47', 'date' => '2026-12-24', 'title' => 'Autopilot: clear statuses, a limit per ticket and "is replying" for staff', 'changes' => [
