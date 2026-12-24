@@ -582,6 +582,54 @@ namespace {
     CloudProvider::$answer['handover'] = false;
     $close();
 
+    // 6.10.61: the client needs nothing more: one short answer, no look at the account, not an attempt.
+    $says = function ($id, $n, $route, $text = 'Thank you!') use ($again) { // the insights saw this message
+        $again($id, $n);
+        Capsule::table('tblticketreplies')->where('tid', $id)->orderBy('id', 'desc')->limit(1)->update(['message' => $text]);
+        Capsule::table('tblsahdevcli_sentiment')->where('ticket_id', $id)->update(['autopilot_route' => $route, 'ticket_last_reply_at' => DAY . ' 11:0' . $n . ':00']);
+    };
+    $short = ['reply' => "You're welcome, Ann!", 'handover' => false, 'settled' => true];
+    foreach ([0, 1] as $draft) {
+        $id = $ticket('guide');
+        CloudProvider::$answer = ['reply' => 'Open cPanel, then Forwarders.', 'handover' => false];
+        foreach ([1, 2, 3] as $n) { $says($id, $n, 'guide'); $run($draft); }
+        $says($id, 4, 'settled');
+        // WHMCS writes its own automatic reply after the client.
+        Capsule::table('tblticketreplies')->insert(['tid' => $id, 'admin' => 'System', 'message' => 'Assigned', 'date' => DAY . ' 11:04:30']);
+        Capsule::table('tbltickets')->where('id', $id)->update(['lastreply' => DAY . ' 11:04:30']);
+        CloudProvider::$answer = $short;
+        CloudProvider::$routes = CloudProvider::$tickets = [];
+        $run($draft);
+        check(CloudProvider::$routes === ['settled'] && CloudProvider::$tickets === [[$id, '']], 'one AI call, not counted by Cloud: ' . json_encode([CloudProvider::$routes, CloudProvider::$tickets]));
+        check($log($id)[3] === ($draft ? 'drafted:settled' : 'replied:settled') && AutopilotProcessor::attempts($id) === 3, 'a short answer also after the last attempt, and it is not one: ' . json_encode($log($id)));
+        check((strpos($text($id), "You're welcome, Ann!") !== false) === !$draft && $status($id) === ($draft ? 'Reply-Drafting' : 'AI Answered'), 'sent, or kept as a draft: ' . $status($id));
+        // Thanks for the thanks: the writer is asked, nothing is sent, and it does not repeat.
+        $said = $text($id);
+        $says($id, 5, 'settled');
+        $run($draft); $run($draft);
+        check($log($id)[4] === 'skipped:settled' && count($log($id)) === 5 && count(CloudProvider::$routes) === 2, 'a second one gets no answer: ' . json_encode([$log($id), CloudProvider::$routes]));
+        check(strpos($text($id), "You're welcome, Ann!") === strrpos($text($id), "You're welcome, Ann!"), 'no endless thanks');
+        // The writer sees something open: with no attempts left staff get it.
+        $says($id, 6, 'settled', 'Thanks, but the form is still broken');
+        CloudProvider::$answer = ['reply' => '', 'handover' => false, 'settled' => false];
+        $run($draft);
+        check($log($id)[5] === 'skipped:limit_reached', 'something open after the last attempt goes to staff: ' . json_encode($log($id)));
+        $close();
+    }
+    // With attempts left it gets the full look, counted.
+    foreach (['settled' => 'the writer says something is open', 'throws' => 'the short answer fails', 'staff' => 'staff wrote after the client'] as $case => $why) {
+        $id = $ticket('guide');
+        $says($id, 1, 'settled', 'Thanks, but the form is still broken');
+        CloudProvider::$routes = [];
+        CloudProvider::$answer = ['reply' => 'Line 3 has no semicolon.', 'handover' => false] + ($case === 'settled' ? ['settled' => false] : []);
+        if ($case === 'throws') { CloudProvider::$during = function () { if (count(CloudProvider::$routes) === 1) { throw new Exception('down', 503); } }; }
+        if ($case === 'staff') { Capsule::table('tblticketreplies')->insert(['tid' => $id, 'admin' => 'Bob', 'message' => 'Done', 'date' => DAY . ' 11:02:00']); }
+        $run(0);
+        CloudProvider::$during = null;
+        check($case === 'staff' ? CloudProvider::$routes === [] : (CloudProvider::$routes === ['settled', null] && $log($id) === ['replied:'] && AutopilotProcessor::attempts($id) === 1), $why . ': ' . json_encode([CloudProvider::$routes, $log($id)]));
+        $close();
+    }
+
     // Cloud refuses a new attempt (here the money limit): handed over at once.
     SahdevCloud\Lib\ModuleLogger::$quiet = true;
     Capsule::table('tblticketstatuses')->insert(['title' => 'Escalation', 'showactive' => 1, 'showawaiting' => 1]);

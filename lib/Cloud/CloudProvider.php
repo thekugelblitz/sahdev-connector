@@ -101,11 +101,11 @@ class CloudProvider
         return $this->call('insights/analyze', ['context' => $context, 'settings' => ['max_tokens' => max(1, min(32000, $maxTokens))]]);
     }
 
-    /** Phase 3: Autopilot reply text (context includes tools_output). $route is the insights decision for this message: guide, human or null. */
-    public function autopilot(array $context, string $tone, int $maxTokens, ?string $route = null): array
+    /** Phase 3: Autopilot reply text (context includes tools_output). $route is the insights decision for this message: guide, human, settled or null. $canChange: changes can be offered on this ticket. */
+    public function autopilot(array $context, string $tone, int $maxTokens, ?string $route = null, bool $canChange = false): array
     {
         return $this->call('autopilot/draft', ['context' => $context, 'tone' => substr($tone, 0, 60), 'settings' => ['max_tokens' => max(1, min(32000, $maxTokens))]]
-            + ($route === null ? [] : ['route' => $route]));
+            + ($route === null ? [] : ['route' => $route]) + ($canChange ? ['can_change' => true] : []));
     }
 
     /** 6.10.23: the second look at a finished Autopilot reply: pass (bool) and problems (list for staff). $context is what the writer had. */

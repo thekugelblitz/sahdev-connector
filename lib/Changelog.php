@@ -13,6 +13,10 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.10.61', 'date' => '2026-12-24', 'title' => 'A short answer when a client says thank you', 'changes' => [
+            ['improved', 'When a client only says thank you and nothing is open, Sahdev answers in one or two friendly lines. It does not check the account again, and the answer does not count as an attempt. If anything is still open, the ticket gets the full look as before.'],
+            ['fixed', 'Sahdev no longer tells a client that it has read-only access on tickets where it can offer changes for approval.'],
+        ]],
         ['version' => '6.10.60', 'date' => '2026-12-24', 'title' => 'Fewer failed checks on hosting accounts', 'changes' => [
             ['fixed', 'Checks on a hosting account no longer fail because Sahdev filled in a field in the wrong form. Sahdev corrects it or leaves out a field the check does not have.'],
             ['improved', 'A change with a missing or wrong field is no longer offered for approval. Before, it could fail after the client had entered the PIN.'],

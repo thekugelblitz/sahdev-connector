@@ -450,7 +450,7 @@ class AutopilotProcessor
         $alreadyActioned = Capsule::table('tblsahdevcli_autopilot_log')
             ->where('ticket_id', $ticketId)
             ->where('ticket_lastreply_snapshot', $ticket->lastreply)
-            ->whereIn('ai_decision', ['replied', 'drafted'])
+            ->where(function ($q) { $q->whereIn('ai_decision', ['replied', 'drafted'])->orWhere('skip_reason', 'settled'); })
             ->exists();
  
         if ($alreadyActioned) {
@@ -482,8 +482,10 @@ class AutopilotProcessor
             return 'skipped';
         }
 
-        if ($attempts >= $this->maxAttempts()) {
-            return $this->handToStaff($ticketId, $ticket, $autopilotAdminId, "Sahdev has worked on this ticket {$attempts} times, the most your settings allow.");
+        $settled = $this->seemsSettled($ticketId);
+        $noMore = "Sahdev has worked on this ticket {$attempts} times, the most your settings allow.";
+        if (!$settled && $attempts >= $this->maxAttempts()) {
+            return $this->handToStaff($ticketId, $ticket, $autopilotAdminId, $noMore);
         }
 
         // A colleague is writing a reply right now: WHMCS shows it on the ticket page, and Autopilot respects it.
@@ -500,7 +502,14 @@ class AutopilotProcessor
 
         $isDraftMode = !AutoResolve::maySend($this->settings, $ticketId); // Draft Mode, or the client did not choose it
         $this->showWorking($ticketId, $autopilotAdminId, true);
-        $replyText = $this->generateReply($ticketId, $ticket, !$isDraftMode);
+        $replyText = $settled ? $this->settledReply($ticketId, $ticket) : '';
+        $settled = $replyText !== '';
+        if (!$settled) { // something is open after all: the full look, within the limit
+            if ($attempts >= $this->maxAttempts()) {
+                return $this->handToStaff($ticketId, $ticket, $autopilotAdminId, $noMore);
+            }
+            $replyText = $this->generateReply($ticketId, $ticket, !$isDraftMode);
+        }
 
         if ($this->refused !== '') {
             return $this->handToStaff($ticketId, $ticket, $autopilotAdminId, $this->refused);
@@ -518,10 +527,17 @@ class AutopilotProcessor
         $tokensUsed = $this->lastTokens;
         $isDraftMode = $isDraftMode || !AutoResolve::maySend($this->settings, $ticketId); // switched off meanwhile
 
+        // One friendly word is enough: thanks for thanks, or an auto-responder, would go on forever.
+        if ($settled && $this->lastWasSettled($ticketId)) {
+            $this->logAttempt($ticketId, 'skipped', 'settled', null, $ticket->lastreply, $tokensUsed);
+            $this->settleTicket($ticketId, !$isDraftMode);
+            return 'skipped';
+        }
+
         if ($isDraftMode || $this->problems) {
             // Draft Mode, or the reply did not pass its check: an internal admin note instead of a public reply
             $noteId = $this->postInternalNote($ticketId, $replyText, $autopilotAdminId);
-            $this->logAttempt($ticketId, 'drafted', $this->lastHandover ? 'handover' : ($this->problems ? 'check_failed' : null), $noteId, $ticket->lastreply, $tokensUsed);
+            $this->logAttempt($ticketId, 'drafted', $this->lastHandover ? 'handover' : ($this->problems ? 'check_failed' : ($settled ? 'settled' : null)), $noteId, $ticket->lastreply, $tokensUsed);
             $this->noteProblems($ticketId, $autopilotAdminId);
             // Change ticket status to 'Reply-Drafting' so staff know a draft is waiting
             $this->setTicketStatus($ticketId, 'Reply-Drafting');
@@ -530,10 +546,68 @@ class AutopilotProcessor
         }
 
         $replyId = $this->publish($ticketId, $replyText, $autopilotAdminId);
-        $this->logAttempt($ticketId, 'replied', $this->lastHandover ? 'handover' : null, $replyId, $ticket->lastreply, $tokensUsed);
+        $this->logAttempt($ticketId, 'replied', $this->lastHandover ? 'handover' : ($settled ? 'settled' : null), $replyId, $ticket->lastreply, $tokensUsed);
         $this->settleTicket($ticketId, true);
 
         return 'replied';
+    }
+
+    /**
+     * 6.10.61: the insights AI read the client's newest message and found nothing open in the ticket. WHMCS's own automatic
+     * replies after that message change nothing about it.
+     */
+    private function seemsSettled(int $ticketId): bool
+    {
+        $row = Capsule::table('tblsahdevcli_sentiment')->where('ticket_id', $ticketId)->first();
+        if ((string) ($row->autopilot_route ?? '') !== 'settled') {
+            return false;
+        }
+        $last = Capsule::table('tblticketreplies')->where('tid', $ticketId)
+            ->where(function ($q) { $q->whereNull('admin')->orWhereNotIn('admin', ['System', 'system', 'Automation']); })->orderBy('id', 'desc')->first();
+
+        // Without a reply of the client there was nothing to settle.
+        return $last && (string) $last->admin === '' && (string) $last->date <= (string) $row->ticket_last_reply_at;
+    }
+
+    /** The last thing Autopilot wrote here was already such a short answer. */
+    private function lastWasSettled(int $ticketId): bool
+    {
+        $last = Capsule::table('tblsahdevcli_autopilot_log')->where('ticket_id', $ticketId)->whereIn('ai_decision', ['replied', 'drafted'])->orderBy('id', 'desc')->first();
+
+        return $last && (string) $last->skip_reason === 'settled';
+    }
+
+    /** One short friendly answer, without looks at the account. '' when the writer sees something open (or fails): the ticket then gets the full look. */
+    private function settledReply(int $ticketId, $ticket): string
+    {
+        $this->startReply();
+        try {
+            $scrubPII = !empty($this->settings['compliance_mode']) || !empty($this->settings['pii_scrub_enabled']);
+            $context = (new TicketDataExtractor($ticketId, (int) ($this->settings['autopilot_admin_id'] ?? 0)))->getContext($scrubPII, false);
+            $cloud = Cloud\CloudProvider::required($this->settings);
+            $cloud->forTicket($ticketId, ''); // not an attempt
+            $result = $cloud->autopilot(Cloud\CloudProvider::context($context + ['tools_output' => '']), (string) ($this->settings['autopilot_tone'] ?? 'Friendly'),
+                max(1024, (int) ($this->settings['max_tokens_fallback'] ?? 2048)), 'settled');
+            $this->lastTokens = (int) ($result['tokens_used'] ?? 0);
+
+            return ($result['settled'] ?? false) === true ? trim((string) ($result['reply'] ?? '')) : '';
+        } catch (\Throwable $e) {
+            ModuleLogger::log('warning', 'Autopilot.Settled', 'No short answer, the ticket gets a full look: ' . $e->getMessage(), $ticketId);
+
+            return '';
+        }
+    }
+
+    /** Nothing of the ticket before stays in the next one. */
+    private function startReply(): void
+    {
+        $this->lastTokens = 0;
+        $this->lastHandover = false;
+        $this->problems = [];
+        $this->abuse = '';
+        $this->refused = '';
+        $this->steps = [];
+        $this->detail = [];
     }
 
     // -------------------------------------------------------------------------
@@ -564,20 +638,15 @@ class AutopilotProcessor
         $tone = $this->settings['autopilot_tone'] ?? 'Friendly';
 
         // The Autopilot prompt, route ('autopilot' task) and model call run on Sahdev Cloud.
-        $this->lastTokens = 0;
-        $this->lastHandover = false;
-        $this->problems = [];
-        $this->abuse = '';
-        $this->refused = '';
-        $this->steps = [];
-        $this->detail = [];
+        $this->startReply();
+        $canChange = $live && in_array(AccountProposals::level('mcp'), ['pin', 'pin_staff'], true);
         $agent = !empty($this->settings['autopilot_agent']);
         try {
             $cloud = Cloud\CloudProvider::required($this->settings);
             $cloud->forTicket($ticketId, $this->byStaff ? '' : bin2hex(random_bytes(8)));
             if ($agent) {
                 $found = TicketAgent::investigate($cloud, $ticketId, (int) $ticket->userid, $context, $scrubPII,
-                    $live && in_array(AccountProposals::level('mcp'), ['pin', 'pin_staff'], true), $changes);
+                    $canChange, $changes);
                 $this->steps = $found['steps'] ?? [];
                 $this->detail = $found['detail'] ?? [];
                 $this->abuse = (string) ($found['abuse'] ?? '');
@@ -585,7 +654,7 @@ class AutopilotProcessor
                 $context['tools_output'] = trim($toolsContext . "\n\n" . $found['evidence']);
             }
             $sent = Cloud\CloudProvider::context($context);
-            $result = $cloud->autopilot($sent, (string) $tone, max(1024, (int) ($this->settings['max_tokens_fallback'] ?? 2048)), $this->insightsRoute($ticketId, $ticket->lastreply));
+            $result = $cloud->autopilot($sent, (string) $tone, max(1024, (int) ($this->settings['max_tokens_fallback'] ?? 2048)), $this->insightsRoute($ticketId, $ticket->lastreply), $agent && $canChange);
             $this->lastTokens += (int) ($result['tokens_used'] ?? 0);
             $this->lastHandover = !empty($result['handover']);
             $reply = trim((string) ($result['reply'] ?? ''));
@@ -1194,7 +1263,7 @@ class AutopilotProcessor
         }
         $words = ['status_by_colleague' => 'A colleague moved this ticket to its status', 'staff_replied_last' => 'Your team wrote last; waiting for the customer', 'has_admin_reply' => 'Your team already replied',
             'dept_not_in_allowlist' => 'This department is not chosen for Autopilot', 'dept_blocked' => 'This department is blocked for Autopilot',
-            'handover' => 'Handed over to your team', 'limit_reached' => 'Limit for this ticket reached: your team takes over', 'check_failed' => 'Held for your team: the reply did not pass the check'];
+            'handover' => 'Handed over to your team', 'settled' => 'Nothing left to do: a short friendly answer is enough', 'limit_reached' => 'Limit for this ticket reached: your team takes over', 'check_failed' => 'Held for your team: the reply did not pass the check'];
 
         return $words[$reason] ?? ($reason === '' ? '—' : $reason);
     }
@@ -1359,7 +1428,7 @@ class AutopilotProcessor
                 'skip_reason'                => $reason ? substr($reason, 0, 128) : null,
                 'tokens_used'                => $tokensUsed > 0 ? $tokensUsed : null,
                 'created_at'                 => Carbon::now(),
-            ] + ($this->byStaff ? ['counted' => 0] : []));
+            ] + ($this->byStaff || $reason === 'settled' ? ['counted' => 0] : []));
         } catch (\Throwable $e) {
             // Logging must never crash the cron
         }

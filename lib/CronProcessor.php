@@ -270,7 +270,8 @@ class CronProcessor
         }
         if (Capsule::schema()->hasColumn('tblsahdevcli_sentiment', 'autopilot_route')) {
             $route = strtolower(trim((string) (is_scalar($insights['AUTOPILOT_ROUTE'] ?? null) ? $insights['AUTOPILOT_ROUTE'] : '')));
-            $data['autopilot_route'] = in_array($route, ['guide', 'human'], true) ? $route : null;
+            // 6.10.61: Cloud's own verdict that the client needs nothing more; Autopilot then answers in short.
+            $data['autopilot_route'] = ($insights['AUTOPILOT_SETTLED'] ?? false) === true ? 'settled' : (in_array($route, ['guide', 'human'], true) ? $route : null);
         }
 
         if ($existing) {
