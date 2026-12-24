@@ -13,6 +13,9 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.10.54', 'date' => '2026-12-24', 'title' => 'Client PINs hidden in staff replies too', 'changes' => [
+            ['fixed', 'When staff type a client\'s PIN in a ticket reply or note, it is now hidden there at once, as in client replies. PINs already in replies and notes on that ticket are hidden at the same time. Other numbers stay as they are.'],
+        ]],
         ['version' => '6.10.53', 'date' => '2026-12-24', 'title' => 'Clearer tick boxes on the Autopilot page', 'changes' => [
             ['fixed', 'On the Ticket Autopilot page, boxes that are not ticked no longer look black with a dark WHMCS admin theme, and department names with "&" read correctly.'],
         ]],
