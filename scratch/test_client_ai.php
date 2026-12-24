@@ -22,6 +22,10 @@ namespace SahdevCloud\Lib {
         public static $reported = [];
         public static $answers = true;
         public static function reportChange($row, $r) { self::$reported[] = $r; return self::$answers; }
+        public static $alerts = [];
+        public static $escalated = [];
+        public static function alertSeniors($title, $body, $data) { self::$alerts[] = [$title, $body, $data]; }
+        public static function escalateNew($id) { self::$escalated[] = $id; }
     }
     class TicketAgent { const SURFACE = 'autopilot'; }
     class ChatService { public static function assistantName() { return 'Sahdev'; } }
@@ -54,7 +58,7 @@ namespace {
     set_error_handler(function ($level, $message, $file, $line) { throw new ErrorException($message, 0, $level, $file, $line); });
 
     $root = dirname(__DIR__);
-    foreach (['CaseTimeline', 'ClientPin', 'AccountTransaction', 'AccountProposals', 'ClientAccess', 'McpServers', 'McpBinding', 'McpTools', 'McpChanges', 'FixAgent', 'ClientAi', 'ClientAgent', 'ClientAiPage', 'ClientAiAdminPage', 'ClientAiImages'] as $c) {
+    foreach (['CaseTimeline', 'ClientPin', 'AccountTransaction', 'AccountProposals', 'AutoResolve', 'ClientAccess', 'McpServers', 'McpBinding', 'McpTools', 'McpChanges', 'FixAgent', 'ClientAi', 'ClientAgent', 'ClientAiPage', 'ClientAiAdminPage', 'ClientAiImages'] as $c) {
         require_once $root . '/lib/' . $c . '.php';
     }
 
@@ -81,7 +85,7 @@ namespace {
     $schema = Capsule::schema();
     $schema->create('tblsahdevcli_settings', function ($t) {
         $t->increments('id');
-        foreach (array_merge(array_keys(ClientAi::DEFAULTS), ['mcp_tools_enabled', 'mcp_tools_changes', 'mcp_servers_json', 'mcp_templates_json', 'client_chat_brand_color', 'client_chat_department_id']) as $k) {
+        foreach (array_merge(array_keys(ClientAi::DEFAULTS), ['client_ai_limits', 'mcp_tools_enabled', 'mcp_tools_changes', 'mcp_servers_json', 'mcp_templates_json', 'client_chat_brand_color', 'client_chat_department_id']) as $k) {
             $t->text($k)->nullable();
         }
     });
@@ -382,6 +386,30 @@ namespace {
     ClientAiPage::$token = 'tok';
     $me = $ann;
     ClientAiPage::$who = function () use (&$me) { return $me; };
+    // ── 6.10.59: the terms come before the first message ─────────────────────
+    $AR = \SahdevCloud\Lib\AutoResolve::class;
+    ClientAiPage::$token = 'tok';
+    $call = function (array $p) { return ClientAiPage::handle($p + ['token' => 'tok'], 'POST'); };
+    $rowsBefore = Capsule::table(ClientAi::MESSAGES)->count();
+    $r = $call(['ai_op' => 'send', 'text' => 'Hello']);
+    check(empty($r['ok']) && !empty($r['terms']) && Capsule::table(ClientAi::MESSAGES)->count() === $rowsBefore, 'no message is saved or answered before the terms are accepted');
+    check(!empty($call(['ai_op' => 'list'])['ok']), 'old chats can be read before that');
+    $me = ['masquerade' => true] + $ann;
+    check(empty($call(['ai_op' => 'terms', 'on' => 1])['ok']) && $AR::pageAccepted($me) === null, 'staff logged in as the client cannot accept');
+    $me = $ann;
+    $r = $call(['ai_op' => 'terms', 'on' => 1]);
+    $row = $AR::pageAccepted($ann);
+    check(!empty($r['accepted']) && $row->by_name === 'Ann Lee' && $row->terms === $AR::TERMS_VERSION && (int) $row->by_id === 1 && $row->created_at !== null, 'who accepted which terms, and when, is recorded');
+    check($AR::pageAccepted(['user_id' => 77] + $ann) === null && $AR::pageAccepted($bob) === null, 'another user of the account, or another client, accepts for themself');
+    check($AR::pageAccepted(['masquerade' => true, 'user_id' => 77] + $ann) !== null, 'staff logged in as the client may write once the client accepted');
+    Capsule::table($AR::TABLE)->where('id', $row->id)->update(['terms' => '1']);
+    check($AR::pageAccepted($ann) === null, 'changed terms are asked for again');
+    Capsule::table($AR::TABLE)->where('id', $row->id)->update(['terms' => $AR::TERMS_VERSION]);
+    $call(['ai_op' => 'terms', 'on' => 0]);
+    check($AR::pageAccepted($ann) === null && Capsule::table($AR::TABLE)->where('client_id', 9)->count() === 2, 'switched off with its own row; nothing is overwritten');
+    check($AR::isOn((int) Capsule::table('tbltickets')->where('userid', 9)->value('id')) === false, 'the yes for the page switches no ticket on');
+    $call(['ai_op' => 'terms', 'on' => 1]);
+    $AR::pageSwitch($bob, true);
     check(ClientAiPage::handle(['ai_op' => 'list', 'token' => 'tok'], 'GET')['_code'] === 400, 'GET is refused');
     check(ClientAiPage::handle(['ai_op' => 'list', 'token' => 'bad'], 'POST')['_code'] === 403, 'a wrong token is refused');
     $list = ClientAiPage::handle(['ai_op' => 'list', 'token' => 'tok'], 'POST');
@@ -690,6 +718,69 @@ namespace {
     check(count($pinned) === 1 && $pinned[0]['uuid'] === $loose->uuid, 'pin');
     $del = ClientAiPage::handle(['ai_op' => 'project_delete', 'token' => 'tok', 'project' => $pid], 'POST');
     check($del['ok'] && $del['projects'] === [] && ClientAi::chat($loose->uuid, 9) !== null && ClientAi::chats(9)[0]['project'] === '', 'deleting a project keeps its chats, outside any project');
+
+    // ── 6.10.59: failed changes, the money limit, and misuse ────────────────
+    $AP = \SahdevCloud\Lib\AutopilotProcessor::class;
+    $sentApi = [];
+    \SahdevCloud\Lib\AccountProposals::$api = function ($cmd, $p) use (&$sentApi) { $sentApi[] = [$cmd, $p]; return ['result' => 'success', 'id' => 700, 'tid' => 'CD-7']; };
+    Capsule::table('tblsahdevcli_settings')->update(['client_ai_hosting' => 'approve', 'client_ai_max_failed' => 2, 'client_ai_day_changes' => 0]);
+    $bad = ClientAi::create($ann, 42, 'Broken shop');
+    $mk = function (string $key, string $state) { return ['key' => $key, 'title' => 'Step ' . $key, 'state' => $state, 'do' => ['service_id' => 44, 'tool' => 'cpanel_fileman_save_file_content', 'arguments' => []]]; };
+    $mid = ClientAi::add((int) $bad->id, 'assistant', 'Two steps', ['steps' => [$mk('a', 'failed'), $mk('b', 'applied')]]);
+    check(ClientAi::stopped($bad) === '' && ClientAi::failed((int) $bad->id) === 1, 'one failed change of two goes on');
+    Capsule::table(ClientAi::MESSAGES)->where('id', $mid)->update(['data_json' => json_encode(['steps' => [$mk('a', 'failed'), $mk('b', 'refused')]])]);
+    check(ClientAi::stopped($bad) === 'failed', 'at the limit the chat goes no further');
+    $r = $call(['ai_op' => 'send', 'uuid' => $bad->uuid, 'text' => 'Try again']);
+    check(empty($r['ok']) && strpos($r['message'], 'a person should look') !== false, 'and says so');
+    $r = $call(['ai_op' => 'ticket', 'uuid' => $bad->uuid]);
+    $notes = array_values(array_filter($sentApi, function ($c) { return $c[0] === 'AddTicketNote'; }));
+    check(!empty($r['ok']) && $AP::$escalated === [700] && strpos($notes[0][1]['message'], '2 approved changes did not work') !== false, 'staff get it as an escalation with the reason');
+    check($r['stopped']['ticket'] === true && $call(['ai_op' => 'ticket', 'uuid' => $bad->uuid])['tid'] === 'CD-7' && count(array_filter($sentApi, function ($c) { return $c[0] === 'OpenTicket'; })) === 1, 'one ticket per chat');
+    // The failure that reaches the limit opens the ticket by itself.
+    $auto = ClientAi::create($ann, 42, 'Broken blog');
+    $mid = ClientAi::add((int) $auto->id, 'assistant', 'Steps', ['steps' => [$mk('x', 'declined'), $mk('y', 'new')]]);
+    ClientAi::add((int) $auto->id, 'assistant', 'Earlier', ['steps' => [$mk('z', 'failed')]]);
+    Capsule::table(ClientAi::MESSAGES)->where('id', $mid)->update(['data_json' => json_encode(['steps' => [$mk('x', 'declined'), ['do' => ['service_id' => 42, 'tool' => 'cpanel_email_delete_everything', 'arguments' => []]] + $mk('y', 'new')]])]);
+    $r = $call(['ai_op' => 'step', 'uuid' => $auto->uuid, 'message_id' => $mid, 'key' => 'y', 'op' => 'approve', 'pin' => ClientAccess::pin($ann)]);
+    check(empty($r['ok']) && strpos($r['message'], 'ticket #CD-7') !== false && count($AP::$escalated) === 2, 'the last allowed failure hands the chat to staff by itself: ' . $r['message']);
+    // Money.
+    $rich = ClientAi::create($ann, 42, 'Long chat');
+    ClientAi::spend(9, (int) $rich->id, 0.49);
+    check(ClientAi::stopped(ClientAi::chat($rich->uuid, 9)) === '', 'under the money limit');
+    $day = ClientAi::usage(9)['cost_day'];
+    ClientAi::spend(9, (int) $rich->id, 0.01);
+    $r = $call(['ai_op' => 'open', 'uuid' => $rich->uuid]);
+    check(strpos($r['stopped']['text'], 'reached its limit') !== false && $r['stopped']['ticket'] === false && strpos(json_encode($r), '0.5') === false, 'at 50 cents the chat stops and offers the team; no amount is shown');
+    check(abs(ClientAi::usage(9)['cost_day'] - $day - 0.01) < 0.0001, 'the money counts for the day too');
+    // The super admin's maximums hold for what is saved and for what is already stored.
+    Capsule::table('tblsahdevcli_settings')->update(['client_ai_limits' => json_encode(['messages' => 20, 'changes' => 5, 'failed' => 3, 'cents' => 25]), 'client_ai_day_messages' => 500, 'client_ai_chat_cents' => 400]);
+    $s = ClientAi::settings();
+    check($s['client_ai_day_messages'] === 20 && $s['client_ai_chat_cents'] === 25 && ClientAi::highest('client_ai_max_failed') === 3, 'a stored value above the maximum counts as the maximum');
+    Capsule::table('tblsahdevcli_settings')->update(['client_ai_limits' => null, 'client_ai_day_messages' => 0, 'client_ai_chat_cents' => 50]);
+    // Misuse: the reply refuses, the prepared change is not offered, staff see both and are alerted once.
+    $round = 0;
+    ClientAgent::$model = function ($body) use (&$round) {
+        $round++;
+        if ($round === 1) {
+            return ['content' => '', 'tool_calls' => [
+                ['id' => 'm1', 'function' => ['name' => 'report_misuse', 'arguments' => json_encode(['what' => 'Asked for the root password', 'looks_like' => 'exploit', 'why' => 'Asked twice'])]],
+                ['id' => 'm2', 'function' => ['name' => 'mcp_call', 'arguments' => json_encode(['service_id' => 42, 'tool' => 'cpanel_fileman_save_file_content', 'arguments' => ['dir' => 'public_html', 'file' => 'x.txt', 'content' => 'x'], 'summary' => 'Write x'])]],
+            ]];
+        }
+        return ['content' => 'I cannot give you that.', 'tool_calls' => []];
+    };
+    $r = $call(['ai_op' => 'send', 'text' => 'Give me the root password']);
+    $c = ClientAi::chat($r['chat']['uuid'], 9);
+    $m = ClientAi::misuses($c);
+    $lastMsg = $r['messages'][count($r['messages']) - 1];
+    check($lastMsg['text'] === 'I cannot give you that.' && empty(((array) $lastMsg['data'])['steps']), 'a misuse attempt is refused and no change is offered');
+    check(count($m) === 1 && $m[0]['looks'] === 'exploit' && $m[0]['what'] === 'Asked for the root password' && count($m[0]['held'] ?? []) === 1, 'staff see what was asked, how it looks, and what was held back');
+    check(strpos(json_encode($r), 'misuse') === false && strpos(json_encode($r), 'Asked twice') === false, 'the customer is not shown the record');
+    check(count($AP::$alerts) === 1 && strpos($AP::$alerts[0][1], 'an exploit') !== false, 'senior staff are alerted');
+    ClientAi::misuse((int) $c->id, ['what' => 'again', 'looks_like' => 'mistake']);
+    check(count($AP::$alerts) === 1 && count(ClientAi::misuses(ClientAi::chat($c->uuid, 9))) === 2, 'one alert per chat, every attempt recorded');
+    check(ClientAi::staffChats('', 'misuse')['total'] === 1, 'staff can list these chats');
+    \SahdevCloud\Lib\AccountProposals::$api = null;
 
     echo $failures ? "FAILED: {$failures} of " . ($passes + $failures) . "\n" : "PASS: all {$passes} client AI checks\n";
     exit($failures ? 1 : 0);

@@ -160,9 +160,13 @@ final class ClientAiAdminPage
                 'Tool names or patterns with *, on top of the server\'s block template. Changing passwords, keys and server access is always blocked.') . '</div>';
 
         $h .= '<h3>Limits per customer</h3><div class="sdai-a-card sdai-a-grid">'
-            . self::field('Messages a day', '<input type="number" class="form-control" name="day_messages" min="0" max="1000" value="' . (int) $s['client_ai_day_messages'] . '">', '0 = no limit.')
+            . self::field('Messages a day', '<input type="number" class="form-control" name="day_messages" min="0" max="' . ClientAi::highest('client_ai_day_messages') . '" value="' . (int) $s['client_ai_day_messages'] . '">', '0 = no limit.')
             . self::field('Messages a month', '<input type="number" class="form-control" name="month_messages" min="0" max="30000" value="' . (int) $s['client_ai_month_messages'] . '">', '0 = no limit.')
-            . self::field('Changes approved a day', '<input type="number" class="form-control" name="day_changes" min="0" max="200" value="' . (int) $s['client_ai_day_changes'] . '">', '0 = no limit.')
+            . self::field('Changes approved a day', '<input type="number" class="form-control" name="day_changes" min="0" max="' . ClientAi::highest('client_ai_day_changes') . '" value="' . (int) $s['client_ai_day_changes'] . '">', '0 = no limit.')
+            . self::field('Failed changes before your team takes over', '<input type="number" class="form-control" name="max_failed" min="1" max="' . ClientAi::highest('client_ai_max_failed') . '" value="' . (int) $s['client_ai_max_failed'] . '">',
+                'Counted in one chat. Sahdev then opens a ticket with what it found, with the status for tickets your team must take over. The most you can set is ' . ClientAi::highest('client_ai_max_failed') . '.')
+            . self::field('Most AI credit for one chat (US cents)', '<input type="number" class="form-control" name="chat_cents" min="1" max="' . ClientAi::highest('client_ai_chat_cents') . '" value="' . (int) $s['client_ai_chat_cents'] . '">',
+                'The chat then stops and the customer can send it to your team or start a new one. The most you can set is ' . ClientAi::highest('client_ai_chat_cents') . '.')
             . self::field('Longest message (characters)', '<input type="number" class="form-control" name="max_chars" min="200" max="20000" value="' . (int) $s['client_ai_max_chars'] . '">', '')
             . self::field('Cost a day per customer (USD)', '<input type="number" step="0.01" class="form-control" name="day_usd" min="0" value="' . self::e($s['client_ai_day_usd']) . '">', 'What Sahdev Cloud charges for one customer\'s answers in a day. 0 = no limit.')
             . self::field('Cost a month per customer (USD)', '<input type="number" step="0.01" class="form-control" name="month_usd" min="0" value="' . self::e($s['client_ai_month_usd']) . '">', '0 = no limit. Customers see "allowance used", never amounts.')
@@ -190,7 +194,7 @@ final class ClientAiAdminPage
         }
         $h .= '<input class="form-control" name="q" value="' . self::e($q) . '" placeholder="Client name, email, client id or chat title">'
             . '<select class="form-control" name="status" style="max-width:160px"><option value="">All chats</option>';
-        foreach (['active' => 'Open', 'archived' => 'Archived', 'deleted' => 'Deleted by the customer'] as $k => $label) {
+        foreach (['active' => 'Open', 'archived' => 'Archived', 'deleted' => 'Deleted by the customer', 'misuse' => 'Possible misuse'] as $k => $label) {
             $h .= '<option value="' . $k . '"' . ($status === $k ? ' selected' : '') . '>' . $label . '</option>';
         }
         $h .= '</select><button class="btn btn-default">Search</button></form>';
@@ -204,7 +208,7 @@ final class ClientAiAdminPage
         foreach ($list['rows'] as $c) {
             $who = trim($c->firstname . ' ' . $c->lastname) . ($c->companyname ? ' (' . $c->companyname . ')' : '');
             $h .= '<tr><td><a href="clientssummary.php?userid=' . (int) $c->client_id . '">' . self::e($who ?: '#' . $c->client_id) . '</a></td>'
-                . '<td><a href="' . $url . '&tab=chats&chat=' . (int) $c->id . '">' . self::e($c->title) . '</a></td><td>' . self::e((string) ($c->project_name ?? '')) . '</td>'
+                . '<td><a href="' . $url . '&tab=chats&chat=' . (int) $c->id . '">' . self::e($c->title) . '</a>' . (ClientAi::misuses($c) ? ' <span class="label label-danger">Possible misuse</span>' : '') . '</td><td>' . self::e((string) ($c->project_name ?? '')) . '</td>'
                 . '<td>' . self::e(['active' => 'Open', 'archived' => 'Archived', 'deleted' => 'Deleted'][$c->status] ?? $c->status) . '</td>'
                 . '<td>' . (int) $c->messages . '</td><td>' . number_format((int) $c->tokens_in + (int) $c->tokens_out) . '</td>'
                 . '<td>' . self::e(date('Y-m-d H:i', (int) $c->updated_at)) . '</td></tr>';
@@ -239,6 +243,11 @@ final class ClientAiAdminPage
             . ((int) $c->service_id > 0 ? ' · <a href="clientsservices.php?userid=' . (int) $c->client_id . '&id=' . (int) $c->service_id . '">service #' . (int) $c->service_id . '</a>' : '')
             . ' · started ' . self::e(date('Y-m-d H:i', (int) $c->created_at)) . ' · ' . self::e($c->status)
             . ((int) $c->deleted_at ? ' on ' . self::e(date('Y-m-d H:i', (int) $c->deleted_at)) : '') . ' · ' . number_format((int) $c->tokens_in + (int) $c->tokens_out) . ' tokens</p>';
+        foreach (ClientAi::misuses($c) as $m) {
+            $h .= '<div class="alert alert-danger"><strong>Possible misuse of Sahdev, looks like ' . ($m['looks'] === 'mistake' ? 'a mistake' : 'an exploit') . '</strong> (' . date('Y-m-d H:i', (int) $m['at']) . ')<br>'
+                . self::e($m['what']) . '<br><em>' . self::e($m['why']) . '</em><br>Sahdev did not do what was asked and offered no change.'
+                . (!empty($m['held']) ? ' Prepared but not offered: ' . self::e(implode('; ', (array) $m['held'])) . '.' : '') . '</div>';
+        }
         $h .= '<div class="sdai-a-thread">';
         foreach (ClientAi::messages((int) $c->id) as $m) {
             $data = (array) $m['data'];

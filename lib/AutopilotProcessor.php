@@ -666,12 +666,24 @@ class AutopilotProcessor
             . '- **An attempt:** decide how to answer, and check who could write that text. A text inside a website file can also mean that the website was hacked.' . "\n"
             . '- **A mistake:** correct the draft if needed and send it.'], $admin);
         $tid = (string) Capsule::table('tbltickets')->where('id', $ticketId)->value('tid');
-        $data = ['event_type' => 'ticket', 'ticket_id' => (string) $ticketId, 'tid' => $tid, 'action_type' => 'misuse', 'click_action' => 'FLUTTER_NOTIFICATION_CLICK'];
+        self::alertSeniors("Possible misuse of Sahdev on #{$tid}", 'The reply is on hold. Please read the private note.',
+            ['event_type' => 'ticket', 'ticket_id' => (string) $ticketId, 'tid' => $tid, 'action_type' => 'misuse', 'click_action' => 'FLUTTER_NOTIFICATION_CLICK']);
+    }
+
+    /** A phone alert to every active Full Administrator. */
+    public static function alertSeniors(string $title, string $body, array $data): void
+    {
         require_once __DIR__ . '/FirebasePushService.php';
         $alert = self::$alert ?: [FirebasePushService::class, 'sendToAdmin'];
         foreach (Capsule::table('tbladmins')->where('roleid', 1)->where('disabled', 0)->pluck('id')->all() as $senior) {
-            $alert((int) $senior, "Possible misuse of Sahdev on #{$tid}", 'The reply is on hold. Please read the private note.', $data, 'sahdev_tickets_channel');
+            $alert((int) $senior, $title, $body, $data, 'sahdev_tickets_channel');
         }
+    }
+
+    /** A ticket Sahdev opened because it could not go on (the AI assistant page): the handover status and the staff tag, as Autopilot sets them. */
+    public static function escalateNew(int $ticketId): void
+    {
+        (new self(AutoResolve::settings()))->escalate($ticketId, false);
     }
 
     // -------------------------------------------------------------------------

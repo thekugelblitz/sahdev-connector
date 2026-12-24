@@ -77,7 +77,7 @@ namespace {
     check(AutoResolve::last(1) === null, 'not ticked: no record');
     AutoResolve::opened(1, ['sahdev_auto_resolve' => '1']);
     $row = AutoResolve::last(1);
-    check($row->is_on == 1 && $row->by_type === 'client' && $row->by_id == 70 && $row->terms === '1', 'ticked: who, when and which terms');
+    check($row->is_on == 1 && $row->by_type === 'client' && $row->by_id == 70 && $row->terms === AutoResolve::TERMS_VERSION, 'ticked: who, when and which terms');
     check(AutoResolve::maySend(AutoResolve::settings(), 1), 'Autopilot may answer this one');
     $set(['autopilot_draft_mode' => 1]);
     check(!AutoResolve::maySend(AutoResolve::settings(), 1), 'Draft Mode stays above it');
@@ -114,7 +114,7 @@ namespace {
     AutoResolve::byStaff(Capsule::table('tbltickets')->find(1), 1, false);
     check(AutoResolve::byStaff(Capsule::table('tbltickets')->find(1), 1, true) === 'spent', 'not past the last attempt');
     $p = AutoResolve::staffPanel(1);
-    check(strpos($p, 'Switched off by Priya S') !== false && strpos($p, 'version 1') !== false && strpos($p, '5 of 5') !== false && strpos($p, 'Ann <b>') === false, 'staff see who, the terms and the attempts');
+    check(strpos($p, 'Switched off by Priya S') !== false && strpos($p, 'version 2') !== false && strpos($p, '5 of 5') !== false && strpos($p, 'Ann <b>') === false, 'staff see who, the terms and the attempts');
 
     // Only some clients; the company's own terms.
     $set(['autopilot_choice_clients' => '8, 9']);

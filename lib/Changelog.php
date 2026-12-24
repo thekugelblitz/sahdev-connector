@@ -13,6 +13,14 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.10.59', 'date' => '2026-12-24', 'title' => 'Terms, limits and handover on the AI assistant page', 'changes' => [
+            ['new', 'Clients accept the AI support terms once before their first message on the AI assistant page. Who accepted, when and which version is kept. Clients who already use the page can still read their old chats, and can switch it off again at the bottom of the page. Staff who are logged in as a client cannot accept for them.'],
+            ['new', 'After a number of failed changes in one chat, Sahdev stops and opens a ticket with what it found, with the status for tickets your team must take over.'],
+            ['new', 'You can set the most AI credit for one chat. The chat then stops, and the client can send it to your team with one button.'],
+            ['new', 'When a client asks for something that looks like misuse, the assistant does not do it. The chat is marked "Possible misuse" with the reason, and your Full Administrators are told.'],
+            ['improved', 'The settings of the AI assistant page are now in the Sahdev portal too, under Live chat. A change on one side shows on the other.'],
+            ['improved', 'The AI support terms now cover tickets and the AI assistant page together.'],
+        ]],
         ['version' => '6.10.58', 'date' => '2026-12-24', 'title' => 'The AI assistant page follows the same rules as tickets', 'changes' => [
             ['fixed', 'PIN approvals on the client\'s AI assistant page now follow the same rules as in tickets, and a client\'s PIN typed as a chat message is hidden there too.'],
             ['fixed', 'When an account owner switches off "Let our support AI check my hosting" under Hosting Access & PIN, the AI assistant page follows it too. The assistant can still answer questions and check the website from outside.'],
