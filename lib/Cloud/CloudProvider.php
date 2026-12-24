@@ -352,6 +352,18 @@ class CloudProvider
         }, $timeout));
     }
 
+    /** @var array what every request of one Autopilot attempt carries */
+    private $ticket = [];
+
+    /** @var string why Cloud starts no new attempt at this ticket; other refusals (no AI provider, not activated) are not this */
+    public $ticketLimit = '';
+
+    /** 6.10.47: the ticket and the attempt the next requests belong to, so Cloud can hold the limits too ('' = not counted). */
+    public function forTicket(int $id, string $run): void
+    {
+        $this->ticket = ['ticket' => ['id' => $id] + ($run === '' ? [] : ['run' => $run])];
+    }
+
     /** One Copilot round (used by copilot()). */
     public function step(string $path, array $body): array
     {
@@ -361,6 +373,7 @@ class CloudProvider
     /** The Cloud JSON on 200, else an \Exception with the staff-facing message. */
     private function call(string $path, array $body, int $timeout = 0): array
     {
+        $body += $this->ticket;
         // A call may override part of the settings subset (insights and Autopilot pass their own max_tokens).
         $body['settings'] = (array) ($body['settings'] ?? []) + $this->settingsSubset();
         if ($timeout < 1) {
@@ -373,7 +386,11 @@ class CloudProvider
     private function plain(array $resp): array
     {
         if ($resp['code'] !== 200 || ($resp['json']['status'] ?? '') !== 'success') {
-            throw new \Exception(CloudErrorMapper::message($resp['code'], $resp['json']), (int) $resp['code']);
+            $message = CloudErrorMapper::message($resp['code'], $resp['json']);
+            if (in_array($resp['json']['code'] ?? '', ['ticket_attempts', 'ticket_cost'], true)) {
+                $this->ticketLimit = $message;
+            }
+            throw new \Exception($message, (int) $resp['code']);
         }
 
         return $resp['json'];

@@ -3012,7 +3012,7 @@ class AdminController
         // Hot-migrate autopilot columns & table
         $autopilotCols = [
             'autopilot_enabled' => ['boolean', 0], 'autopilot_admin_id' => ['integer_nullable', null],
-            'autopilot_max_replies' => ['integer', 3], 'autopilot_delay_min_sec' => ['integer', 180],
+            'autopilot_max_replies' => ['integer', 5], 'autopilot_delay_min_sec' => ['integer', 180],
             'autopilot_delay_max_sec' => ['integer', 900], 'autopilot_allowed_depts' => ['text', null],
             'autopilot_blocked_depts' => ['text', null], 'autopilot_blocked_topics' => ['text', null],
             'autopilot_max_urgency' => ['string_col', 'High'], 'autopilot_max_sentiment' => ['integer', 7],
@@ -3183,10 +3183,10 @@ class AdminController
                     <p class="text-muted">Autopilot does one of two things with a ticket. Choose where each one goes. These two settings are synced with Sahdev Cloud.</p>
                     <div class="row">
                         <?php foreach ([
-                            'autopilot_status_handover' => ['1. The AI cannot solve it: your team must act', 'Customer-Reply (default)',
+                            'autopilot_status_handover' => ['1. The AI cannot solve it: your team must act', 'Escalation, or Customer-Reply without that status (default)',
                                 'Example: "My IP is blocked, please unblock it." The AI asks for details and passes the ticket to your team.', 'Recommended: a status such as Escalated. Used in live mode and in Draft Mode.'],
-                            'autopilot_status_reply'    => ['2. The AI answered the customer', 'Answered (default)',
-                                'Example: "How do I forward my email?" The AI sends the steps.', 'To check every AI answer, choose a status such as "AI Review" that shows in Awaiting Reply, and set the ticket to Answered after your check. Otherwise leave it on Answered. The customer already has this answer. To check before the customer sees it, turn on Draft Mode: drafts wait in Reply-Drafting and this box is not used.'],
+                            'autopilot_status_reply'    => ['2. The AI answered the customer', 'AI Answered (default)',
+                                'Example: "How do I forward my email?" The AI sends the steps.', 'To check every AI answer, choose a status such as "AI Review" that shows in Awaiting Reply, and set the ticket to Answered after your check. Otherwise leave it on AI Answered, which Sahdev adds to WHMCS. The customer already has this answer. To check before the customer sees it, turn on Draft Mode: drafts wait in Reply-Drafting and this box is not used.'],
                         ] as $key => $info): ?>
                         <?php $current = (string) ($settings[$key] ?? ''); ?>
                         <div class="col-md-6">

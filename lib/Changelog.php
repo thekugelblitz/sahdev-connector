@@ -13,6 +13,13 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.10.47', 'date' => '2026-12-24', 'title' => 'Autopilot: clear statuses, a limit per ticket and "is replying" for staff', 'changes' => [
+            ['new', 'A ticket that Autopilot answered now gets the status "AI Answered", which Sahdev adds to WHMCS. It counts as active, does not wait for a reply and closes by itself like Answered. You can still choose another status on the Autopilot page.'],
+            ['improved', 'A ticket that staff must handle goes to "Escalation" when your WHMCS has that status and you chose no other, else to Customer-Reply as before. This is for handovers, possible misuse and, outside Draft Mode, replies that were held back.'],
+            ['new', 'While Sahdev looks into a ticket or writes, staff see the usual WHMCS notice that someone started making a reply. It goes away when Sahdev is done. When a colleague is already replying, Autopilot waits.'],
+            ['improved', 'The limit per ticket now counts drafts too, and is 5 unless you set another. Tests that staff start do not count. At the limit, Autopilot stops, staff get a note with the reason and, outside Draft Mode, the client reads that the support team needs to handle it now.'],
+            ['new', 'You can set the most AI credit that one ticket may use, in the Sahdev portal with the other Autopilot limits.'],
+        ]],
         ['version' => '6.10.46', 'date' => '2026-12-24', 'title' => 'Autopilot keeps everything it wrote and shows staff what to check', 'changes' => [
             ['improved', 'When Autopilot writes something risky, for example "the error is fixed" or "our team will review this", nothing is removed or replaced any more. Staff get the whole reply as a draft. The private note "Check this draft before you send it" quotes each such sentence and says why to check it.'],
             ['improved', 'Such a reply is never sent by itself, also when Draft Mode is off. It waits for staff. The whole text is also kept in the Sahdev activity log.'],

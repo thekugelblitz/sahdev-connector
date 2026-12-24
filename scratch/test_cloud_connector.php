@@ -165,6 +165,19 @@ namespace {
     expect(json_decode($calls[0]['body'], true)['settings']['max_tokens'] === 4096 && json_decode($calls[1]['body'], true)['settings']['max_tokens'] === 1024, 'per-call max_tokens wins over the settings subset');
     expect(json_decode($calls[2]['body'])->server_names == new \stdClass(), 'empty server_names is sent as a JSON object');
 
+    // 6c. 6.10.47: an Autopilot attempt names its ticket, and only the two ticket limits count as "no further attempt".
+    $calls = [];
+    $refusal = function ($code) { return [409, json_encode(['status' => 'error', 'code' => $code, 'message' => 'Because of ' . $code]), '']; };
+    $script = [$refusal('no_route'), $refusal('not_activated'), $refusal('ticket_attempts'), $refusal('ticket_cost')];
+    $limits = [];
+    foreach (['run1', 'run1', 'run1', ''] as $run) {
+        $one = new CloudProvider($client, []);
+        $one->forTicket(77, $run);
+        try { $run === '' ? $one->step('agent/ticket/step', ['messages' => []]) : $one->autopilot(['messages' => []], 'Friendly', 1024); } catch (\Exception $e) { $limits[] = $one->ticketLimit; }
+    }
+    expect($limits === ['', '', 'Because of ticket_attempts', 'Because of ticket_cost'], 'which refusals are a ticket limit: ' . json_encode($limits));
+    expect(json_decode($calls[0]['body'], true)['ticket'] === ['id' => 77, 'run' => 'run1'] && json_decode($calls[3]['body'], true)['ticket'] === ['id' => 77], 'the ticket and the attempt are sent; a run by staff names no attempt');
+
     // 7. License token: Ed25519 verification and binding, the same format Cloud issues.
     if (!function_exists('sodium_crypto_sign_keypair')) {
         echo "SKIP license-token checks: PHP sodium extension not loaded\n";

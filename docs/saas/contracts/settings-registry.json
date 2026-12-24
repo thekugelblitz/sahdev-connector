@@ -87,7 +87,7 @@
         },
         "autopilot_max_replies": {
             "type": "integer",
-            "default": 3,
+            "default": 5,
             "group": "Autopilot",
             "label": "Autopilot max replies",
             "secret": false
