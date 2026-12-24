@@ -257,7 +257,7 @@ namespace {
     check(empty($r['ok']), 'another client cannot approve the step');
     $r = ClientAi::step($ann, $chatRow, $last['id'], $step['key'], 'approve', $pin === '111111' ? '222222' : '111111');
     check(empty($r['ok']) && strpos($r['message'], 'PIN') !== false && count($calls) === 1, 'a wrong PIN runs nothing');
-    // 6.10.55: wrong PINs count here as in a ticket, and three pause every approval of the account.
+    // 6.10.58: wrong PINs count here as in a ticket, and three pause every approval of the account.
     check(strpos($r['message'], '2 tries left') !== false, 'a wrong PIN says how many tries are left');
     for ($n = 0; $n < 2; $n++) {
         $r = ClientAi::step($ann, $chatRow, $last['id'], $step['key'], 'approve', '12');
@@ -386,7 +386,7 @@ namespace {
     ClientAiPage::$token = 'tok';
     $me = $ann;
     ClientAiPage::$who = function () use (&$me) { return $me; };
-    // ── 6.10.56: the terms come before the first message ─────────────────────
+    // ── 6.10.59: the terms come before the first message ─────────────────────
     $AR = \SahdevCloud\Lib\AutoResolve::class;
     ClientAiPage::$token = 'tok';
     $call = function (array $p) { return ClientAiPage::handle($p + ['token' => 'tok'], 'POST'); };
@@ -705,7 +705,7 @@ namespace {
     $row = ClientAi::chat($in['chat']['uuid'], 9);
     check($in['ok'] && $in['chat']['project'] === $pid && (int) $row->service_id === 42, 'a new chat in a project works on the project\'s account');
     check(strpos($bodies[0]['context'], 'project "Bakery shop"') !== false && strpos($bodies[0]['context'], 'Use British English.') !== false, 'the AI gets the project and its notes');
-    // 6.10.55: the customer's own PIN never reaches the chat's record or the AI; another number does.
+    // 6.10.58: the customer's own PIN never reaches the chat's record or the AI; another number does.
     $bodies = [];
     $in = ClientAiPage::handle(['ai_op' => 'send', 'token' => 'tok', 'text' => 'yes ' . $pin . ' go, invoice 990099'], 'POST');
     check(!empty($in['ok']) && strpos(json_encode($bodies), $pin) === false && strpos(json_encode($bodies), 'yes ****** go, invoice 990099') !== false, 'a PIN typed as a message is hidden from the AI');
@@ -719,7 +719,7 @@ namespace {
     $del = ClientAiPage::handle(['ai_op' => 'project_delete', 'token' => 'tok', 'project' => $pid], 'POST');
     check($del['ok'] && $del['projects'] === [] && ClientAi::chat($loose->uuid, 9) !== null && ClientAi::chats(9)[0]['project'] === '', 'deleting a project keeps its chats, outside any project');
 
-    // ── 6.10.56: failed changes, the money limit, and misuse ────────────────
+    // ── 6.10.59: failed changes, the money limit, and misuse ────────────────
     $AP = \SahdevCloud\Lib\AutopilotProcessor::class;
     $sentApi = [];
     \SahdevCloud\Lib\AccountProposals::$api = function ($cmd, $p) use (&$sentApi) { $sentApi[] = [$cmd, $p]; return ['result' => 'success', 'id' => 700, 'tid' => 'CD-7']; };

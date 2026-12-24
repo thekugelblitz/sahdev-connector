@@ -748,7 +748,7 @@ class CloudSync
     }
 
     /**
-     * 6.10.56: the AI assistant page's settings lived only in WHMCS. Cloud leaves them out until this install has sent its
+     * 6.10.59: the AI assistant page's settings lived only in WHMCS. Cloud leaves them out until this install has sent its
      * own once (client_ai_synced), so Cloud's defaults never replace them; after that they follow Cloud like the others.
      */
     private function sendClientAi(array $cloud, array $local): void

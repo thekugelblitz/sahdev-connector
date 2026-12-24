@@ -64,7 +64,7 @@ final class ClientAi
         'client_ai_month_usd' => '0',
         // 6.10.5: pictures (screenshots) one customer may add a day (0 = pictures off).
         'client_ai_images_day' => 20,
-        // 6.10.56: per chat, as a ticket has them: failed changes before staff take over, and AI credit in US cents.
+        // 6.10.59: per chat, as a ticket has them: failed changes before staff take over, and AI credit in US cents.
         'client_ai_max_failed' => 5,
         'client_ai_chat_cents' => 50,
         'client_ai_instructions' => '',
@@ -176,7 +176,7 @@ final class ClientAi
             if (!$schema->hasColumn(self::CHATS, 'learned_upto')) {
                 $schema->table(self::CHATS, function ($t) { $t->integer('learned_upto')->default(0); });
             }
-            // 6.10.56: what the chat cost (micro-USD) and, for staff only, attempts to misuse the assistant (JSON).
+            // 6.10.59: what the chat cost (micro-USD) and, for staff only, attempts to misuse the assistant (JSON).
             if (!$schema->hasColumn(self::CHATS, 'misuse')) {
                 $schema->table(self::CHATS, function ($t) {
                     $t->bigInteger('cost_micro')->default(0);
@@ -226,7 +226,7 @@ final class ClientAi
 
     // ── Settings ────────────────────────────────────────────────────────────────
 
-    /** 6.10.56: setting => [its key in Cloud's client_ai_limits, the most without Cloud, the least]. A least of 0 means "no limit". */
+    /** 6.10.59: setting => [its key in Cloud's client_ai_limits, the most without Cloud, the least]. A least of 0 means "no limit". */
     const CAPS = ['client_ai_day_messages' => ['messages', 1000, 0], 'client_ai_day_changes' => ['changes', 200, 0],
         'client_ai_max_failed' => ['failed', 10, 1], 'client_ai_chat_cents' => ['cents', 1000, 1]];
 
@@ -978,7 +978,7 @@ final class ClientAi
         }
     }
 
-    // ── 6.10.56: when a chat ends and staff take over ───────────────────────────
+    // ── 6.10.59: when a chat ends and staff take over ───────────────────────────
 
     /** Approved changes of this chat that did not work. */
     public static function failed(int $chatId): int
@@ -1032,7 +1032,7 @@ final class ClientAi
     }
 
     /**
-     * 6.10.56: somebody tried to get what they may not have, or a text (file, page, message) gave the assistant orders.
+     * 6.10.59: somebody tried to get what they may not have, or a text (file, page, message) gave the assistant orders.
      * Kept on the chat for staff only; the first one in a chat alerts the Full Administrators.
      */
     public static function misuse(int $chatId, array $args): array
@@ -1094,7 +1094,7 @@ final class ClientAi
     /** Opens a support ticket for the customer with the chat so far ($auto: at the limit of failed changes). Returns ok, message, tid, id. */
     public static function ticket(array $who, $chat, bool $auto = false): array
     {
-        $why = self::stopped($chat); // 6.10.56: a chat that goes no further reaches staff as an escalation
+        $why = self::stopped($chat); // 6.10.59: a chat that goes no further reaches staff as an escalation
         $note = $why === '' ? '' : ' Your team takes over: ' . ($why === 'failed' ? self::failed((int) $chat->id) . ' approved changes did not work.' : 'the AI credit for one chat is used.');
         if ($open = self::chatTicket((int) $chat->id)) {
             if ($auto && $open['id'] > 0) { // the customer opened it earlier: now staff must take over

@@ -73,7 +73,7 @@ final class ClientAiPage
             'chats' => ClientAi::chats((int) $who['client_id']),
             'projects' => ClientAi::projects((int) $who['client_id']),
             'incidents' => self::incidents((int) $who['client_id']),
-            // 6.10.56: the terms, accepted once per user before the first message (AutoResolve::pageSwitch).
+            // 6.10.59: the terms, accepted once per user before the first message (AutoResolve::pageSwitch).
             'accepted' => AutoResolve::pageAccepted($who) !== null,
             'may_accept' => empty($who['masquerade']),
             'terms_url' => (strpos($terms = AutoResolve::termsUrl(), 'https://') === 0 ? '' : $base) . $terms,
@@ -159,7 +159,7 @@ final class ClientAiPage
             return ['ok' => false, 'message' => $refusal, '_code' => 403];
         }
         foreach (['text', 'title', 'name', 'instructions'] as $k) {
-            if (isset($post[$k])) { // 6.10.55: a PIN typed as a message is hidden before it is saved or sent to the AI
+            if (isset($post[$k])) { // 6.10.58: a PIN typed as a message is hidden before it is saved or sent to the AI
                 $post[$k] = ClientAccess::hide($clientId, (string) $post[$k]);
             }
         }

@@ -13,7 +13,7 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
-        ['version' => '6.10.56', 'date' => '2026-12-24', 'title' => 'Terms, limits and handover on the AI assistant page', 'changes' => [
+        ['version' => '6.10.59', 'date' => '2026-12-24', 'title' => 'Terms, limits and handover on the AI assistant page', 'changes' => [
             ['new', 'Clients accept the AI support terms once before their first message on the AI assistant page. Who accepted, when and which version is kept. Clients who already use the page can still read their old chats, and can switch it off again at the bottom of the page. Staff who are logged in as a client cannot accept for them.'],
             ['new', 'After a number of failed changes in one chat, Sahdev stops and opens a ticket with what it found, with the status for tickets your team must take over.'],
             ['new', 'You can set the most AI credit for one chat. The chat then stops, and the client can send it to your team with one button.'],
@@ -21,9 +21,14 @@ final class Changelog
             ['improved', 'The settings of the AI assistant page are now in the Sahdev portal too, under Live chat. A change on one side shows on the other.'],
             ['improved', 'The AI support terms now cover tickets and the AI assistant page together.'],
         ]],
-        ['version' => '6.10.55', 'date' => '2026-12-24', 'title' => 'The AI assistant page follows the same rules as tickets', 'changes' => [
+        ['version' => '6.10.58', 'date' => '2026-12-24', 'title' => 'The AI assistant page follows the same rules as tickets', 'changes' => [
             ['fixed', 'PIN approvals on the client\'s AI assistant page now follow the same rules as in tickets, and a client\'s PIN typed as a chat message is hidden there too.'],
             ['fixed', 'When an account owner switches off "Let our support AI check my hosting" under Hosting Access & PIN, the AI assistant page follows it too. The assistant can still answer questions and check the website from outside.'],
+        ]],
+        ['version' => '6.10.57', 'date' => '2026-12-24', 'title' => 'Read-only access while Sahdev checks a hosting account', 'changes' => [
+            ['improved', 'When Sahdev checks a cPanel account through an MCP connector, its access is now read-only: cPanel itself refuses any change. It gets full access only for a change that was approved, for one hour.'],
+            ['improved', 'The access token in the client\'s cPanel now has your company name: "YourCompany-Sahdev-Staff-" and random characters, so clients see whose it is. cPanel can still email the client when a token is made.'],
+            ['fixed', 'Expired access tokens are removed from the client\'s cPanel more reliably: when the server does not answer, Sahdev tries again.'],
         ]],
         ['version' => '6.10.54', 'date' => '2026-12-24', 'title' => 'Client PINs hidden in staff replies too', 'changes' => [
             ['fixed', 'When staff type a client\'s PIN in a ticket reply or note, it is now hidden there at once, as in client replies. PINs already in replies and notes on that ticket are hidden at the same time. Other numbers stay as they are.'],

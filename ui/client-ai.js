@@ -320,7 +320,7 @@
       })) : null,
       m.text ? h('div', { class: 'sdai-bubble', text: m.text }) : null]);
   }
-  // 6.10.56: in place of the message box: the terms before the first message, or why this chat goes no further.
+  // 6.10.59: in place of the message box: the terms before the first message, or why this chat goes no further.
   function drawGate() {
     var stop = B.accepted ? S.stopped : null;
     el.form.hidden = !B.accepted || !!stop;

@@ -623,7 +623,7 @@ namespace {
         expect(count($put) === $puts && (!$puts || json_decode((string) $put[0]['body'], true) === ['settings' => ['autopilot_ticket_statuses' => $json]]), 'ticket statuses sent only when they differ: ' . json_encode($put));
     }
 
-    // 6.10.56: the AI assistant page's settings go up once; Cloud leaves them out until then.
+    // 6.10.59: the AI assistant page's settings go up once; Cloud leaves them out until then.
     Capsule::$tables['tblsahdevcli_settings'][0] += ['client_ai_enabled' => 1, 'client_ai_chat_cents' => 50, 'client_ai_limits' => null];
     foreach ([[['client_ai_limits' => '{"cents":50}', 'client_ai_synced' => false], 1], [['client_ai_limits' => '{"cents":50}', 'client_ai_synced' => true, 'client_ai_enabled' => true], 0], [[], 0]] as [$cloud, $puts]) {
         $calls = [];
