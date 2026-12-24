@@ -789,7 +789,7 @@ final class AccountProposals
             return;
         }
         $pin = ClientPin::find((string) $reply->message);
-        self::maskReply((int) $reply->id, (string) $reply->message);
+        self::maskReply($reply, ClientPin::mask((string) $reply->message));
         if (!Capsule::schema()->hasTable(self::TABLE)) {
             return;
         }
@@ -1160,18 +1160,51 @@ final class AccountProposals
                 . 'If this was not you, please change your password, give that user a new PIN under Support > Hosting Access & PIN, and tell us.</p>']);
     }
 
-    /** Replaces the PIN in a stored ticket reply with "PIN:******". */
-    private static function maskReply(int $replyId, string $message): void
+    /** Stores a ticket reply again with its PIN masked. */
+    private static function maskReply(object $reply, string $masked): void
     {
-        $masked = ClientPin::mask($message);
-        if ($masked === $message) {
+        if ($masked === (string) $reply->message) {
             return;
         }
-        $r = self::api('UpdateTicketReply', ['replyid' => $replyId, 'message' => $masked], self::adminName(0));
+        $r = self::api('UpdateTicketReply', ['replyid' => (int) $reply->id, 'message' => $masked, 'markdown' => ($reply->editor ?? '') === 'markdown'], self::adminName(0));
         if (($r['result'] ?? '') !== 'success') {
             // A PIN must not stay readable in WHMCS, so the reply is masked directly when the API refuses.
-            Capsule::table('tblticketreplies')->where('id', $replyId)->update(['message' => $masked]);
+            Capsule::table('tblticketreplies')->where('id', (int) $reply->id)->update(['message' => $masked]);
         }
+    }
+
+    /**
+     * 6.10.54: a staff reply or note was added. Hides this client's working PIN in every reply and note of the ticket,
+     * and in $text, which is returned. Only the real PIN is hidden: other numbers (a KVM PIN, an invoice) stay.
+     */
+    public static function hidePins(int $ticketId, string $text = ''): string
+    {
+        try {
+            $clientId = (int) Capsule::table('tbltickets')->where('id', $ticketId)->value('userid');
+            if ($clientId <= 0) {
+                return $text;
+            }
+            $hide = static function (string $s) use ($clientId): string {
+                return (string) preg_replace_callback('/(?<!\d)\d{6}(?!\d)/', static function ($m) use ($clientId) {
+                    return ClientAccess::owner($clientId, $m[0]) > 0 ? '******' : $m[0];
+                }, $s);
+            };
+            $text = $hide($text);
+            foreach (Capsule::table('tblticketreplies')->where('tid', $ticketId)->get() as $reply) {
+                self::maskReply($reply, $hide((string) $reply->message));
+            }
+            // WHMCS has no API call to change a note.
+            foreach (Capsule::table('tblticketnotes')->where('ticketid', $ticketId)->get(['id', 'message']) as $note) {
+                $masked = $hide((string) $note->message);
+                if ($masked !== (string) $note->message) {
+                    Capsule::table('tblticketnotes')->where('id', (int) $note->id)->update(['message' => $masked]);
+                }
+            }
+        } catch (\Throwable $e) {
+            // Never break a ticket reply.
+        }
+
+        return $text;
     }
 
     /** 6.9.44: how an admin is named on every change and event: "admin First Last (#id)". */

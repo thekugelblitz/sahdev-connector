@@ -1246,6 +1246,19 @@ namespace {
     expect($pin !== $old && !$A::check(1, 11, $old) && $A::check(1, 11, $pin) && strpos($html, 'new PIN') !== false, 'A new PIN replaces the old one at once');
     $C::render('access', ['token' => 'tok', 'sp_op' => 'lock'], true, 0);
 
+    // Staff typed the client's PIN: hidden in replies, notes and the text sent on; other numbers and tickets stay.
+    DB::$db->exec('CREATE TABLE IF NOT EXISTS tblticketnotes (id INTEGER PRIMARY KEY AUTOINCREMENT, ticketid INTEGER, message TEXT)');
+    $other = $pin === '123456' ? '123457' : '123456';
+    $staff = $reply(501, "Use pin $pin, KVM PIN: $other, order 9$pin");
+    DB::table('tblticketnotes')->insert(['ticketid' => 501, 'message' => "Client says $pin"]);
+    DB::table('tblticketnotes')->insert(['ticketid' => 999, 'message' => "Else $pin"]);
+    $sent = $X::hidePins(501, "PIN: $pin");
+    $notes = [];
+    foreach (DB::table('tblticketnotes')->orderBy('id', 'asc')->get() as $n) $notes[] = $n->message;
+    expect($sent === 'PIN: ******' && $notes === ['Client says ******', "Else $pin"]
+        && DB::table('tblticketreplies')->where('id', $staff)->first()->message === "Use pin ******, KVM PIN: $other, order 9$pin"
+        && DB::table($X::TABLE)->where('id', $id)->first()->status === 'offered' && $A::check(1, 11, $pin), 'A PIN typed by staff is hidden, approves nothing and keeps working');
+
     // An emailed reply (no client-area login): masked in WHMCS at once, not used, and that PIN is replaced.
     $X::$who = [];
     $rid = $reply(501, "Here it is PIN: $pin thanks");

@@ -13096,7 +13096,13 @@ add_hook('AdminAreaViewTicketPage', 2, function ($vars) {
 
 // 6.10.9: a staff reply on a ticket also reaches the client's linked Telegram/Discord account (customer bot).
 add_hook('TicketAdminReply', 1, function ($vars) {
+    // 6.10.54: a client PIN typed by staff is hidden first.
+    $vars['message'] = \SahdevCloud\Lib\AccountProposals::hidePins((int) ($vars['ticketid'] ?? 0), (string) ($vars['message'] ?? ''));
     \SahdevCloud\Lib\BotLinks::pushTicketReply((array) $vars);
+});
+
+add_hook('TicketAddNote', 1, function ($vars) {
+    \SahdevCloud\Lib\AccountProposals::hidePins((int) ($vars['ticketid'] ?? 0));
 });
 
 // 6.9.41: "Hosting Access & PIN" under the client area's Support menu, for logged-in clients. Lagom 2 and other themes
