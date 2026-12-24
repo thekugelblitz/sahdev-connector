@@ -13,6 +13,13 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.10.62', 'date' => '2026-12-24', 'title' => 'The AI assistant page stays in sync', 'changes' => [
+            ['improved', 'The client\'s AI assistant page now updates by itself, like live chat. When the same chat is open in two tabs, two browsers or on a phone, messages, the answer being written, approvals, chat names and the chat list show in all of them without a refresh.'],
+            ['improved', 'A change the client undoes under "Changes to your hosting" now shows as Undone in the chat too.'],
+            ['fixed', 'A chat could stay on "Thinking" until the page was refreshed, although the answer was ready.'],
+            ['fixed', 'A very long chat opened with its oldest messages and left out the newest ones.'],
+            ['fixed', 'After a wrong PIN the client now sees why the change was not made. Before, the message disappeared at once.'],
+        ]],
         ['version' => '6.10.61', 'date' => '2026-12-24', 'title' => 'A short answer when a client says thank you', 'changes' => [
             ['improved', 'When a client only says thank you and nothing is open, Sahdev answers in one or two friendly lines. It does not check the account again, and the answer does not count as an attempt. If anything is still open, the ticket gets the full look as before.'],
             ['fixed', 'Sahdev no longer tells a client that it has read-only access on tickets where it can offer changes for approval.'],

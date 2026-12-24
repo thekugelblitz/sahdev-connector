@@ -16,7 +16,7 @@ use WHMCS\Database\Capsule;
  */
 final class ClientAiPage
 {
-    const OPS = ['list', 'open', 'send', 'poll', 'manage', 'step', 'ticket', 'service', 'project_save', 'project_delete', 'project_note_delete', 'terms'];
+    const OPS = ['list', 'open', 'send', 'poll', 'sync', 'manage', 'step', 'ticket', 'service', 'project_save', 'project_delete', 'project_note_delete', 'terms'];
 
     /**
      * 6.10.3: when PHP can finish the web request early (PHP-FPM), "send" answers at once and the AI runs after the
@@ -166,7 +166,7 @@ final class ClientAiPage
         $uuid = (string) ($post['uuid'] ?? '');
         $chat = $uuid !== '' ? ClientAi::chat($uuid, $clientId) : null;
         if ($uuid !== '' && !$chat) {
-            return ['ok' => false, 'message' => 'This chat is no longer here.', '_code' => 404];
+            return ['ok' => false, 'message' => 'This chat is no longer here.', 'gone' => true, '_code' => 404];
         }
         if (($op === 'send' || ($op === 'step' && ($post['op'] ?? '') === 'approve')) && !AutoResolve::pageAccepted($who)) {
             return ['ok' => false, 'message' => 'Accept the AI support terms first.', 'terms' => true, '_code' => 403];
@@ -210,6 +210,13 @@ final class ClientAiPage
                     return $chat ? self::state($chat, 0) : ['ok' => false, 'message' => 'Choose a chat.', '_code' => 400];
                 case 'poll':
                     return $chat ? self::state($chat, (int) ($post['after'] ?? 0)) : ['ok' => false, 'message' => 'Choose a chat.', '_code' => 400];
+                case 'sync': // 6.10.62: all an open page shows; one short line while it is what the page already has
+                    $used = ClientAi::usage($clientId);
+                    $r = ($chat ? self::state($chat, 0) : ['ok' => true]) + ['chats' => ClientAi::chats($clientId, !empty($post['archived'])), 'projects' => ClientAi::projects($clientId),
+                        'usage' => ['day' => $used['day'], 'month' => $used['month']], 'accepted' => AutoResolve::pageAccepted($who) !== null];
+                    $rev = md5((string) json_encode($r, JSON_PARTIAL_OUTPUT_ON_ERROR));
+
+                    return $rev === (string) ($post['rev'] ?? '') ? ['ok' => true, 'rev' => $rev] : $r + ['rev' => $rev];
                 case 'send':
                     $project = (string) ($post['project'] ?? '') !== '' ? ClientAi::project((string) $post['project'], $clientId) : null;
 
