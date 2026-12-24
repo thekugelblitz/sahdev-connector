@@ -1023,6 +1023,7 @@ namespace {
     $state = ['result' => $H::handle(['af_op' => 'leave', 'af_id' => $id], 7)];
     expect(!$state['result']['ok'] && $row($id)->status === 'stuck' && strpos($shown, 'name="af_sure" value="1" required') !== false, 'Closing a stuck change needs a tick: it deletes the saved copy');
     expect($H::handle(['af_op' => 'leave', 'af_id' => $id, 'af_sure' => '1'], 7)['ok'] && $row($id)->status === 'closed', 'With the tick it is closed');
+    expect(preg_match('~<div style="overflow-x:auto;position:relative;"><table[^>]*>.*class="sr-only"~s', $H::render([], 'tok')) === 1, 'The hidden heading of the list stays inside the scroll area, so a narrow window does not scroll sideways');
     DB::table(T::SERVERS)->where('server_id', 1)->update(['passed' => 0]);
     $shown = $draw($P::handle(['af_op' => 'look', 'af_domain' => 'example.com'], 1));
     expect(strpos($shown, 'has not passed') !== false && substr_count($shown, ' disabled>') >= 3 && strpos($shown, 'action=tools') !== false, 'On a server that has not passed, every change button is off and the page says where to run the test');

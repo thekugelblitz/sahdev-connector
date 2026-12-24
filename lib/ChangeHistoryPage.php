@@ -130,7 +130,8 @@ final class ChangeHistoryPage
                 . '<td>' . ($c['ticket_id'] ? self::ticket($c['ticket_id']) : '<span class="ic-muted">None</span>') . '</td><td>' . self::state($c) . '</td><td style="min-width:150px;white-space:normal;">' . self::buttons($c, $csrf, $get) . '</td></tr>';
         }
 
-        return '<div style="overflow-x:auto;"><table class="table table-condensed"><thead><tr><th>Number, time</th><th>Site</th><th>Change</th><th>Ticket</th><th>State</th><th><span class="sr-only">Undo or redo</span></th></tr></thead><tbody>' . $rows . '</tbody></table></div>';
+        // The hidden heading is placed absolutely: without a positioned box it leaves the scroll area and widens the whole page.
+        return '<div style="overflow-x:auto;position:relative;"><table class="table table-condensed"><thead><tr><th>Number, time</th><th>Site</th><th>Change</th><th>Ticket</th><th>State</th><th><span class="sr-only">Undo or redo</span></th></tr></thead><tbody>' . $rows . '</tbody></table></div>';
     }
 
     private static function state(array $c): string
