@@ -238,7 +238,7 @@ class ClientMemory
                     continue;
                 }
                 $kind = (string) ($it['kind'] ?? '');
-                $text = ContextText::hideSecrets(ContextText::line((string) ($it['text'] ?? ''), self::TEXT_CHARS));
+                $text = ChatService::safeStorageText(ContextText::hideSecrets(ContextText::line((string) ($it['text'] ?? ''), self::TEXT_CHARS)));
                 if ($text === '' || $kind === 'note' || !isset(self::KINDS[$kind])) {
                     continue;
                 }
@@ -349,8 +349,8 @@ class ClientMemory
         if ($score < 1 || $score > 10 || $src['id'] <= 0) {
             return;
         }
-        $values = ['score' => $score, 'text' => ContextText::hideSecrets(ContextText::line($advice, 150)), 'last_seen_at' => $src['at']];
-        $gist = ContextText::hideSecrets(ContextText::line($gist, self::TEXT_CHARS));
+        $values = ['score' => $score, 'text' => ChatService::safeStorageText(ContextText::hideSecrets(ContextText::line($advice, 150))), 'last_seen_at' => $src['at']];
+        $gist = ChatService::safeStorageText(ContextText::hideSecrets(ContextText::line($gist, self::TEXT_CHARS)));
         if ($gist !== '' && self::hasGist()) {
             $values['gist'] = $gist;
         }
@@ -900,7 +900,7 @@ class ClientMemory
     {
         $now = date('Y-m-d H:i:s');
 
-        return (int) Capsule::table(self::TABLE)->insertGetId(['client_id' => $clientId, 'person' => (string) ($from->person ?? ''), 'kind' => $kind, 'text' => $text,
+        return (int) Capsule::table(self::TABLE)->insertGetId(['client_id' => $clientId, 'person' => (string) ($from->person ?? ''), 'kind' => $kind, 'text' => ChatService::safeStorageText($text),
             'source_type' => (string) ($from->source_type ?? ''), 'source_id' => (int) ($from->source_id ?? 0), 'admin_id' => max(1, $adminId), 'staff_only' => $staffOnly ? 1 : 0,
             'seen_count' => (int) ($from->seen_count ?? 1), 'first_seen_at' => $from->first_seen_at ?? $now, 'last_seen_at' => $now, 'state' => 'active']);
     }

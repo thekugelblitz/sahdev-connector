@@ -16,6 +16,10 @@ final class Changelog
         ['version' => '6.10.49', 'date' => '2026-12-24', 'title' => 'Hosting Changes fits a narrow window', 'changes' => [
             ['fixed', 'Under Workspace menu > Hosting Changes, the list no longer makes the whole page scroll sideways on a narrow window. Only the table itself scrolls.'],
         ]],
+        ['version' => '6.10.48', 'date' => '2026-12-24', 'title' => 'Customer memory works again after a chat with an emoji', 'changes' => [
+            ['fixed', 'One live chat with an emoji could stop the job that writes short summaries of tickets and chats, so newer conversations got none. An emoji no longer stops it, and the missing summaries are written by themselves.'],
+            ['improved', 'When a single conversation cannot be saved, the others are still done and the activity log names the one that failed.'],
+        ]],
         ['version' => '6.10.47', 'date' => '2026-12-24', 'title' => 'Autopilot: clear statuses, a limit per ticket and "is replying" for staff', 'changes' => [
             ['new', 'A ticket that Autopilot answered now gets the status "AI Answered", which Sahdev adds to WHMCS. It counts as active, does not wait for a reply and closes by itself like Answered. You can still choose another status on the Autopilot page.'],
             ['improved', 'A ticket that staff must handle goes to "Escalation" when your WHMCS has that status and you chose no other, else to Customer-Reply as before. This is for handovers, possible misuse and, outside Draft Mode, replies that were held back.'],

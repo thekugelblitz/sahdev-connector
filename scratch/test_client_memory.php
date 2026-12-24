@@ -59,6 +59,10 @@ namespace SahdevCloud\Lib\Cloud {
     }
 }
 
+namespace SahdevCloud\Lib {
+    class ChatService { public static function safeStorageText(string $t): string { return str_replace(html_entity_decode('&#128545;'), '&#128545;', $t); } }
+}
+
 namespace {
     define('WHMCS', true);
     date_default_timezone_set('UTC');
