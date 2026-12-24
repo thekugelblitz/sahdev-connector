@@ -16188,6 +16188,22 @@
             "disposition": "connector",
             "reviewed": "6.10.59: the AI assistant page follows the ticket auto-resolve rules (terms, attempts, money per chat, misuse). Decided and stored in WHMCS; the answers, settings and maximums come from Cloud."
         },
+        "method:AutopilotProcessor::seemsSettled": {
+            "disposition": "connector",
+            "reviewed": "6.10.61: short answer when nothing is open; the verdict and the wording come from Sahdev Cloud (autopilot/draft, route settled)"
+        },
+        "method:AutopilotProcessor::settledReply": {
+            "disposition": "connector",
+            "reviewed": "6.10.61: short answer when nothing is open; the verdict and the wording come from Sahdev Cloud (autopilot/draft, route settled)"
+        },
+        "method:AutopilotProcessor::lastWasSettled": {
+            "disposition": "connector",
+            "reviewed": "6.10.61: short answer when nothing is open; the verdict and the wording come from Sahdev Cloud (autopilot/draft, route settled)"
+        },
+        "method:AutopilotProcessor::startReply": {
+            "disposition": "connector",
+            "reviewed": "6.10.61: short answer when nothing is open; the verdict and the wording come from Sahdev Cloud (autopilot/draft, route settled)"
+        },
         "method:AccountProposals::hidePins": {
             "disposition": "connector",
             "reviewed": "6.10.54: hides the client's working PIN in staff replies and notes of a ticket. Runs in WHMCS. No AI call."
