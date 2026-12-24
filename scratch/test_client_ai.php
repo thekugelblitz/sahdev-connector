@@ -296,6 +296,8 @@ namespace {
     $u = \SahdevCloud\Lib\AccountTransaction::undo((int) $op->id, 'customer Ann Lee', 0);
     check(!empty($u['ok']) && count($undone) === 1 && $undone[0][1] === 'undo' && Capsule::table('tblsahdevcli_account_ops')->where('id', $op->id)->value('status') === 'undone',
         'the customer undoes the assistant\'s change through Sahdev Cloud');
+    $desc = McpTools::definitions('client_ai', ClientAi::mcpContext($ann, [42], ClientAi::settings()))[0]['function']['description'];
+    check(strpos($desc, 'Changes to your hosting') !== false && strpos($desc, 'Sahdev Cloud') === false, 'the customer is sent to their own page for Undo, not to Sahdev Cloud');
     // 6.10.62: the step in the chat follows the undo made on "Changes to your hosting".
     $shape = function () use ($chatRow, $last) { foreach (ClientAi::messages((int) $chatRow->id) as $m) { if ($m['id'] === $last['id']) { return $m['data']['steps'][0]; } } };
     check($shape()['state'] === 'undone' && $shape()['undo'] === false, 'an undone change shows as undone in the chat');
