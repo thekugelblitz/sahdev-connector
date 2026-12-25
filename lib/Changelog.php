@@ -13,6 +13,9 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.10.82', 'date' => '2026-12-26', 'title' => 'Log times in Sahdev Cloud are right', 'changes' => [
+            ['fixed', 'Logs that your WHMCS sends to Sahdev Cloud carried a time without a time zone, so the portal showed them shifted by your distance from world time (5.5 hours late for India). Each time now goes out with your time zone. Logs sent before this update keep their old, shifted time.'],
+        ]],
         ['version' => '6.10.81', 'date' => '2026-12-26', 'title' => 'Copilot screenshots are accepted', 'changes' => [
             ['fixed', 'In 6.10.80, Ops Copilot refused every screenshot with "Only pictures can be added". Screenshots you add with the picture button, by pasting or by dropping are now accepted.'],
             ['fixed', 'On a narrow screen, the text box on the Copilot page was squeezed to a sliver beside the picture and Send buttons. The buttons now move under the text box when there is little room.'],

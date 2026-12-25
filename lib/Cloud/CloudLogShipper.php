@@ -39,8 +39,11 @@ class CloudLogShipper
     {
         $at = function ($r, $col = 'created_at') {
             $v = $r->$col ?? null;
+            // Every time sent here was written by PHP (Carbon::now(), date()), so it is this WHMCS's PHP clock.
+            // It goes out with that zone: without one, Sahdev Cloud read it as UTC.
+            $t = $v ? strtotime((string) $v) : false;
 
-            return $v ? (string) $v : null;
+            return $t > 0 ? date('c', $t) : ($v ? (string) $v : null);
         };
         $id = function ($v) {
             return $v ? (int) $v : null;
