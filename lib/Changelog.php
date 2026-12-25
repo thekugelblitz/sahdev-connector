@@ -13,6 +13,9 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.10.82', 'date' => '2026-12-26', 'title' => 'VPS nodes: Sahdev signs in the way WHMCS does', 'changes' => [
+            ['fixed', 'A VPS node could refuse Sahdev although WHMCS manages that node with the same saved login. When Sahdev asks a VPS node for its figures, it now also signs in the way WHMCS does.'],
+        ]],
         ['version' => '6.10.81', 'date' => '2026-12-26', 'title' => 'Copilot screenshots are accepted', 'changes' => [
             ['fixed', 'In 6.10.80, Ops Copilot refused every screenshot with "Only pictures can be added". Screenshots you add with the picture button, by pasting or by dropping are now accepted.'],
             ['fixed', 'On a narrow screen, the text box on the Copilot page was squeezed to a sliver beside the picture and Send buttons. The buttons now move under the text box when there is little room.'],

@@ -233,7 +233,9 @@ class ServerTelemetryService
         // A refused login is not repeated at every poll (seen live, 6.10.76: the panel locked its API after 5 refusals).
         $prev = !empty($existingRow->server_stats_json) ? (array) json_decode((string) $existingRow->server_stats_json, true) : [];
         $was = (array) ($prev['login_refused'] ?? []);
-        $fp = sha1(implode('|', [$serverHost, (string) ($server->username ?? ''), (string) ($server->password ?? ''), (string) ($server->accesshash ?? ''), (string) ($server->port ?? '')]));
+        $fp = sha1(implode('|', [$serverHost, (string) ($server->username ?? ''), (string) ($server->password ?? ''), (string) ($server->accesshash ?? ''), (string) ($server->port ?? ''),
+            // A new Sahdev version may sign in differently, so it asks once more.
+            class_exists('\SahdevCloud\Lib\Cloud\CloudMigrator') ? Cloud\CloudMigrator::VERSION : '']));
         $nowTs = Carbon::now()->getTimestamp();
         $holdUntil = (int) ($was['at'] ?? 0) + self::LOGIN_RETRY_HOURS * 3600;
         $hold = !empty($was['why']) && ($was['fp'] ?? '') === $fp && $nowTs < $holdUntil;
@@ -867,6 +869,10 @@ class ServerTelemetryService
             $scheme = $port === 4084 ? 'http://' : 'https://';
             // The admin API signs in with adminapikey and adminapipass (Virtualizor docs: Admin API > Authentication).
             $baseUrl = "{$scheme}{$host}:{$port}/index.php?api=json&adminapikey=" . rawurlencode($apiKey) . "&adminapipass=" . rawurlencode($apiPass);
+            // The Virtualizor module of WHMCS sends this second form in the same request (8 random characters, then
+            // md5 of password + those characters); a node that refuses the pair above signs in by it.
+            $salt = bin2hex(random_bytes(4));
+            $baseUrl .= '&apikey=' . rawurlencode($salt . md5($apiPass . $salt));
 
             // act=manageserver is the node's CPU, RAM and disk use right now (act=server_stats is a month's history).
             $statRes = self::curlGet($baseUrl . "&act=manageserver");
