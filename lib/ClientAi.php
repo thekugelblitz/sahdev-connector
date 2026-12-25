@@ -442,6 +442,30 @@ final class ClientAi
         return $out;
     }
 
+    /**
+     * 6.10.67: what live chat may tell this signed-in client about the assistant page: ['name', 'url', 'changes'], or []
+     * when the page would not help them now (off, not for this client, allowance used up, or no hosting it can look into).
+     */
+    public static function forChat(int $clientId): array
+    {
+        try {
+            $s = self::settings();
+            if ($clientId <= 0 || self::refusal($clientId, $s) !== '' || self::overLimit($clientId, 'message', $s) !== '') {
+                return [];
+            }
+            $services = array_filter(self::services($clientId, $s), function ($v) { return $v['mcp']; });
+            $base = ChatService::getWhmcsSystemUrl();
+        } catch (\Throwable $e) {
+            return []; // the chat answers without it
+        }
+        if (!$services || $base === '') {
+            return [];
+        }
+
+        return ['name' => mb_substr((string) $s['client_ai_name'], 0, 80), 'url' => $base . '/index.php?m=sahdevcloud&page=ai',
+            'changes' => (bool) array_filter($services, function ($v) { return $v['changes']; })];
+    }
+
     /** The MCP server settings of this WHMCS server when the customer assistant may use it, else null. */
     public static function mcpServer(int $serverId, ?array $s = null): ?array
     {
