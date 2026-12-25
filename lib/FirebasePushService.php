@@ -363,9 +363,10 @@ class FirebasePushService
             return ['success' => true, 'data' => $resDecoded];
         }
 
-        // Stale token cleanup: If FCM reports token unregistered or not found, prune it
+        // Stale token cleanup: If FCM reports token unregistered or not found, prune it. INVALID_ARGUMENT is a bad
+        // request (for example a message that is too long), not a dead phone: that phone keeps its pushes.
         $errorCode = $resDecoded['error']['details'][0]['errorCode'] ?? ($resDecoded['error']['status'] ?? '');
-        if ($httpCode === 404 || in_array($errorCode, ['UNREGISTERED', 'NOT_FOUND', 'INVALID_ARGUMENT'], true)) {
+        if ($httpCode === 404 || in_array($errorCode, ['UNREGISTERED', 'NOT_FOUND'], true)) {
             self::pruneToken($deviceToken);
         }
 

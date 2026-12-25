@@ -31,12 +31,28 @@ require_once __DIR__ . '/ServerCheckLog.php';
 class MonitorEngine
 {
     const SEVERITY_RANK = ['Low' => 1, 'Medium' => 2, 'High' => 3, 'Critical' => 4];
+    /** A server that cannot be read for this long is reported to staff once as "not watched". */
+    const UNWATCHED_MINS = 30;
 
     /** @return array the telemetry with flagged_service_outages / flagged_system_warnings taken from the rules */
     public static function apply(\stdClass $server, array $telemetry): array
     {
         $sid = (int) ($server->id ?? 0);
-        if ($sid < 1 || !DiagnosticLock::acquire('monitor-' . $sid)) {
+        if ($sid < 1) {
+            return $telemetry;
+        }
+        // A database without working locks still runs the rules (onError true): monitoring must not stop silently.
+        if (!DiagnosticLock::acquire('monitor-' . $sid, true)) {
+            // Another poll of this server is running, and its verdict stands. The collector's own built-in limits
+            // are not the staff's rules, so they are never stored as problems.
+            try {
+                $rows = Capsule::table(MonitorRules::CHECKS)->where('server_id', $sid)->where('level', '!=', 'none')->get()->all();
+            } catch (\Throwable $e) {
+                $rows = [];
+            }
+            $telemetry['flagged_service_outages'] = array_values(array_map(function ($r) { return self::text((array) $r); }, array_filter($rows, function ($r) { return (int) $r->alerted === 1; })));
+            $telemetry['flagged_system_warnings'] = array_values(array_map(function ($r) { return self::text((array) $r); }, array_filter($rows, function ($r) { return (int) $r->alerted !== 1; })));
+
             return $telemetry;
         }
         try {
@@ -52,7 +68,8 @@ class MonitorEngine
             $opened = [];
             $recovered = [];
             $warned = [];
-            $hasWarned = Capsule::schema()->hasColumn(MonitorRules::CHECKS, 'warned');
+            $unwatched = null;
+            $hasWarned =Capsule::schema()->hasColumn(MonitorRules::CHECKS, 'warned');
             $hasDismiss = Capsule::schema()->hasColumn(MonitorRules::CHECKS, 'dismissed');
             // 6.9.32: how long this poll took, for the check history (reachability only).
             $ms = isset($telemetry['elapsed_ms']) && is_numeric($telemetry['elapsed_ms']) ? (int) $telemetry['elapsed_ms'] : null;
@@ -70,6 +87,13 @@ class MonitorEngine
                     } elseif ($p && $p->level !== 'none') {
                         $warnings[] = self::text((array) $p);
                     }
+                    // A server Sahdev cannot read is not watched: after UNWATCHED_MINS staff hear it once, so the
+                    // silence is never mistaken for "all fine". An open problem keeps its own alert.
+                    if ($c['key'] === 'reachable' && $hasWarned && $p && $p->state === 'unknown' && (int) $p->alerted !== 1 && (int) ($p->warned ?? 0) !== 1
+                        && (empty($p->last_ok_at) || Carbon::parse($p->last_ok_at)->diffInSeconds($now) >= 60 * self::UNWATCHED_MINS)) {
+                        $row['warned'] = 1;
+                        $unwatched = (string) $c['detail'];
+                    }
                     Capsule::table(MonitorRules::CHECKS)->updateOrInsert(['server_id' => $sid, 'check_key' => $c['key']], $row);
                     continue;
                 }
@@ -77,13 +101,16 @@ class MonitorEngine
                 $level = in_array($res['action'], ['incident', 'warning'], true) ? $res['action'] : 'none';
                 $wasAlerted = $p && (int) $p->alerted === 1;
                 // 6.9.17: a warning staff closed (resolved or false positive) stays closed until the check is fine again.
-                $dismissed = $hasDismiss && $p && !empty($p->dismissed) && $level !== 'none' && !$wasAlerted;
+                // Only a warning can be closed this way: a check that got worse and reached its incident limit still
+                // opens the incident.
+                $dismissed = $hasDismiss && $p && !empty($p->dismissed) && $level === 'warning' && !$wasAlerted;
                 if ($dismissed) {
                     $level = 'none';
                 }
                 $since = ($p && $p->level === $level && !empty($p->level_since)) ? Carbon::parse($p->level_since) : ($level === 'none' ? null : $now);
                 $due = $level !== 'none' && $since->diffInSeconds($now) >= 60 * (int) $res['rule']->for_minutes;
-                $alerted = $level === 'incident' && ($due || $wasAlerted);
+                // A problem that fell back to its warning limit is not over: it stays in the incident until it is fine.
+                $alerted = ($level === 'incident' && ($due || $wasAlerted)) || ($level === 'warning' && $wasAlerted);
                 $cms = $c['key'] === 'reachable' ? $ms : null;
                 if ($alerted && !$wasAlerted) {
                     $opened[] = $c + ['severity' => (string) $res['rule']->severity, 'since' => $since, 'ms' => $cms];
@@ -99,7 +126,7 @@ class MonitorEngine
                 }
                 // A warning that lasted its minutes alerts staff once; it may alert again after the check was fine.
                 $wasWarned = $p && (int) ($p->warned ?? 0) === 1;
-                $warnNow = $level === 'warning' && $due;
+                $warnNow = $level === 'warning' && $due && !$alerted;
                 if ($warnNow && !$wasWarned) {
                     $warned[] = $c;
                 }
@@ -112,13 +139,16 @@ class MonitorEngine
             // Checks this poll did not report (the panel API failed) keep their last known state for a day. 6.9.17: one
             // the rules no longer raise (staff ignore it now) stops at once, and a warning the panel stopped listing (a
             // renamed service) stops after that day, instead of warning for ever.
+            // A failing check the panel stopped listing a day ago (a removed service, an unmounted disk) ends
+            // too, when this poll did read that kind of check; before, it kept its incident open for ever.
+            $kindsRead = array_flip(array_column(self::checks($telemetry), 'kind')) + ['custom' => 1];
             foreach (array_diff_key($prev, array_flip(array_column(self::checks($telemetry), 'key'))) as $p) {
                 if ($p->level === 'none') {
                     continue;
                 }
                 $stale = empty($p->last_seen_at) || Carbon::parse($p->last_seen_at)->lessThan($now->copy()->subDay());
                 $wasAlerted = (int) $p->alerted === 1;
-                if (!self::raised($p, $rules) || ($stale && !$wasAlerted)) {
+                if (!self::raised($p, $rules) || ($stale && (!$wasAlerted || isset($kindsRead[$p->kind])))) {
                     self::clear($p);
                     if ($wasAlerted) {
                         $recovered[] = ['key' => $p->check_key] + (array) $p + ['since' => $p->level_since];
@@ -136,7 +166,20 @@ class MonitorEngine
             }
             $telemetry['flagged_service_outages'] = $outages;
             $telemetry['flagged_system_warnings'] = $warnings;
-            self::incident($server, $sid, $opened, $recovered, $now);
+            try {
+                self::incident($server, $sid, $opened, $recovered, $now);
+            } catch (\Throwable $e) {
+                // The incident was not written: forget "alerted", so the next poll opens it instead of staying silent.
+                if ($opened) {
+                    Capsule::table(MonitorRules::CHECKS)->where('server_id', $sid)->whereIn('check_key', array_column($opened, 'key'))->update(['alerted' => 0]);
+                }
+                throw $e;
+            }
+            if ($unwatched !== null) {
+                $name = (string) ($server->name ?? ('Server #' . $sid));
+                IncidentTeam::notify('warning', null, $sid, IncidentTeam::staffWithAccess(), "Not watched: {$name}",
+                    'Sahdev cannot read this server' . ($unwatched !== '' ? " ({$unwatched})" : '') . '. A problem on it raises no alert until this is fixed.');
+            }
             if ($warned) {
                 $name = (string) ($server->name ?? ('Server #' . $sid));
                 IncidentTeam::notify('warning', null, $sid, IncidentTeam::staffWithAccess(),
@@ -204,9 +247,11 @@ class MonitorEngine
     /** The poll as checks: reachability, each service, each disk, load per CPU, memory and swap. */
     public static function checks(array $telemetry): array
     {
-        $error = (string) ($telemetry['error'] ?? '');
+        // "unwatched": the server answers, but its panel gave Sahdev nothing to read (login refused, API hangs).
+        $unwatched = (string) ($telemetry['unwatched'] ?? '');
+        $error = $unwatched !== '' ? $unwatched : (string) ($telemetry['error'] ?? '');
         $out = [['key' => 'reachable', 'kind' => 'reachable', 'name' => 'Server reachable', 'value' => null, 'detail' => $error,
-            'state' => !empty($telemetry['is_reachable']) ? 'ok' : ((preg_match(IncidentDetectionService::LOGIN_ERROR, $error) || stripos($error, 'missing') !== false) ? 'unknown' : 'problem')]];
+            'state' => $unwatched !== '' ? 'unknown' : (!empty($telemetry['is_reachable']) ? 'ok' : ((preg_match(IncidentDetectionService::LOGIN_ERROR, $error) || stripos($error, 'missing') !== false) ? 'unknown' : 'problem'))]];
         foreach ((array) ($telemetry['services'] ?? []) as $s) {
             $name = trim((string) ($s['name'] ?? ''));
             if ($name === '') {
@@ -372,6 +417,11 @@ class MonitorEngine
     {
         $T = IncidentCenterService::TABLE;
         if (!Capsule::schema()->hasColumn($T, 'source')) {
+            if ($opened) {
+                // Said out loud (apply() logs it and tries again at the next poll), never skipped in silence.
+                throw new \RuntimeException('The incident table is not ready, so no incident could be opened for server ' . $sid . '.');
+            }
+
             return;
         }
         $inc = Capsule::table($T)->where('cluster_key', 'server_' . $sid)->where('source', 'server_check')
@@ -412,11 +462,16 @@ class MonitorEngine
                 $id = (int) $inc->id;
                 $num = (string) $inc->incident_num;
                 $up = ['title' => mb_substr($title, 0, 255), 'severity' => $severity, 'root_cause_summary' => $summary, 'last_ticket_at' => $now, 'updated_at' => $now];
-                if ($inc->status === 'Monitoring') {
+                $back = $inc->status === 'Monitoring';
+                if ($back) {
                     $up['status'] = 'Active';
                     IncidentCenterService::log($id, 'status', $actor, 'Monitoring → Active. A server check failed again.');
                 }
                 Capsule::table($T)->where('id', $id)->update(IncidentCenterService::existingColumns($up));
+                // A problem that came back, or a further check failing, reaches everyone with access; before,
+                // only a brand-new incident did.
+                IncidentTeam::notify($back ? 'opened' : 'update', Capsule::table($T)->where('id', $id)->first(), $sid, IncidentTeam::staffWithAccess(),
+                    $back ? "{$num} is back: {$title}" : "{$num}: another check failed", $summary);
             }
             $evidence = [];
             foreach ($opened as $o) {
@@ -446,7 +501,9 @@ class MonitorEngine
                 if ($alerted) {
                     // Still failing: keep it open past the quiet-period auto-close.
                     $up += ['last_ticket_at' => $now, 'title' => mb_substr($title, 0, 255), 'root_cause_summary' => $summary];
-                } elseif (in_array($inc->status, ['Active', 'Investigating'], true)) {
+                } elseif (in_array($inc->status, ['Active', 'Investigating'], true)
+                    // An incident opened from customer tickets while a failing check still waits for its minutes is not "back".
+                    && !Capsule::table(MonitorRules::CHECKS)->where('server_id', $sid)->where('level', 'incident')->exists()) {
                     $up['status'] = 'Monitoring';
                     IncidentCenterService::log($id, 'status', $actor, "{$inc->status} → Monitoring. All server checks are back at {$now->format('H:i')}.");
                     // The people handling it hear that the server is back.

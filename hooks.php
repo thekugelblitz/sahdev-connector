@@ -2779,14 +2779,13 @@ function sahdevcloud_execute_background_cron(bool $verbose = false): array
             }
         }
 
-        // 2. Incident & Surge Clustering
-        if (!isset($settings->incident_detection_enabled) || (int) $settings->incident_detection_enabled !== 0) {
-            try {
-                require_once $moduleDir . '/lib/IncidentDetectionService.php';
-                $results['incidents'] = \SahdevCloud\Lib\IncidentDetectionService::evaluateClusters();
-            } catch (\Throwable $ie) {
-                $results['errors'][] = 'Incident clustering error: ' . $ie->getMessage();
-            }
+        // 2. Incident & Surge Clustering. Always called: it also sends reminders, closes quiet incidents and feeds
+        //    the status page, and it skips only the ticket grouping itself when that setting is off.
+        try {
+            require_once $moduleDir . '/lib/IncidentDetectionService.php';
+            $results['incidents'] = \SahdevCloud\Lib\IncidentDetectionService::evaluateClusters();
+        } catch (\Throwable $ie) {
+            $results['errors'][] = 'Incident clustering error: ' . $ie->getMessage();
         }
 
         try {
