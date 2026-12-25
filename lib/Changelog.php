@@ -13,11 +13,16 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
-        ['version' => '6.10.73', 'date' => '2026-12-25', 'title' => 'Ticket screenshots are read by more AI models', 'changes' => [
+        ['version' => '6.10.74', 'date' => '2026-12-26', 'title' => 'Ticket screenshots are read by more AI models', 'changes' => [
             ['improved', 'Screenshots and photos a customer attaches to a ticket are now read by every AI model that can read images. When the model you chose for tickets cannot, the reply comes from the model set under "Reading pictures" on the AI models page of the Sahdev Cloud portal. When no model can read them, the AI is told so and does not guess what a picture shows.'],
             ['improved', 'Ticket pictures are made smaller before the AI reads them (longest side 1280 pixels). Error messages and settings in them stay readable, and a reply with pictures costs less.'],
             ['fixed', 'A ticket with a very large screenshot could fail to get an AI reply. Large pictures are now shrunk first, and only files that really are pictures are sent.'],
             ['improved', 'Pictures a customer sends on the AI assistant page are made a little smaller too.'],
+        ]],
+        ['version' => '6.10.73', 'date' => '2026-12-26', 'title' => 'The Servers tab says when a server is not watched', 'changes' => [
+            ['fixed', 'On the Servers tab, the card of a server that Sahdev cannot read still said "Online" and "all services and disks are fine". It now says "Not watched" and gives the reason, as the Overview already did.'],
+            ['fixed', 'A server card said "all services and disks are fine" above rows marked Problem or Warning. When your rules ignore or allow those rows, or staff closed the warning, the card now says that no rule is failing and how many rows are marked.'],
+            ['fixed', 'When a VPS node panel refused the saved login, the reason shown was only that it gave no answer. It now says that the panel did not accept the login and what to check.'],
         ]],
         ['version' => '6.10.72', 'date' => '2026-12-25', 'title' => 'Server problems are not missed', 'changes' => [
             ['fixed', 'A hosting server that was completely down was recorded as "login failed" and opened no incident. A server that does not answer now counts as down, and its incident opens after the minutes set in its rule.'],

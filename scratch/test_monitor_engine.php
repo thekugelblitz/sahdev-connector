@@ -749,6 +749,11 @@ namespace {
     $wrong = $STS::collect($vRow('WRONG'));
     check($wrong['is_reachable'] === true && strpos((string) $wrong['unwatched'], 'not with API data') !== false && !$wrong['disks'] && Engine::checks($wrong)[0]['state'] === 'unknown',
         'a Virtualizor panel that does not accept the key is up and not watched: ' . json_encode($wrong['unwatched'] ?? null));
+    // Seen live (6.10.72): a refused key gets an empty redirect to the login page, which read as "the API gave no answer".
+    $STS::$curl = function () { return ['', 302, '']; };
+    $redir = $STS::collect($vRow('PASS1'));
+    check($redir['is_reachable'] === true && strpos((string) $redir['unwatched'], 'not with API data') !== false,
+        'a Virtualizor panel that redirects to its login page is up and not watched, with the reason: ' . json_encode($redir['unwatched'] ?? null));
     $STS::$curl = null;
     restore_error_handler();
     fclose($listen);
@@ -774,6 +779,16 @@ namespace {
     $facts = SahdevCloud\Lib\IncidentServersPage::facts((object) ['is_monitored' => 1, 'is_reachable' => 1, 'server_stats_json' => json_encode(['unwatched' => 'x']), 'last_polled_at' => Carbon::now()->format('Y-m-d H:i:s')]);
     $old = SahdevCloud\Lib\IncidentServersPage::facts((object) ['is_monitored' => 1, 'is_reachable' => 1, 'server_stats_json' => '{}', 'last_polled_at' => Carbon::now()->subHours(3)->format('Y-m-d H:i:s')]);
     check($facts['unwatched'] === 'x' && $facts['stale'] === false && $old['stale'] === true, 'the page knows a server that is not watched and a check that stopped running');
+    // The server's own card (seen live, 6.10.72): never "Online, all fine" for a server that is not watched, or above a row marked Problem.
+    $cardOf = function (array $stats) use ($tRow) { $r = $tRow(true); $r[0]->server_stats_json = json_encode($stats);
+        return SahdevCloud\Lib\IncidentServersPage::render(['action_url' => 'x', 'csrf' => '', 'servers' => $r, 'can_manage' => false, 'can_access_server' => false]); };
+    $svc = [['name' => 'panel', 'details' => 'port open', 'status' => 'ok'], ['name' => 'ssh', 'details' => 'port closed', 'status' => 'critical']];
+    $c1 = $cardOf(['unwatched' => 'login <refused>', 'services' => $svc]);
+    check(strpos($c1, 'is-warn">Not watched</span>') !== false && strpos($c1, 'Not watched: login &lt;refused&gt;') !== false && strpos($c1, 'are fine') === false && strpos($c1, 'is-ok">Online</span>') === false,
+        'the card of a server that is not watched says so, with the reason');
+    $c2 = $cardOf(['services' => $svc]);
+    check(strpos($c2, 'No rule is failing. 1 of 2 rows below are marked') !== false && strpos($c2, 'are fine') === false, 'the card does not say all fine above a row marked Problem');
+    check(strpos($cardOf(['services' => [$svc[0]]]), 'All 1 services and disks are fine.') !== false, 'the card still says all fine when every row is fine');
 
     // A closed warning does not silence the incident when the same check gets worse.
     $s61 = (object) ['id' => 61, 'name' => 'grow61'];

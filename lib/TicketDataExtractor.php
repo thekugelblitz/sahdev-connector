@@ -855,7 +855,7 @@ class TicketDataExtractor
     }
 
     /**
-     * 6.10.73: one picture as the AI gets it, a data: URL. It is checked by its bytes and drawn again smaller
+     * 6.10.74: one picture as the AI gets it, a data: URL. It is checked by its bytes and drawn again smaller
      * (ClientAiImages::redraw), so a request stays under what Sahdev Cloud takes (2 MB) and costs fewer AI tokens;
      * a file that is not a PNG, JPEG, WebP or GIF picture is never sent, whatever its name says. Null when it is
      * not a picture or this ticket's pictures already fill the request.
