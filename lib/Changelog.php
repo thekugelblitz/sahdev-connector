@@ -13,6 +13,12 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.10.73', 'date' => '2026-12-25', 'title' => 'Ticket screenshots are read by more AI models', 'changes' => [
+            ['improved', 'Screenshots and photos a customer attaches to a ticket are now read by every AI model that can read images. When the model you chose for tickets cannot, the reply comes from the model set under "Reading pictures" on the AI models page of the Sahdev Cloud portal. When no model can read them, the AI is told so and does not guess what a picture shows.'],
+            ['improved', 'Ticket pictures are made smaller before the AI reads them (longest side 1280 pixels). Error messages and settings in them stay readable, and a reply with pictures costs less.'],
+            ['fixed', 'A ticket with a very large screenshot could fail to get an AI reply. Large pictures are now shrunk first, and only files that really are pictures are sent.'],
+            ['improved', 'Pictures a customer sends on the AI assistant page are made a little smaller too.'],
+        ]],
         ['version' => '6.10.72', 'date' => '2026-12-25', 'title' => 'Server problems are not missed', 'changes' => [
             ['fixed', 'A hosting server that was completely down was recorded as "login failed" and opened no incident. A server that does not answer now counts as down, and its incident opens after the minutes set in its rule.'],
             ['fixed', 'A server whose saved login no longer works looked fine, although nothing on it was being checked. It now shows "Not watched" on the Servers tab, and after 30 minutes everyone with Incident access gets one alert that says so.'],

@@ -1,6 +1,6 @@
 <?php
 /**
- * Offline regression: a ticket's pictures as the AI gets them (TicketDataExtractor::pictureUrl, 6.10.72).
+ * Offline regression: a ticket's pictures as the AI gets them (TicketDataExtractor::pictureUrl, 6.10.73).
  * - A large screenshot is drawn again at most ClientAiImages::SIDE pixels on the longest side, so the request
  *   to Sahdev Cloud stays small and costs fewer AI tokens.
  * - A file that is not a PNG, JPEG, WebP or GIF picture is never sent, whatever its name says.
