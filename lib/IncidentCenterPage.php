@@ -45,8 +45,10 @@ class IncidentCenterPage
         }
         $done = true;
         $css = @file_get_contents(dirname(__DIR__) . '/ui/incident-center.css');
+        // "Poll servers now" in the background (6.10.71).
+        $js = @file_get_contents(dirname(__DIR__) . '/ui/incident-poll.js');
 
-        return $css ? '<style>' . $css . '</style>' : '';
+        return ($css ? '<style>' . $css . '</style>' : '') . ($js ? '<script>' . $js . '</script>' : '');
     }
 
     /**
@@ -81,7 +83,10 @@ class IncidentCenterPage
             $actions .= '<form method="post" action="' . $url . '">' . $ctx['csrf'] . '<button type="submit" name="trigger_cluster_eval" value="1" class="ic-btn is-sm" title="Look for ticket surges now">'
                 . '<i class="fas fa-search" aria-hidden="true"></i> Scan ticket surges</button></form>';
         }
-        $actions .= '<form method="post" action="' . $url . '">' . $ctx['csrf'] . '<button type="submit" name="trigger_server_poll" value="1" class="ic-btn is-primary is-sm">'
+        // With the watched servers' ids on the button, ui/incident-poll.js checks them one by one without a page load.
+        $pollIds = implode(',', array_filter(array_map('intval', (array) ($ctx['poll_ids'] ?? []))));
+        $bg = $pollIds === '' ? '' : ' data-sdv-poll="' . $pollIds . '" data-sdv-token="' . self::e(function_exists('generate_token') ? generate_token('plain') : '') . '"';
+        $actions .= '<form method="post" action="' . $url . '">' . $ctx['csrf'] . '<button type="submit" name="trigger_server_poll" value="1" class="ic-btn is-primary is-sm"' . $bg . '>'
             . '<i class="fas fa-sync-alt" aria-hidden="true"></i> Poll servers now</button></form>';
 
         return '<header class="ic-head"><div><h2 class="ic-title">Incident Center</h2><div class="ic-status" role="status">' . $line . '</div></div>'

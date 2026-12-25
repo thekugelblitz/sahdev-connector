@@ -4146,6 +4146,7 @@ class AdminController
                     'counts' => $incidentTabCounts,
                     'can_manage' => $canManageIncidents,
                     'can_settings' => $canManageSettings,
+                    'poll_ids' => $servers->filter(function ($s) { return !isset($s->is_monitored) || (int) $s->is_monitored === 1; })->pluck('server_id')->all(),
                 ]); ?>
 
                 <?php if ($successMessage): ?>

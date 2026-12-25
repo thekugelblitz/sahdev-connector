@@ -13,6 +13,9 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.10.71', 'date' => '2026-12-25', 'title' => 'Poll servers now works in the background', 'changes' => [
+            ['improved', '"Poll servers now" in the Incident Center no longer makes the whole page wait. The button counts along ("Checking 3 of 16"), you can keep reading the page, and when all servers are checked the page shows the new result by itself. If you are writing in a form on the page at that moment, your text stays and a line asks you to reload.'],
+        ]],
         ['version' => '6.10.70', 'date' => '2026-12-25', 'title' => 'Full disks are noticed', 'changes' => [
             ['fixed', 'Sahdev never saw how full a server\'s disks were, so a full disk raised no warning and no incident, although the monitoring rules for disks were in place. Disk space is now read on every check. With the standard rules, a disk at 85% full for 10 minutes gives a warning and at 95% an incident. Expect new warnings right after the update on servers whose disks are already nearly full. You find each disk under Operations & Automation > Server & Incident Watch > Servers.'],
             ['improved', 'When a server gives no disk information, Test now says so, instead of counting disks as read.'],
