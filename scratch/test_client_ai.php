@@ -28,7 +28,7 @@ namespace SahdevCloud\Lib {
         public static function escalateNew($id) { self::$escalated[] = $id; }
     }
     class TicketAgent { const SURFACE = 'autopilot'; }
-    class ChatService { public static function assistantName() { return 'Sahdev'; } }
+    class ChatService { public static $url = 'https://hostco.test'; public static function assistantName() { return 'Sahdev'; } public static function getWhmcsSystemUrl() { return self::$url; } }
     class FixChat { public static function push(...$a) {} }
     class SchemaManager
     {
@@ -378,6 +378,18 @@ namespace {
     check(strpos(ClientAi::step($ann, $chatRow, $mid, 'k2', 'approve', $pin)['message'], 'switched off') !== false, 'with changes off, no step runs');
     $set(['client_ai_hosting' => 'approve', 'client_ai_day_changes' => 10]);
 
+    // ── Live chat's pointer to the page (6.10.67) ─────────────────────────────
+    $p = ClientAi::forChat(9);
+    check(($p['name'] ?? '') === ClientAi::settings()['client_ai_name'] && ($p['url'] ?? '') === 'https://hostco.test/index.php?m=sahdevcloud&page=ai' && is_bool($p['changes'] ?? null),
+        'live chat gets the page of a client whose hosting the assistant can look into');
+    check(ClientAi::forChat(0) === [] && ClientAi::forChat(11) === [] && ClientAi::forChat(12) === [], 'not for visitors, closed accounts or clients without hosting');
+    $hosting = ClientAi::settings()['client_ai_hosting'];
+    $set(['client_ai_hosting' => 'off']);
+    check(ClientAi::forChat(9) === [], 'not when the assistant only explains');
+    $set(['client_ai_hosting' => $hosting, 'client_ai_enabled' => 0]);
+    check(ClientAi::forChat(9) === [], 'not when the page is off');
+    $set(['client_ai_enabled' => 1]);
+
     // ── Limits ───────────────────────────────────────────────────────────────
     $set(['client_ai_day_messages' => 2]);
     ClientAi::count(9, ['messages' => 2]);
@@ -386,6 +398,7 @@ namespace {
     check(ClientAi::overLimit(9, 'message') === '', 'a new day, new messages');
     $set(['client_ai_day_messages' => 0, 'client_ai_month_messages' => 2]);
     check(strpos(ClientAi::overLimit(9, 'message'), 'month') !== false, 'the monthly limit counts the month');
+    check(ClientAi::forChat(9) === [], 'live chat does not send a client there whose allowance is used up');
     $set(['client_ai_month_messages' => 300]);
 
     // ── The page's calls ─────────────────────────────────────────────────────
