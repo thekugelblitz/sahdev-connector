@@ -442,6 +442,7 @@ namespace {
     check($open['ok'] && !$open['busy'] && count($open['messages']) > 5, 'open returns the whole chat');
     $script = [['content' => "Hello Ann!\nNext: Thanks", 'tool_calls' => []]];
     $sent = ClientAiPage::handle(['ai_op' => 'send', 'token' => 'tok', 'text' => 'Hi there', 'service_id' => 44], 'POST');
+    check(array_keys($sent['usage']) === ['day', 'month'], 'an answer tells the page how many messages are used, never tokens or costs');
     $newChat = ClientAi::chat($sent['chat']['uuid'] ?? '', 9);
     check($sent['ok'] && $newChat && (int) $newChat->service_id === 0 && end($sent['messages'])['text'] === 'Hello Ann!', 'send makes a chat (another client\'s service is not kept) and answers');
     $script = [['content' => 'Ok.', 'tool_calls' => []]];
@@ -552,6 +553,7 @@ namespace {
     $me = $ann;
     ClientAgent::$model = function () { return ['content' => 'Answered later.', 'tool_calls' => []]; };
     $deferred = ClientAiPage::handle(['ai_op' => 'send', 'token' => 'tok', 'uuid' => $liveChat->uuid, 'text' => 'Are you there?'], 'POST');
+    check(array_keys($deferred['usage']) === ['day', 'month'], 'the same for an answer that follows later');
     $roles = array_map(function ($m) { return $m['role']; }, $deferred['messages']);
     check($deferred['ok'] && $deferred['busy'] === true && end($roles) === 'user', 'with PHP-FPM, send answers at once and the AI works after the response');
     ClientAiPage::$defer = false;
