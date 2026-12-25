@@ -96,6 +96,14 @@ namespace {
     check(strpos(Catalog::priceList('zzzz', 7), 'no plan matches') !== false, 'no match says so');
     check(strpos(Catalog::priceList('vps', 7, 1), 'more plans are left out') !== false, 'a cut list says so');
     check(strpos(Catalog::priceList('vps', null), 'USD ($)') !== false, 'an unknown writer sees the default currency');
+    // Domain prices, on the columns WHMCS really has in tbldomainpricing (dnsmanagement, emailforwarding: there is no dns or email).
+    $make('tbldomainpricing', ['extension', 'dnsmanagement', 'emailforwarding', 'idprotection', 'eppcode', 'autoreg', 'order']);
+    Capsule::table('tbldomainpricing')->insert([['id' => 1, 'extension' => '.com', 'dnsmanagement' => '1', 'emailforwarding' => '0', 'idprotection' => '1', 'order' => 1],
+        ['id' => 2, 'extension' => '.net', 'dnsmanagement' => '0', 'emailforwarding' => '0', 'idprotection' => '0', 'order' => 2]]);
+    Capsule::table('tblpricing')->insert([['type' => 'domainregister', 'currency' => 2, 'relid' => 1, 'msetupfee' => 899], ['type' => 'domainregister', 'currency' => 2, 'relid' => 2, 'msetupfee' => 1099]]);
+    $list = Catalog::priceList('price of a .com domain', 7);
+    check(strpos($list, '- .com: ₹899') !== false && strpos($list, '(DNS Management, ID Protection)') !== false && strpos($list, '.net') === false, 'the asked domain ending comes with its price and add-ons: ' . substr($list, (int) strpos($list, '=== ACTIVE DOMAIN')));
+    check(strpos(json_encode(SahdevCloud\Lib\ModuleLogger::$lines), 'Error loading domain pricing') === false, 'and no error is logged for the domain price table');
 
     // The look.
     $context = ['subject' => 'Which plan?', 'admin_notes' => 'STAFF ONLY', 'tools_output' => '', 'messages' => [['admin' => false, 'date' => '2026-12-22', 'message' => 'Do you have a cheaper VPS?']]];

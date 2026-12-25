@@ -13,6 +13,9 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.10.66', 'date' => '2026-12-25', 'title' => 'Sahdev reads your domain prices', 'changes' => [
+            ['fixed', 'Sahdev could not read your domain price list, so it had no registration prices when a client asked what a domain costs. In live chat and in ticket replies it now gets the price of each domain ending in the client\'s currency, with the extras that ending offers.'],
+        ]],
         ['version' => '6.10.65', 'date' => '2026-12-25', 'title' => 'Many fixes from a full code check', 'changes' => [
             ['fixed', 'Undo of a hosting change is safer. It no longer leaves an empty file when the saved copy cannot be read. The check a few minutes after a change looks at the right server, so it no longer undoes a good change. Redo stays available after a Redo that failed, and an undo that is stuck is no longer shown as finished.'],
             ['fixed', 'A client who answers "I haven\'t approved this", "nope", "cannot" or with a question is no longer read as saying yes to a change.'],
