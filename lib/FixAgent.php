@@ -84,10 +84,11 @@ class FixAgent
                 $messages[] = ['role' => $role, 'content' => $t];
             }
         }
+        $prior = '';
         if ($messages && $messages[count($messages) - 1]['role'] === 'user') {
-            array_pop($messages); // the brief below starts a user turn
+            $prior = array_pop($messages)['content'] . "\n\n"; // the brief below starts a user turn: an unanswered earlier staff message joins it
         }
-        $messages[] = ['role' => 'user', 'content' => self::brief($adminId, $site) . "\n\nStaff message:\n" . CaseTimeline::redact($text)];
+        $messages[] = ['role' => 'user', 'content' => $prior . self::brief($adminId, $site) . "\n\nStaff message:\n" . CaseTimeline::redact($text)];
         $out = ['reply' => '', 'offers' => $survey ? (array) $survey['offers'] : [], 's' => $survey, 'checked' => ['the site now'], 'chips' => [], 'mcp_steps' => []];
         $calls = 0;
         try {
@@ -401,9 +402,19 @@ class FixAgent
             $r = AccountGateway::uapi($acct, 'Fileman', 'list_files', ['dir' => $docroot . '/wp-content/plugins', 'show_hidden' => 1], $stop);
             $names = $r['ok'] ? AccountGateway::listNames($r['data']) : null;
             foreach (array_slice((array) $names, 0, 25) as $slug) {
-                if (!preg_match('/^[A-Za-z0-9._-]{1,80}$/D', $slug) || microtime(true) + 2 > $stop) continue;
-                $h = AccountGateway::fileGet($acct, $docroot . '/wp-content/plugins/' . $slug, $slug . '.php', min($stop, microtime(true) + 3));
+                if (!preg_match('/^[A-Za-z0-9._-]{1,80}$/D', $slug) || $slug === 'index.php' || microtime(true) + 2 > $stop) continue; // index.php is WordPress's blank guard file
+                $loose = substr($slug, -4) === '.php'; // a single-file plugin such as hello.php
+                $dir = $docroot . '/wp-content/plugins' . ($loose ? '' : '/' . $slug);
+                $h = AccountGateway::fileGet($acct, $dir, $loose ? $slug : $slug . '.php', min($stop, microtime(true) + 3));
                 $head = $h['ok'] ? substr((string) $h['bytes'], 0, 8192) : '';
+                if (!$loose && stripos($head, 'Plugin Name:') === false) { // the main file is not <folder>.php: look in the folder for the file with the header
+                    $l = AccountGateway::uapi($acct, 'Fileman', 'list_files', ['dir' => $dir, 'show_hidden' => 1], $stop);
+                    foreach (array_slice((array) ($l['ok'] ? AccountGateway::listNames($l['data'], true) : []), 0, 5) as $f) {
+                        if (!preg_match('/^[A-Za-z0-9._-]{1,80}\.php$/D', $f) || microtime(true) + 2 > $stop) continue;
+                        $h = AccountGateway::fileGet($acct, $dir, $f, min($stop, microtime(true) + 3));
+                        if ($h['ok'] && stripos((string) $h['bytes'], 'Plugin Name:') !== false) { $head = substr((string) $h['bytes'], 0, 8192); break; }
+                    }
+                }
                 $lines[] = '- plugins/' . $slug . (preg_match('/Plugin Name:\s*([^\r\n]{1,80})/i', $head, $n) ? ': ' . trim($n[1]) : '')
                     . (preg_match('/^[ \t\/*#@]*Version:\s*([^\r\n]{1,30})/mi', $head, $n) ? ' ' . trim($n[1]) : '');
             }
@@ -443,7 +454,7 @@ class FixAgent
     public static function redact(string $text): string
     {
         $text = preg_replace('/(define\(\s*[\'"][A-Z0-9_]*(PASSWORD|PASS|KEY|SALT|SECRET|TOKEN)[A-Z0-9_]*[\'"]\s*,\s*)([\'"]).*?\3/i', '$1$3[hidden]$3', $text);
-        $text = preg_replace('/\b([A-Z0-9_]*(pass(word|wd)?|secret|token|api[_-]?key))(\s*[=:]\s*)("[^"]*"|\'[^\']*\'|\S+)/i', '$1$4[hidden]', $text);
+        $text = preg_replace('/\b([A-Z0-9_]*(pass(word|wd)?|pwd?|secret|token|api[_-]?key))(["\']?\s*[=:]\s*)("[^"]*"|\'[^\']*\'|\S+)/i', '$1$4[hidden]', $text);
         // 6.9.60: array settings in code ('password' => 'x').
         $text = preg_replace('/([\'"][A-Za-z0-9_]*(pass(word|wd)?|secret|token|api[_-]?key)[A-Za-z0-9_]*[\'"]\s*=>\s*)("[^"]*"|\'[^\']*\')/i', '$1\'[hidden]\'', $text);
         // Array keys written as $cfg['x']['pass'] = '...', password XML tags, and shadow-style user:$hash lines.

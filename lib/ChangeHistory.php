@@ -65,6 +65,9 @@ final class ChangeHistory
                     break;
                 }
             }
+            if (strlen($json) > self::MAX_BYTES) { // many short strings: shortening cannot help, keep a note instead of an oversized row
+                $json = (string) json_encode(['note' => 'The record was too large to keep (' . strlen($json) . ' bytes).']);
+            }
             Capsule::table(self::TABLE)->insert(['kind' => $kind, 'proposal_id' => $proposalId, 'op_id' => $opId,
                 'data' => AccountTransaction::seal((string) gzcompress($json)), 'created_at' => AccountProposals::now()]);
         } catch (\Throwable $e) {
@@ -145,8 +148,9 @@ final class ChangeHistory
     public static function said(int $proposalId, string $column, string $text): void
     {
         try {
+            $text = trim($text);
             Capsule::table(AccountProposals::TABLE)->where('id', $proposalId)
-                ->update([$column === 'said_after' ? 'said_after' : 'said_before' => mb_strimwidth(trim($text), 0, self::SAID_CHARS, '…')]);
+                ->update([$column === 'said_after' ? 'said_after' : 'said_before' => mb_strlen($text) > self::SAID_CHARS ? mb_substr($text, 0, self::SAID_CHARS - 1) . '…' : $text]);
         } catch (\Throwable $e) {
             // the ticket has the text
         }

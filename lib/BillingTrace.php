@@ -311,7 +311,7 @@ final class BillingTrace
     {
         return (int) ($row->billingnoteid ?? 0) > 0 || (trim((string) $row->transid) === '' && preg_match('/^Applied (Credit|Debit) Note\b/i', (string) $row->description));
     }
-    private static function mentions(object $line, int $invoiceId): bool { return (bool) preg_match('/#\s*' . $invoiceId . '(?!\d)/', (string) $line->description); }
+    private static function mentions(object $line, int $invoiceId): bool { return (bool) preg_match('/\bInvoice\s*#\s*' . $invoiceId . '(?!\d)/i',(string) $line->description); }
 
     private static function ledgerSum(array $ledger): int
     {

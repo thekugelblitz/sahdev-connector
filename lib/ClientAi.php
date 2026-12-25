@@ -722,7 +722,7 @@ final class ClientAi
     /** A short title from the first message: its first line, at most 60 characters on a word boundary. */
     public static function title(string $text): string
     {
-        $line = trim(preg_replace('/\s+/u', ' ', strtok(trim($text), "\n") ?: ''));
+        $line = trim(preg_replace('/\s+/u', ' ', (string) strtok(trim($text), "\n")));
         if ($line === '') {
             return 'New chat';
         }

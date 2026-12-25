@@ -277,6 +277,7 @@ final class AccountHelper
                 $full = $home . '/' . $rel;
                 $was = $home !== '' ? self::ownerGet($acct, dirname($full), basename($full), $stop) : ['ok' => false, 'bytes' => null, 'to' => '', 'error' => 'the home folder is not known'];
                 if ($step('Read who owns it', $was['ok'] && $was['to'] !== '', $was['ok'] ? $was['bytes'] . ' (would become ' . $was['to'] . ')' : $was['error'])) {
+                    try { // an unexpected throw must not skip removing the test file
                     $fine = static function () { return ['score' => 4, 'note' => 'test answer: fine']; };
                     $kept = AccountTransaction::run($acct, ['kind' => 'owner', 'dir' => dirname($full), 'file' => basename($full), 'after' => $was['to'],
                         'label' => 'Root helper test', 'source' => 'selftest', 'by' => $by], $fine);
@@ -285,6 +286,11 @@ final class AccountHelper
                     $undone = $kept['ok'] ? AccountTransaction::undo((int) $kept['id'], $by) : ['ok' => false, 'message' => 'not tried: the change before it failed'];
                     $now = self::ownerGet($acct, dirname($full), basename($full), $stop);
                     $step('Undo the change on request', $undone['ok'] && $now['ok'] && $now['bytes'] === $was['bytes'], $undone['message']);
+                    } catch (\RuntimeException $e) {
+                        throw $e;
+                    } catch (\Throwable $e) {
+                        $step('Change the owner and undo it', false, 'failed unexpectedly: ' . $e->getMessage());
+                    }
                 }
                 $clean = AccountGateway::helper($acct, 'selftest', ['step' => 'clean'], $stop);
                 $step('Remove the test file', $clean['ok'], $clean['ok'] ? 'removed' : $clean['error']);

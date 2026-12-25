@@ -526,7 +526,8 @@ final class AccountShell
                 ModuleLogger::warning('AccountShell', 'A Sahdev key line (comment sahdev-' . (int) $k->id . '-...) could not be taken out of the .ssh/authorized_keys file of the cPanel account '
                     . $k->cp_user . ' for a day. It lets no one in (its private half was never stored), but take it out by hand. ' . $gone['error'], null);
             } else {
-                Capsule::table(self::KEYS)->where('id', (int) $k->id)->update(['status' => 'left', 'note' => $note]);
+                // A row that failed is not due for 10 minutes (expires_at is only used here), so the others get their turn.
+                Capsule::table(self::KEYS)->where('id', (int) $k->id)->update(['status' => 'left', 'note' => $note, 'expires_at' => $now + 600]);
             }
         }
     }
@@ -785,24 +786,31 @@ final class AccountShell
             return self::refused('This folder is not inside the account\'s home folder.');
         }
 
-        return self::exec($s['session'], $words, $dir);
+        return self::exec($s['session'], $words, $dir, $stop);
     }
 
     /** Runs fixed words in a folder: each word quoted, a time limit on the server, MAX_OUTPUT bytes kept, secrets removed. */
-    private static function exec(array $session, array $words, string $dir): array
+    private static function exec(array $session, array $words, string $dir, float $stop = 0): array
     {
+        $seconds = self::SECONDS;
+        if ($stop > 0) {
+            $seconds = min($seconds, (int) ceil($stop - microtime(true)));
+            if ($seconds < 1) {
+                return ['ok' => false, 'out' => '', 'code' => -1, 'cut' => false, 'error' => 'The time for this look ran out before the command could start.'];
+            }
+        }
         foreach ($words as $w) {
             if (!is_string($w) || $w === '' || strpbrk($w, "\0\r\n") !== false) {
                 return self::refused('A word of this command is not accepted.');
             }
         }
-        $command = 'cd ' . self::quote($dir) . ' && LC_ALL=C timeout -k 2 ' . self::SECONDS . ' ' . implode(' ', array_map([self::class, 'quote'], $words)) . ' 2>&1';
+        $command = 'cd ' . self::quote($dir) . ' && LC_ALL=C timeout -k 2 ' . $seconds . ' ' . implode(' ', array_map([self::class, 'quote'], $words)) . ' 2>&1';
         $out = '';
         $cut = false;
         $t = microtime(true);
         try {
             $ssh = $session['ssh'];
-            $ssh->setTimeout(self::SECONDS + 3);
+            $ssh->setTimeout($seconds + 3);
             $ssh->exec($command, static function ($chunk) use (&$out, &$cut) {
                 $out .= $chunk;
                 if (strlen($out) < self::MAX_OUTPUT) {
@@ -820,7 +828,7 @@ final class AccountShell
             return ['ok' => false, 'out' => '', 'code' => -1, 'cut' => false, 'error' => 'The command did not run: ' . $e->getMessage()];
         }
         $code = is_int($status) ? $status : -1;
-        $error = $late || $code === 124 ? 'It ran longer than ' . self::SECONDS . ' seconds and was stopped.' : ($code !== 0 && !$cut ? 'It ended with code ' . $code . '.' : '');
+        $error = $late || $code === 124 ? 'It ran longer than ' . $seconds . ' seconds and was stopped.' : ($code !== 0 && !$cut ? 'It ended with code ' . $code . '.' : '');
         self::trace('ssh ' . implode(' ', $words), $code, $t, $error);
         $out = CaseTimeline::redact(mb_convert_encoding(substr($out, 0, self::MAX_OUTPUT), 'UTF-8', 'UTF-8'));
 

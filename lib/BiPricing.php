@@ -167,7 +167,8 @@ final class BiPricing
     private static function plan(array $view, array $params): array
     {
         $scopes = self::scopes();
-        $from = isset($params['from']) && is_string($params['from']) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $params['from']) && strtotime($params['from']) ? $params['from'] : '';
+        $from = isset($params['from']) && is_string($params['from']) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $params['from'])
+            && checkdate((int) substr($params['from'], 5, 2), (int) substr($params['from'], 8, 2), (int) substr($params['from'], 0, 4)) ? $params['from'] : '';
         $soonest = $view['today'];
         $latest = date('Y-m-d', strtotime($view['today'] . ' +2 years'));
 
@@ -292,7 +293,7 @@ final class BiPricing
     {
         $plan = self::plan(Bi::view([]), $params);
         $ids = $plan['scopes'][$plan['scope']][1];
-        $query = Capsule::table('tblhosting')->where('domainstatus', 'Active')->where('amount', '>', 0);
+        $query = Capsule::table('tblhosting')->where('domainstatus', 'Active')->where('amount', '>', 0)->whereIn('billingcycle', array_keys(Bi::CYCLE_MONTHS));
         if ($ids !== null) {
             $query->whereIn('packageid', $ids);
         }
@@ -393,7 +394,7 @@ final class BiPricing
         $today = $view['today'];
         $promos = [];
         try {
-            foreach (Capsule::table('tblpromotions')->get(['id', 'code', 'type', 'value', 'recurring']) as $p) {
+            foreach (Capsule::table('tblpromotions')->get(array_merge(['id', 'code', 'type', 'value', 'recurring'], BiClients::has('tblpromotions', 'recurfor') ? ['recurfor'] : [])) as $p) {
                 $promos[(int) $p->id] = $p;
             }
         } catch (\Throwable $e) {
@@ -426,7 +427,8 @@ final class BiPricing
         foreach ($rows as $r) {
             $promo = $promos[(int) $r->promoid] ?? null;
             $list = BiChecks::price((int) $r->packageid, (int) $r->currency, (string) $r->billingcycle);
-            if ($promo === null || (int) $promo->recurring !== 1 || $list <= (float) $r->amount || !isset($stat[(int) $r->promoid])) {
+            // A code limited to some renewals (recurfor > 0) may have ended already: only codes that last forever are counted.
+            if ($promo === null || (int) $promo->recurring !== 1 || (int) ($promo->recurfor ?? 0) > 0 || $list <= (float) $r->amount || !isset($stat[(int) $r->promoid])) {
                 continue;
             }
             $stat[(int) $r->promoid]['off'] += (float) (Bi::conv($view, ($list - (float) $r->amount) / Bi::monthsOf((string) $r->billingcycle), (int) $r->currency, $today) ?? 0);
@@ -477,7 +479,7 @@ final class BiPricing
                 BiReports::text('how', 'How this is counted', [
                     'Services sold: hosting services that carry the code and are active, suspended, cancelled or terminated. Pending and fraud orders are left out.',
                     'Still with you: active or suspended today. Compare it with the services sold without a code: a code that brings clients who leave sooner costs more than its discount.',
-                    'Discount a month: for a code that lasts on every renewal, today\'s price of the product minus what the service pays. A code for the first invoice only costs nothing more.',
+                    'Discount a month: for a code that lasts on every renewal, today\'s price of the product minus what the service pays. A code for the first invoice only costs nothing more. A code for a set number of renewals is left out: it may have ended.',
                     'Older codes had more time to lose clients than new ones: compare codes of a similar age.',
                 ]),
             ],
@@ -487,7 +489,8 @@ final class BiPricing
     private static function offer($promo): string
     {
         $value = rtrim(rtrim(number_format((float) $promo->value, 2, '.', ''), '0'), '.');
-        $how = (int) $promo->recurring === 1 ? ', on every renewal' : ', first invoice only';
+        $times = (int) ($promo->recurfor ?? 0);
+        $how = (int) $promo->recurring !== 1 ? ', first invoice only' : ($times > 0 ? ', recurs ' . $times . ($times === 1 ? ' time' : ' times') : ', on every renewal');
         switch ((string) $promo->type) {
             case 'Percentage': return $value . '% off' . $how;
             case 'Fixed Amount': return $value . ' off' . $how;

@@ -448,8 +448,8 @@ final class FixChat
         if (!self::claim((int) $chat->id, 'Applying: ' . $card['title'])) {
             return ['ok' => false, 'busy' => true, 'message' => self::busyText((int) $chat->id), 'messages' => []];
         }
-        self::seed($chat, $card);
         try {
+            self::seed($chat, $card);
             return self::applyNow($actor, $uuid, $key);
         } finally {
             AccountGateway::$prefer = 0;
@@ -551,8 +551,8 @@ final class FixChat
         if (!self::claim((int) $chat->id, 'Asking the customer: ' . $card['title'])) {
             return ['ok' => false, 'busy' => true, 'message' => self::busyText((int) $chat->id), 'messages' => []];
         }
-        self::seed($chat, $card);
         try {
+            self::seed($chat, $card);
             return self::offerNow($actor, $uuid, $key, $where, $opts);
         } finally {
             AccountGateway::$prefer = 0;
@@ -1345,8 +1345,26 @@ final class FixChat
 
     private static function add(int $chatId, string $role, string $name, string $text, array $cards, string $how = ''): void
     {
-        Capsule::table(self::MESSAGES)->insert(['chat_id' => $chatId, 'role' => $role, 'name' => mb_strimwidth($name, 0, 120, '…'), 'text' => $text,
+        $id = Capsule::table(self::MESSAGES)->insertGetId(['chat_id' => $chatId, 'role' => $role, 'name' => mb_strimwidth($name, 0, 120, '…'), 'text' => $text,
             'cards_json' => json_encode(array_values($cards)), 'created_at' => AccountProposals::now()] + ($how !== '' && self::hasColumn('how', self::MESSAGES) ? ['how' => $how] : []));
+        // The same fix shown again replaces its older copy: find() returns the newest card with a key, so the older one must not keep its buttons.
+        $keys = [];
+        foreach ($cards as $c) {
+            if (($c['type'] ?? '') === 'fix' && ($c['state'] ?? '') === 'new' && isset($c['do'])) {
+                $keys[(string) ($c['key'] ?? '')] = true;
+            }
+        }
+        if ($keys) {
+            foreach (Capsule::table(self::MESSAGES)->where('chat_id', $chatId)->where('role', 'sahdev')->where('id', '<', $id)->orderBy('id', 'desc')->limit(100)->get(['id', 'cards_json']) as $m) {
+                $old = (array) json_decode((string) $m->cards_json, true);
+                foreach ($old as $i => $c) {
+                    if (($c['type'] ?? '') === 'fix' && ($c['state'] ?? '') === 'new' && isset($keys[(string) ($c['key'] ?? '')])) {
+                        $old[$i]['state'] = 'superseded';
+                        Capsule::table(self::MESSAGES)->where('id', (int) $m->id)->update(['cards_json' => json_encode($old)]);
+                    }
+                }
+            }
+        }
     }
 
     private static function lastId(int $chatId): int
