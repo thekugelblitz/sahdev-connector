@@ -15,6 +15,7 @@ final class Changelog
     const ENTRIES = [
         ['version' => '6.10.81', 'date' => '2026-12-26', 'title' => 'Copilot screenshots are accepted', 'changes' => [
             ['fixed', 'In 6.10.80, Ops Copilot refused every screenshot with "Only pictures can be added". Screenshots you add with the picture button, by pasting or by dropping are now accepted.'],
+            ['fixed', 'On a narrow screen, the text box on the Copilot page was squeezed to a sliver beside the picture and Send buttons. The buttons now move under the text box when there is little room.'],
         ]],
         ['version' => '6.10.80', 'date' => '2026-12-26', 'title' => 'Give Copilot a screenshot', 'changes' => [
             ['new', 'Ops Copilot reads screenshots. In the Copilot window and on the Copilot page, press the picture button beside Send, paste a screenshot, or drop one on the window. Copilot reads the error or the screen and answers from it. You can send a screenshot without any text.'],

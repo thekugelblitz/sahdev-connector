@@ -38,5 +38,9 @@
 .sdv-copilot-pics img { max-width: 100%; max-height: 180px; border-radius: 8px; background: #fff; }
 #copilot-attach-btn { height: 54px; min-width: 46px; padding: 0 12px; }
 #copilot-attach-btn svg { vertical-align: middle; }
+/* 6.10.81: in a narrow chat column the buttons go under the text box. Side by side they left it 26 px at 1024 px wide. */
+.copilot-input-area .input-group { display: flex; flex-wrap: wrap; align-items: stretch; }
+.copilot-input-area .input-group > #copilot-input { flex: 1 1 180px; width: auto; min-width: 0; }
+.copilot-input-area .input-group > .input-group-btn { flex: 0 0 auto; width: auto; display: flex; align-items: center; margin-left: auto; }
 #copilot-pic-note { margin: 0 0 6px; font-size: 12px; }
 #copilot-pic-note[hidden] { display: none; }
