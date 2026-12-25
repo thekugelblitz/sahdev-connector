@@ -164,33 +164,38 @@ class AutopilotProcessor
             ? 't.lastreply ASC'
             : 'FIELD(t.id, ' . implode(',', array_map('intval', $freshIds)) . ') DESC, t.lastreply ASC';
 
-        $rows = Capsule::table('tbltickets as t')
+        $query = Capsule::table('tbltickets as t')
             ->join('tblsahdevcli_sentiment as s', 's.ticket_id', '=', 't.id')
             ->whereIn('t.status', self::openStatuses($this->settings))
             ->where('t.lastreply', '>=', Carbon::now()->subDays(self::MAX_AGE_DAYS)->toDateTimeString())
             ->select('t.id', 't.lastreply')
-            ->orderByRaw($orderRaw)
-            ->limit($limit);
-        $rows = self::withoutMerged($rows)->get();
+            ->orderByRaw($orderRaw . ', t.id ASC');
+        $query = self::withoutMerged($query);
 
         $candidates = [];
-        foreach ($rows as $row) {
-            $ticketId  = (int) $row->id;
-            $lastreply = $row->lastreply;
+        // Page on: open tickets that are always skipped (handed over, already replied) must not hide newer ones.
+        // shortcut: stops after 10 pages so one cron run never reads every open ticket; raise if a helpdesk keeps more always-skipped open tickets than that.
+        for ($offset = 0; count($candidates) < $limit && $offset < $limit * 10; $offset += $limit) {
+            $rows = (clone $query)->offset($offset)->limit($limit)->get();
+            foreach ($rows as $row) {
+                $ticketId  = (int) $row->id;
+                $lastreply = $row->lastreply;
 
-            // Idempotency: already replied to this exact lastreply snapshot?
-            $alreadyReplied = Capsule::table('tblsahdevcli_autopilot_log')
-                ->where('ticket_id', $ticketId)
-                ->where('ticket_lastreply_snapshot', $lastreply)
-                ->where('ai_decision', 'replied')
-                ->exists();
+                // Idempotency: already replied to this exact lastreply snapshot?
+                $alreadyReplied = Capsule::table('tblsahdevcli_autopilot_log')
+                    ->where('ticket_id', $ticketId)
+                    ->where('ticket_lastreply_snapshot', $lastreply)
+                    ->where('ai_decision', 'replied')
+                    ->exists();
 
-            if ($alreadyReplied) continue;
+                if ($alreadyReplied) continue;
 
-            // After its last attempt a ticket comes up once more, to be handed to staff.
-            if ($this->isHandedOver($ticketId)) continue;
+                // After its last attempt a ticket comes up once more, to be handed to staff.
+                if ($this->isHandedOver($ticketId)) continue;
 
-            $candidates[] = $ticketId;
+                $candidates[] = $ticketId;
+            }
+            if (count($rows) < $limit) break;
         }
 
         return $candidates;

@@ -166,21 +166,32 @@ final class BiClients
         $startedAt = date('Y-m-d H:i:s');
 
         $due = [];
+        // A source cut at its limit may hide items that are still due: those must not be cleared as "no longer due".
+        $scope = ['h' => 'renew:h', 'a' => 'renew:a', 'd' => 'renew:d'];
         $rows = Capsule::table('tblhosting as s')->join('tblclients as c', 'c.id', '=', 's.userid')->where('s.domainstatus', 'Active')->whereIn('s.billingcycle', self::LONG)
             ->where('s.amount', '>', 0)->whereBetween('s.nextduedate', [$from, $to])->orderBy('s.amount', 'desc')->limit(1500)
             ->get(['s.id', 's.userid', 's.amount', 's.billingcycle', 's.nextduedate', 'c.currency']);
+        if (count($rows) >= 1500) {
+            unset($scope['h']);
+        }
         foreach ($rows as $r) {
             $due[] = ['h', $r, 'Pays ' . self::cycleWord((string) $r->billingcycle), false];
         }
         $rows = Capsule::table('tblhostingaddons as s')->join('tblhosting as hs', 'hs.id', '=', 's.hostingid')->join('tblclients as c', 'c.id', '=', 'hs.userid')
             ->where('s.status', 'Active')->whereIn('s.billingcycle', self::LONG)->where('s.recurring', '>', 0)->whereBetween('s.nextduedate', [$from, $to])
             ->orderBy('s.recurring', 'desc')->limit(1500)->get(['s.id', 'hs.userid', 's.recurring as amount', 's.billingcycle', 's.nextduedate', 'c.currency']);
+        if (count($rows) >= 1500) {
+            unset($scope['a']);
+        }
         foreach ($rows as $r) {
             $due[] = ['a', $r, 'Pays ' . self::cycleWord((string) $r->billingcycle), false];
         }
         $rows = Capsule::table('tbldomains as s')->join('tblclients as c', 'c.id', '=', 's.userid')->where('s.status', 'Active')->where('s.recurringamount', '>', 0)
             ->whereBetween('s.nextduedate', [$from, $to])->orderBy('s.recurringamount', 'desc')->limit(1500)
             ->get(['s.id', 's.userid', 's.recurringamount as amount', 's.registrationperiod', 's.nextduedate', 's.donotrenew', 'c.currency']);
+        if (count($rows) >= 1500) {
+            unset($scope['d']);
+        }
         foreach ($rows as $r) {
             $years = max(1, (int) $r->registrationperiod);
             $due[] = ['d', $r, 'Renews for ' . $years . ($years === 1 ? ' year' : ' years'), (int) $r->donotrenew === 1];
@@ -209,7 +220,7 @@ final class BiClients
                 'links' => [['label' => $kind === 'd' ? 'Open domain' : 'Open service', 'href' => $cell['href']], ['label' => 'Invoices', 'href' => 'clientsinvoices.php?userid=' . (int) $r->userid]],
             ];
         }
-        BiFindings::sync('renew_due', $found);
+        BiFindings::sync('renew_due', $found, count($scope) === 3 ? null : array_values($scope));
         self::renewalOutcomes($startedAt);
     }
 
@@ -321,6 +332,8 @@ final class BiClients
     private static function upgrades(): void
     {
         $found = [];
+        // A read cut at its limit may hide rows that still qualify: then nothing is cleared as fixed.
+        $scope = null;
         if (self::has('tblhosting', 'disklimit') && self::has('tblhosting', 'bwlimit')) {
             $near = self::NEAR_LIMIT;
             $rows = Capsule::table('tblhosting as h')->join('tblclients as c', 'c.id', '=', 'h.userid')->leftJoin('tblproducts as p', 'p.id', '=', 'h.packageid')
@@ -328,6 +341,7 @@ final class BiClients
                 ->whereRaw('((h.disklimit > 0 AND h.diskusage >= h.disklimit * ' . $near . ') OR (h.bwlimit > 0 AND h.bwusage >= h.bwlimit * ' . $near . '))')
                 ->orderBy('h.amount', 'desc')->limit(1500)
                 ->get(['h.id', 'h.userid', 'h.packageid', 'h.domain', 'h.amount', 'h.billingcycle', 'h.diskusage', 'h.disklimit', 'h.bwusage', 'h.bwlimit', 'c.currency', 'p.name']);
+            $scope = count($rows) >= 1500 ? [] : null;
             $paths = self::upgradePaths();
             foreach ($rows as $s) {
                 $reasons = [];
@@ -358,7 +372,7 @@ final class BiClients
                 ];
             }
         }
-        BiFindings::sync('up_usage', $found);
+        BiFindings::sync('up_usage', $found, $scope);
 
         $found = [];
         $rows = Capsule::table('tbldomains as d')->where('d.status', 'Active')
@@ -373,7 +387,7 @@ final class BiClients
                 'links' => [['label' => 'Open client', 'href' => 'clientssummary.php?userid=' . (int) $r->userid]],
             ];
         }
-        BiFindings::sync('up_domain_only', $found);
+        BiFindings::sync('up_domain_only', $found, count($rows) >= 600 ? [] : null);
     }
 
     /** @return array<int, array<int, array{id:int,name:string}>> product id => the products WHMCS lets it upgrade to */

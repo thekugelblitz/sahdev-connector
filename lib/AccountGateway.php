@@ -65,14 +65,43 @@ class AccountGateway
     public static function candidates(string $host, int $clientId): array
     {
         if ($clientId <= 0) return [];
-        $rows = Capsule::table('tblhosting as h')->leftJoin('tblservers as s', 'h.server', '=', 's.id')
-            ->where('h.userid', $clientId)->where('h.domainstatus', 'Active')->limit(50)
-            ->get(['h.id as service_id', 'h.domain as domain', 'h.username as cp_user', 'h.server as server_id',
+        $rows = self::nearFirst(static function () use ($clientId) {
+            return Capsule::table('tblhosting as h')->leftJoin('tblservers as s', 'h.server', '=', 's.id')
+                ->where('h.userid', $clientId)->where('h.domainstatus', 'Active');
+        }, $host, ['h.id as service_id', 'h.domain as domain', 'h.username as cp_user', 'h.server as server_id',
                 's.type as server_type', 's.hostname as hostname', 's.ipaddress as ipaddress', 's.secure as secure',
                 's.port as port', 's.username as whm_user', 's.password as whm_pass', 's.accesshash as accesshash',
                 's.disabled as disabled']);
 
         return self::rank($rows, $host);
+    }
+
+    /** $host and its parent domains (not the last label alone). */
+    private static function parents(string $host): array
+    {
+        $labels = explode('.', $host);
+        $parents = [];
+        for ($i = 0; $i < count($labels) - 1; $i++) {
+            $parents[] = implode('.', array_slice($labels, $i));
+        }
+
+        return $parents;
+    }
+
+    /**
+     * At most 50 rows of the query $q() makes, plus the rows whose domain is $host or a parent of it, those first:
+     * a client with many services must not have the site's own service cut off by the limit.
+     */
+    private static function nearFirst(callable $q, string $host, array $cols): array
+    {
+        $rows = [];
+        foreach ([$q()->whereIn('h.domain', self::parents($host)), $q()] as $part) {
+            foreach ($part->limit(50)->get($cols) as $r) {
+                $rows[(int) $r->service_id] = $r;
+            }
+        }
+
+        return array_values($rows);
     }
 
     /**
@@ -148,22 +177,20 @@ class AccountGateway
         $cols = ['h.id as service_id', 'h.userid as client_id', 'h.domain as domain', 'h.username as cp_user', 'h.server as server_id',
             'h.dedicatedip as dedicatedip', 's.type as server_type', 's.hostname as hostname', 's.ipaddress as ipaddress', 's.secure as secure',
             's.port as port', 's.username as whm_user', 's.password as whm_pass', 's.accesshash as accesshash', 's.disabled as disabled'];
-        $q = Capsule::table('tblhosting as h')->leftJoin('tblservers as s', 'h.server', '=', 's.id')->where('h.domainstatus', 'Active');
-        if ($clientId > 0) {
-            $q->where('h.userid', $clientId);
-        } else {
-            $labels = explode('.', $host);
-            $parents = [];
-            for ($i = 0; $i < count($labels) - 1; $i++) {
-                $parents[] = implode('.', array_slice($labels, $i));
+        $users = [$clientId];
+        if ($clientId <= 0) {
+            $users = [];
+            foreach (Capsule::table('tblhosting')->whereIn('domain', self::parents($host))->where('domainstatus', 'Active')->limit(20)->get(['userid']) as $o) {
+                $users[] = (int) $o->userid;
             }
-            $owners = [];
-            foreach (Capsule::table('tblhosting')->whereIn('domain', $parents)->where('domainstatus', 'Active')->limit(20)->get(['userid']) as $o) {
-                $owners[] = (int) $o->userid;
-            }
-            $q = $owners ? $q->whereIn('h.userid', array_values(array_unique($owners))) : null;
+            $users = array_values(array_unique($users));
         }
-        $rows = $q ? self::rank($q->limit(50)->get($cols), $host, 50) : [];
+        $q = static function () use ($clientId, $users) {
+            $q = Capsule::table('tblhosting as h')->leftJoin('tblservers as s', 'h.server', '=', 's.id')->where('h.domainstatus', 'Active');
+
+            return $clientId > 0 ? $q->where('h.userid', $clientId) : $q->whereIn('h.userid', $users);
+        };
+        $rows = $users ? self::rank(self::nearFirst($q, $host, $cols), $host, 50) : [];
         // 6.9.58: the account staff chose ("Use this account") is asked even when it is not among the candidates above
         // (another client's account, found before on the server the DNS points to). Staff only.
         if ($clientId <= 0 && self::$prefer > 0 && !in_array((int) self::$prefer, array_map('intval', array_column($rows, 'service_id')), true)
@@ -771,7 +798,16 @@ class AccountGateway
                     return $off;
                 }
 
-                return self::change($acct, 'PassengerApps', 'enable_application', ['name' => (string) $target['app']], $stop);
+                $on = self::change($acct, 'PassengerApps', 'enable_application', ['name' => (string) $target['app']], $stop);
+                if (!$on['ok'] && $on['stage'] !== 'whm') {
+                    // The app is off now: try once more to switch it back on before reporting it.
+                    $on = self::change($acct, 'PassengerApps', 'enable_application', ['name' => (string) $target['app']], $stop);
+                    if (!$on['ok'] && $on['stage'] !== 'whm') {
+                        return ['ok' => false, 'data' => null, 'error' => 'The app was switched off, but cPanel refused twice to switch it on again: ' . $on['error'], 'stage' => 'off'];
+                    }
+                }
+
+                return $on;
             case 'node_deps':
                 return self::change($acct, 'PassengerApps', 'ensure_deps', ['type' => 'npm', 'app_path' => (string) $target['app_path']], $stop);
             case 'autossl':

@@ -129,7 +129,12 @@ final class AutopilotDrafts
         if (self::noteQuery($ticketId, $noteId)->where('message', (string) $note->message)->delete() !== 1) {
             throw new \RuntimeException('This Sahdev Autopilot draft no longer exists.', 404);
         }
-        $res = MobileApiService::replyTicket($adminId, $ticketId, $body);
+        try {
+            $res = MobileApiService::replyTicket($adminId, $ticketId, $body);
+        } catch (\Throwable $e) {
+            Capsule::table('tblticketnotes')->insert((array) $note); // an error in WHMCS must not lose the draft
+            throw $e;
+        }
         if (($res['status'] ?? '') !== 'success') {
             Capsule::table('tblticketnotes')->insert((array) $note); // the draft comes back as it was
             throw new \RuntimeException((string) ($res['message'] ?? 'WHMCS did not send the reply.'), 502);

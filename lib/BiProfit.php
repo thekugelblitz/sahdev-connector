@@ -374,7 +374,8 @@ final class BiProfit
             $all = $mine[$id] ?? 0;
             $own = ($cost['server'][$id] ?? 0) * $part($id) + ($cost['server_acct'][$id] ?? 0) * $all;
             if ($all > 0 || $own > 0) {
-                $byServer[] = [$id, $s['name'], $all, (int) ($onServer[$id]['paying'] ?? 0), round((float) ($onServer[$id]['inc'] ?? 0), 2), round($own, 2)];
+                $byServer[] = [$id, $s['name'], $all, (int) ($onServer[$id]['paying'] ?? 0), round((float) ($onServer[$id]['inc'] ?? 0), 2), round($own, 2),
+                    isset($cost['server'][$id]) || $own > 0];
             }
         }
         foreach ($products as $key => $p) {
@@ -474,7 +475,7 @@ final class BiProfit
                 $left = $s[4] - $s[5];
                 $rows[] = ['server' => ['d' => $s[1], 'href' => 'configservers.php?action=manage&id=' . $s[0]], 'all' => ['d' => number_format($s[2]), 'v' => $s[2]],
                     'free' => ['d' => number_format(max(0, $s[2] - $s[3])), 'v' => max(0, $s[2] - $s[3])] + ($s[2] - $s[3] > 0 ? ['tone' => 'warn'] : []),
-                    'inc' => $money($s[4]), 'cost' => $s[5] > 0 ? $money($s[5]) : ['d' => 'Not set', 'v' => 0, 'tone' => 'muted'],
+                    'inc' => $money($s[4]), 'cost' => ($s[6] ?? $s[5] > 0) ? $money($s[5]) : ['d' => 'Not set', 'v' => 0, 'tone' => 'muted'],
                     'left' => $money($left, $left < 0 ? ['tone' => 'bad'] : []), 'margin' => $margin($left, $s[4]), 'each' => $money($s[2] > 0 ? $s[4] / $s[2] : 0)];
             }
             usort($rows, function ($a, $b) { return $a['left']['v'] <=> $b['left']['v']; });

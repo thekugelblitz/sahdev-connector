@@ -374,6 +374,12 @@ class AccountTransaction
             }
             $sent = $target['kind'] === 'proc_stop' ? AccountHelper::stop($acct, $target, microtime(true) + self::BUDGET_SECONDS)
                 : AccountGateway::act($acct, $target, microtime(true) + self::BUDGET_SECONDS);
+            if (!$sent['ok'] && $sent['stage'] === 'off') {
+                // A restart switched the app off and could not switch it on again: something was done.
+                self::step($steps, 'Sent the action', false, $sent['error']);
+
+                return self::close($id, 'stuck', $sent['error'] . '. The app is off now, so a person must switch it on. This cannot be undone.', $steps);
+            }
             if (!$sent['ok'] && $sent['stage'] !== 'whm') {
                 // cPanel answered and said no: nothing ran.
                 self::step($steps, 'Sent the action', false, $sent['error']);
@@ -1512,7 +1518,8 @@ class AccountTransaction
                 $is = $url !== '' ? self::probe($url) : null;
                 if ($is !== null && $is['score'] >= (int) $row->check_before) {
                     self::step($steps, 'Finish after an interruption', true, 'the change is in place and the site answers: ' . $is['note']);
-                    self::close($id, 'kept', 'Changed and checked after an interruption. It can be undone for ' . self::UNDO_HOURS . ' hours.', $steps, ['check_after' => $is['score']]);
+                    self::close($id, 'kept', 'Changed and checked after an interruption. It can be undone for ' . self::UNDO_HOURS . ' hours.', $steps,
+                        ['check_after' => $is['score'], 'recheck_at' => (string) $row->source !== 'selftest' ? self::now() + self::RECHECK_AFTER : 0]);
                 } elseif ($copy !== null) {
                     self::step($steps, 'Finish after an interruption', true, $is === null ? 'the change could not be checked' : 'the site answers worse: ' . $is['note']);
                     self::putBack($id, $acct, $target, $copy, 'undone', 'The change was interrupted and could not be confirmed as good, so it was undone.', $steps, $stop);

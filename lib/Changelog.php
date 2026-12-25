@@ -17,6 +17,18 @@ final class Changelog
             ['fixed', 'When a VPS node panel refused the login saved for it, Sahdev asked again at every check. After a few refusals the panel locked itself for a while, so the lock never ended. Sahdev now waits 6 hours before it asks again, and asks at once when you change the login saved for that server. Test now still asks at once.'],
             ['improved', 'While Sahdev waits, the server stays "Not watched" with the panel\'s own message and the time of the next try. Sahdev keeps checking that the server answers.'],
         ]],
+        ['version' => '6.10.77', 'date' => '2026-12-26', 'title' => 'Many small corrections', 'changes' => [
+            ['fixed', 'Fix chat: when the same fix was shown in an older and a newer answer, Apply or Skip could mark the wrong card. The older copy now says "Shown again further down". A message of yours that got no answer is no longer forgotten, and after a failed step the chat no longer stays on "still working".'],
+            ['fixed', 'Autopilot: on a busy helpdesk, many open tickets that Autopilot always skips could keep it from reaching a newer ticket it should answer. When sending a draft fails, the draft note is put back.'],
+            ['fixed', 'Hosting account looks: when a subdomain shares the site\'s folder, the PHP version of the right site is shown and changed. When a site has two certificates, the one in use is reported. A client with more than 50 hosting accounts no longer gets "none of the accounts has this site".'],
+            ['fixed', 'Site fixes: error lines that are months old no longer lead to an offer. A WordPress settings file with a commented-out database line is no longer refused. When restarting a customer\'s app fails and the app stays off, the record says so and asks for a person, instead of saying nothing changed.'],
+            ['fixed', 'More kinds of passwords in a customer\'s files are hidden before the AI sees them.'],
+            ['fixed', 'Domain watch: when a domain moved to another client, "Open ticket" still wrote to the old client. Expiry dates written day first (31/12/2027) were read month first, so a healthy domain could be flagged.'],
+            ['fixed', 'Business: on a large WHMCS, problems past the first few thousand rows were marked as fixed although nothing had changed, which also raised "Fixed in 30 days". All rows are read now, so a check can take longer there. A group discount or a promotion code no longer shows as lost money, "Clients lost" can no longer pass 100%, and a server cost of 0 shows as 0, not "Not set".'],
+            ['fixed', 'Billing trace: a credit line that only mentions a number like "#12" (an order or a ticket) is no longer taken as the refund of invoice 12.'],
+            ['fixed', 'Role permissions: the page said "saved" even when saving had failed. It now shows the error.'],
+            ['improved', 'Settings shared with Sahdev Cloud: one setting that is too long no longer holds back the others saved with it, and a runbook with a space in its name is no longer removed.'],
+        ]],
         ['version' => '6.10.76', 'date' => '2026-12-26', 'title' => 'A VPS node that refuses Sahdev says why', 'changes' => [
             ['fixed', 'When a VPS node panel refused Sahdev\'s request, the Servers tab and Test now showed only the word "error". They now show the message the panel gave, so you can see what to correct on the node.'],
         ]],

@@ -593,7 +593,8 @@ class CloudSync
                     }
                 }
                 foreach (glob($this->kbPath . '/*.txt') ?: [] as $file) {
-                    if (!isset($keep[basename($file)])) {
+                    // only names we could ever have pushed: a hand-placed file Cloud never saw stays
+                    if (self::validRunbookName(basename($file)) && !isset($keep[basename($file)])) {
                         @unlink($file);
                     }
                 }
@@ -635,6 +636,14 @@ class CloudSync
     {
         $code = $this->call('PUT', 'settings', ['settings' => (object) $values]);
         $keys = array_keys($values);
+        if (count($values) > 1 && in_array($code, [413, 422], true)) { // Cloud refuses the whole batch for one bad key: send singly so the good ones arrive
+            $ok = true;
+            foreach ($values as $k => $v) {
+                $ok = $this->putSettings([$k => $v]) && $ok;
+            }
+
+            return $ok;
+        }
         if ($code === 200 || in_array($code, [400, 404, 413, 422], true)) { // refused for good: sending it again would never work
             self::setPending(array_diff(self::pending(), $keys));
         } else {
@@ -776,7 +785,7 @@ class CloudSync
         if ($local === null) {
             return false;
         }
-        if (is_numeric($local) && is_numeric($cloud)) {
+        if (is_numeric($local) && (is_int($cloud) || is_float($cloud))) {
             return (float) $local == (float) $cloud;
         }
 

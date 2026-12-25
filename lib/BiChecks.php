@@ -88,8 +88,8 @@ final class BiChecks
             if (!$accounts) {
                 continue;
             }
-            $services = Capsule::table('tblhosting as h')->join('tblclients as c', 'c.id', '=', 'h.userid')->whereIn('h.server', $sids)->where('h.username', '<>', '')
-                ->get(['h.id', 'h.userid', 'h.server', 'h.username', 'h.domain', 'h.domainstatus', 'h.packageid', 'h.amount', 'h.billingcycle', 'c.currency'])->all();
+            $services = Capsule::table('tblhosting as h')->join('tblclients as c', 'c.id', '=', 'h.userid')->leftJoin('tblclientgroups as g', 'g.id', '=', 'c.groupid')->whereIn('h.server', $sids)->where('h.username', '<>', '')
+                ->get(['h.id', 'h.userid', 'h.server', 'h.username', 'h.domain', 'h.domainstatus', 'h.packageid', 'h.amount', 'h.billingcycle', 'h.promoid', 'c.currency', 'g.discountpercent'])->all();
             $byUser = [];
             $resellers = [];
             foreach ($services as $s) {
@@ -223,8 +223,11 @@ final class BiChecks
                 }
             }
             foreach ($sids as $id) {
-                $scope['srv_unbilled'][] = "srv_unbilled:{$id}:";
-                $scope['srv_billed_elsewhere'][] = "srv_billed_elsewhere:{$id}:";
+                // Without an owner field the unbilled checks above skipped every account: nothing was looked at.
+                if ($hasOwner) {
+                    $scope['srv_unbilled'][] = "srv_unbilled:{$id}:";
+                    $scope['srv_billed_elsewhere'][] = "srv_billed_elsewhere:{$id}:";
+                }
                 $scope['srv_after_cancel'][] = "srv_after_cancel:{$id}:";
             }
 
@@ -256,7 +259,8 @@ final class BiChecks
                     continue;
                 }
                 $other = self::productOfPackage($plan);
-                $price = $other ? self::price($other, (int) $s->currency, (string) $s->billingcycle) : 0.0;
+                // The service amount is after the client group's discount; a promotion code changes it in ways not known here.
+                $price = $other && !(int) $s->promoid ? round(self::price($other, (int) $s->currency, (string) $s->billingcycle) * (1 - (float) $s->discountpercent / 100), 2) : 0.0;
                 $months = Bi::monthsOf((string) $s->billingcycle);
                 if ($price > (float) $s->amount + 0.01 && $months > 0) {
                     $found['srv_bigger_plan'][] = [
@@ -362,7 +366,7 @@ final class BiChecks
         $today = date('Y-m-d');
         $rows = Capsule::table('tblhosting as h')->join('tblclients as c', 'c.id', '=', 'h.userid')->leftJoin('tblproducts as p', 'p.id', '=', 'h.packageid')
             ->where('h.domainstatus', 'Suspended')->where('h.nextduedate', '<', date('Y-m-d', strtotime($today . ' -' . $settings['suspended_days'] . ' days')))
-            ->where('h.nextduedate', '>', '1971-01-01')->orderBy('h.nextduedate')->limit(2000)
+            ->where('h.nextduedate', '>', '1971-01-01')->orderBy('h.nextduedate')
             ->get(['h.id', 'h.userid', 'h.domain', 'h.amount', 'h.billingcycle', 'h.nextduedate', 'h.diskusage', 'c.currency', 'p.name']);
         $found = [];
         foreach ($rows as $s) {
@@ -416,7 +420,7 @@ final class BiChecks
             $state['cursor'] = $to;
         }
         if ((int) $state['cursor'] < $max) {
-            Bi::set('check:paid', array_slice($candidates, 0, 5000));
+            Bi::set('check:paid', $candidates);
 
             return true;
         }
@@ -461,7 +465,7 @@ final class BiChecks
     {
         $rows = Capsule::table('tblinvoices as i')->join('tblclients as c', 'c.id', '=', 'i.userid')->whereIn('i.status', ['Unpaid', 'Payment Pending', 'Collections'])
             ->where('i.date', '>=', self::lookback())->whereRaw('i.total - ' . Bi::paidSql() . ' <= 0.005')->whereRaw('(' . Bi::paidSql() . ' > 0.005 OR i.credit > 0)')
-            ->selectRaw('i.id, i.userid, i.date, i.total, i.credit, i.status, c.currency, ' . Bi::paidSql() . ' AS paid')->limit(2000)->get();
+            ->selectRaw('i.id, i.userid, i.date, i.total, i.credit, i.status, c.currency, ' . Bi::paidSql() . ' AS paid')->get();
         $found = [];
         foreach ($rows as $r) {
             $covered = (float) $r->paid + (float) $r->credit;
@@ -507,7 +511,7 @@ final class BiChecks
         $repeats = Capsule::table('tblaccounts as a')->where('a.date', '>=', $since)->where('a.amountin', '>', 0)->where('a.transid', '<>', '')->whereRaw($notNote)
             ->groupBy('a.gateway', 'a.transid')->havingRaw('COUNT(*) > 1')
             ->selectRaw('a.gateway, a.transid, COUNT(*) AS n, MIN(a.amountin) AS low, MAX(a.amountin) AS high, MAX(a.userid) AS userid, MIN(a.invoiceid) AS first_invoice, MAX(a.invoiceid) AS last_invoice, MIN(a.date) AS first_date')
-            ->limit(2000)->get()->all();
+            ->get()->all();
         $currency = self::currencyOf(array_map(function ($r) { return (int) $r->userid; }, $repeats));
         // Money that already left those invoices again (a refund, or a debit note that took the extra payment back).
         $back = self::takenBack(array_merge(array_map(function ($r) { return (int) $r->first_invoice; }, $repeats), array_map(function ($r) { return (int) $r->last_invoice; }, $repeats)));
@@ -536,7 +540,7 @@ final class BiChecks
 
         $found = [];
         $notes = Capsule::table('tblaccounts as a')->where('a.date', '>=', $since)->where('a.amountin', '>', 0)->where('a.invoiceid', '>', 0)->whereRaw(Bi::noteSql('a'))
-            ->groupBy('a.invoiceid', 'a.amountin')->havingRaw('COUNT(*) > 1')->selectRaw('a.invoiceid, a.amountin, COUNT(*) AS n, MAX(a.userid) AS userid, MIN(a.date) AS first_date')->limit(5000)->get()->all();
+            ->groupBy('a.invoiceid', 'a.amountin')->havingRaw('COUNT(*) > 1')->selectRaw('a.invoiceid, a.amountin, COUNT(*) AS n, MAX(a.userid) AS userid, MIN(a.date) AS first_date')->get()->all();
         $currency = self::currencyOf(array_map(function ($r) { return (int) $r->userid; }, $notes));
         // Equal credit notes are normal where each line of an invoice gets its own note. They are a mistake only
         // when the invoice ends up with more taken off than it was worth.
@@ -603,7 +607,7 @@ final class BiChecks
             ->whereIn('v.status', ['Paid', 'Unpaid', 'Payment Pending', 'Collections'])
             ->groupBy('ii.type', 'ii.relid', 'ii.duedate')->havingRaw('COUNT(DISTINCT ii.invoiceid) > 1')
             ->selectRaw('ii.type, ii.relid, ii.duedate, COUNT(DISTINCT ii.invoiceid) AS n, SUM(ii.amount) AS total, MAX(ii.userid) AS userid, MIN(ii.invoiceid) AS first_invoice, MAX(ii.invoiceid) AS last_invoice')
-            ->limit(2000)->get()->all();
+            ->get()->all();
         $kindOf = ['Hosting' => 'h', 'Addon' => 'a', 'Domain' => 'd'];
         $cells = BiReports::itemCells(array_map(function ($r) use ($kindOf) { return [$kindOf[$r->type], (int) $r->relid]; }, $rows));
         $currency = self::currencyOf(array_map(function ($r) { return (int) $r->userid; }, $rows));
@@ -650,7 +654,7 @@ final class BiChecks
         ];
         $late = [];
         foreach ($sources as $kind => $query) {
-            foreach ($query->join('tblclients as c', 'c.id', '=', $kind === 'a' ? 'hs.userid' : 's.userid')->where('s.nextduedate', '<', $before)->where('s.nextduedate', '>', '1971-01-01')->orderBy('s.nextduedate')->limit(2000)->get() as $s) {
+            foreach ($query->join('tblclients as c', 'c.id', '=', $kind === 'a' ? 'hs.userid' : 's.userid')->where('s.nextduedate', '<', $before)->where('s.nextduedate', '>', '1971-01-01')->orderBy('s.nextduedate')->get() as $s) {
                 if (!isset($billed[$kind . ':' . (int) $s->id])) {
                     $late[] = [$kind, $s];
                 }
@@ -707,7 +711,8 @@ final class BiChecks
         BiFindings::sync('lost_old_price', $found);
 
         $free = self::priceBase()->join('tblproducts as pr', 'pr.id', '=', 'h.packageid')->where('pr.paytype', 'recurring')
-            ->where(function ($q) { $q->where('h.billingcycle', 'Free Account')->orWhere('h.amount', '<=', 0); })->whereRaw('(p.monthly > 0 OR p.annually > 0)')
+            ->where(function ($q) { $q->where('h.billingcycle', 'Free Account')->orWhere('h.amount', '<=', 0); })
+            ->where(function ($q) { $q->whereNull('h.promoid')->orWhere('h.promoid', 0); })->whereRaw('(p.monthly > 0 OR p.annually > 0)')
             ->groupBy('h.packageid', 'c.currency')->selectRaw('h.packageid, c.currency, COUNT(*) AS n, MAX(p.monthly) AS monthly, MAX(p.annually) AS annually')->get();
         $found = [];
         foreach ($free as $r) {
@@ -741,7 +746,8 @@ final class BiChecks
         $price = self::priceSql();
         $query = self::priceBase()->where('h.packageid', $product)->where('c.currency', $currency);
         if ($free) {
-            $query->where(function ($q) { $q->where('h.billingcycle', 'Free Account')->orWhere('h.amount', '<=', 0); });
+            $query->where(function ($q) { $q->where('h.billingcycle', 'Free Account')->orWhere('h.amount', '<=', 0); })
+                ->where(function ($q) { $q->whereNull('h.promoid')->orWhere('h.promoid', 0); });
         } else {
             $query->where('h.amount', '>', 0)->where('h.billingcycle', isset(Bi::CYCLE_MONTHS[$cycle]) ? $cycle : 'Monthly')
                 ->where(function ($q) { $q->whereNull('h.promoid')->orWhere('h.promoid', 0); })
@@ -780,7 +786,7 @@ final class BiChecks
             ->where('i.duedate', '<', date('Y-m-d', strtotime($today . ' -' . $settings['followup_days'] . ' days')))->where('i.duedate', '>=', date('Y-m-d', strtotime($today . ' -120 days')))
             ->groupBy('i.userid', 'c.currency')
             ->selectRaw('i.userid, c.currency, COUNT(*) AS n, MIN(i.duedate) AS oldest, MAX(i.last_capture_attempt) AS tried, SUM(i.total - ' . Bi::paidSql() . ') AS owed')
-            ->limit(5000)->get()->all();
+            ->get()->all();
         $spoken = [];
         foreach (array_chunk(array_map(function ($r) { return (int) $r->userid; }, $rows), 500) as $part) {
             foreach (Capsule::table('tbltickets')->whereIn('userid', $part)->groupBy('userid')->selectRaw('userid, MAX(lastreply) AS latest')->get() as $t) {

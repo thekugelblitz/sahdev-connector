@@ -449,22 +449,19 @@ class PermissionService
             return false;
         }
 
-        try {
-            $now = \Carbon\Carbon::now();
-            Capsule::table('tblsahdevcli_role_permissions')->updateOrInsert(
-                ['role_id' => $roleId],
-                [
-                    'permissions_json' => json_encode($permissions),
-                    'updated_at'       => $now,
-                ]
-            );
+        // A database error is not caught here: both callers (AdminController) catch it and show "Failed to save permissions".
+        $now = \Carbon\Carbon::now();
+        Capsule::table('tblsahdevcli_role_permissions')->updateOrInsert(
+            ['role_id' => $roleId],
+            [
+                'permissions_json' => json_encode($permissions),
+                'updated_at'       => $now,
+            ]
+        );
 
-            // Invalidate cache
-            self::$permissionCache = [];
-            return true;
-        } catch (\Throwable $e) {
-            return false;
-        }
+        // Invalidate cache
+        self::$permissionCache = [];
+        return true;
     }
 
     /**

@@ -378,10 +378,14 @@ class AccountFixes
         }
 
         $php = in_array($for, ['', 'php_version', 'php_ini'], true);
-        foreach ($php ? (array) $read('LangPHP', 'php_get_vhost_versions') : [] as $v) {
-            if (is_array($v) && isset($v['vhost'], $v['version']) && (strtolower((string) $v['vhost']) === $host || ($docroot !== '' && rtrim((string) ($v['documentroot'] ?? ''), '/') === $docroot))) {
-                $s['php'] = ['vhost' => strtolower((string) $v['vhost']), 'version' => (string) $v['version'], 'versions' => [], 'expect' => hash('sha256', (string) $v['version'])];
-                break;
+        $vhosts = $php ? (array) $read('LangPHP', 'php_get_vhost_versions') : [];
+        // The row named like the site first; a row sharing its folder only when none is.
+        foreach ([true, false] as $byName) {
+            foreach ($vhosts as $v) {
+                if (is_array($v) && isset($v['vhost'], $v['version']) && ($byName ? strtolower((string) $v['vhost']) === $host : $docroot !== '' && rtrim((string) ($v['documentroot'] ?? ''), '/') === $docroot)) {
+                    $s['php'] = ['vhost' => strtolower((string) $v['vhost']), 'version' => (string) $v['version'], 'versions' => [], 'expect' => hash('sha256', (string) $v['version'])];
+                    break 2;
+                }
             }
         }
         if ($s['php'] && $for !== 'php_ini') {
@@ -620,7 +624,12 @@ class AccountFixes
             foreach (array_slice($php, 0, 3) as $file) {
                 $f = AccountGateway::fileGet($acct, $dir, $file, $stop);
                 if ($f['ok'] && preg_match('/^[ \t\/*#@]*Plugin Name:\s*([^\r\n]{1,100})/mi', substr((string) $f['bytes'], 0, 8192), $h)) {
-                    $name = trim(str_replace(['*/', '?>', '<?'], '', $h[1]));
+                    $name = $h[1];
+                    do {
+                        $before = $name;
+                        $name = str_replace(['*/', '?>', '<?'], '', $name);
+                    } while ($name !== $before);
+                    $name = trim($name);
                     $after = $note('The plugin "' . $name . '"');
                     // The header stays, so WordPress still lists the plugin (and keeps it active) while it does nothing.
                     $after = "<?php\n/*\n * Plugin Name: " . $name . " (switched off by Sahdev)\n */\n" . substr($after, strlen("<?php\n"));
@@ -849,7 +858,20 @@ class AccountFixes
             return '';
         }
 
-        return implode("\n", array_slice(preg_split('/\r?\n/', (string) $r['data']['content']), -300));
+        // A "[01-Aug-2026 10:00:00 UTC]" line older than RECENT_SECONDS goes, with the undated lines (stack trace) after it.
+        $keep = [];
+        $old = false;
+        foreach (array_slice(preg_split('/\r?\n/', (string) $r['data']['content']), -300) as $line) {
+            if (preg_match('/^\[(\d{1,2}-[A-Za-z]{3}-\d{4} \d{2}:\d{2}:\d{2}[^\]]*)\]/', $line, $t)) {
+                $at = strtotime($t[1]);
+                $old = $at !== false && $at < time() - AccountOps::RECENT_SECONDS;
+            }
+            if (!$old) {
+                $keep[] = $line;
+            }
+        }
+
+        return implode("\n", $keep);
     }
 
     /** WordPress's start page: it only loads WordPress and its theme. */
@@ -911,10 +933,15 @@ class AccountFixes
             return null;
         }
         foreach (['DB_NAME' => $db, 'DB_USER' => $user] as $k => $v) {
-            $bytes = preg_replace_callback('/(define\(\s*[\'"]' . $k . '[\'"]\s*,\s*[\'"])[^\'"]{0,128}([\'"]\s*\))/', static function ($m) use ($v) { return $m[1] . $v . $m[2]; }, $bytes, -1, $n);
-            if ($n !== 1) {
+            // Comments are blanked (same length) so a commented-out define is not counted, as AccountOps::wpDb reads it.
+            $mask = '';
+            foreach (function_exists('token_get_all') ? token_get_all($bytes) : [$bytes] as $t) {
+                $mask .= is_array($t) ? (in_array($t[0], [T_COMMENT, T_DOC_COMMENT], true) ? str_repeat(' ', strlen($t[1])) : $t[1]) : $t;
+            }
+            if (preg_match_all('/(define\(\s*[\'"]' . $k . '[\'"]\s*,\s*[\'"])[^\'"]{0,128}([\'"]\s*\))/', $mask, $m, PREG_OFFSET_CAPTURE) !== 1) {
                 return null;
             }
+            $bytes = substr($bytes, 0, $m[0][0][1]) . $m[1][0][0] . $v . $m[2][0][0] . substr($bytes, $m[0][0][1] + strlen($m[0][0][0]));
         }
 
         return $bytes;
