@@ -740,6 +740,8 @@ namespace {
     };
     $vRow = function (string $pass) { return (object) ['id' => 53, 'name' => 'node1', 'hostname' => '127.0.0.1', 'ipaddress' => '', 'type' => 'virtualizor', 'username' => 'KEY1', 'password' => $pass, 'accesshash' => '', 'port' => '']; };
     $node = $STS::collect($vRow('PASS1'));
+    $vSigned = array_filter($vUrls, function ($u) { return preg_match('/[?&]apikey=([a-z0-9]{8})([a-f0-9]{32})(&|$)/', $u, $m) && $m[2] === md5('PASS1' . $m[1]); });
+    check($vUrls && count($vSigned) === count($vUrls), 'every request to the node also carries the sign-in the WHMCS module sends (8 characters + md5 of password and them): ' . count($vSigned) . ' of ' . count($vUrls));
     $nd = array_column($node['disks'], null, 'mount');
     check($node['is_reachable'] === true && ($node['unwatched'] ?? 'x') === '' && $nd['/']['percent'] === 96 && $nd['/boot']['percent'] === 20 && $nd['/']['details'] === '96% (9.2G / 9.5G)'
         && $node['stats']['memory_used_percent'] === 40.62 && $node['stats']['swap_used_percent'] === 25.0 && $node['stats']['cpu_percent'] === 4.45

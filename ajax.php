@@ -2168,6 +2168,8 @@ try {
                 \SahdevCloud\Lib\ServerTelemetryService::pollSingleServer($pollSrv);
                 $response = ['status' => 'success'];
             } catch (\Throwable $e) {
+                // The button only counts failures, so the reason is kept here.
+                \SahdevCloud\Lib\ModuleLogger::warning('incident_poll_server', 'Server ' . $pollId . ': ' . $e->getMessage());
                 $response = ['status' => 'error', 'message' => 'The check failed: ' . $e->getMessage()];
             }
         }

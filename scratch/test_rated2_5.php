@@ -164,7 +164,7 @@ namespace {
     function e_done()
     {
         global $E_fails;
-        echo $E_fails === 0 ? "RESULT: right (exit 0)\n" : "RESULT: bug shows ($E_fails FAIL line(s))\n";
+        echo $E_fails === 0 ? "PASS: all rated-2 checks of this file (exit 0)\n" : "RESULT: bug shows ($E_fails FAIL line(s))\n";
         exit($E_fails === 0 ? 0 : 1);
     }
 }
