@@ -3511,7 +3511,7 @@ function sahdevcloud_render_admin_copilot_drawer(array $vars = []): string
 }
 #sdv-copilot-send:hover { background: #4f46e5; }
 /* Voice: mic beside Send, stop-reading button, read-aloud toggle. Colours follow the admin theme in ui/admin-theme.css. */
-#sdv-copilot-mic, #sdv-copilot-voice-stop {
+#sdv-copilot-mic, #sdv-copilot-voice-stop, #sdv-copilot-attach {
     background: transparent;
     border: 1px solid rgba(255, 255, 255, 0.18);
     color: inherit;
@@ -3525,7 +3525,7 @@ function sahdevcloud_render_admin_copilot_drawer(array $vars = []): string
     flex-shrink: 0;
 }
 #sdv-copilot-mic[hidden], #sdv-copilot-voice-stop[hidden], #sdv-copilot-read-toggle[hidden], .sdv-voice-note[hidden] { display: none !important; }
-#sdv-copilot-mic:focus-visible, #sdv-copilot-voice-stop:focus-visible, #sdv-copilot-read-toggle:focus-visible { outline: 2px solid #818cf8; outline-offset: 2px; }
+#sdv-copilot-mic:focus-visible, #sdv-copilot-voice-stop:focus-visible, #sdv-copilot-attach:focus-visible, #sdv-copilot-read-toggle:focus-visible { outline: 2px solid #818cf8; outline-offset: 2px; }
 #sdv-copilot-read-toggle[aria-pressed="true"] { background: #6366f1; color: #fff; }
 .sdv-voice-note { font-size: 12px; line-height: 1.4; color: #cbd5e1; }
 /* Voice states on the drawer: idle, listening (pulse), thinking, speaking. The header dot is the orb. */
@@ -3655,8 +3655,13 @@ function sahdevcloud_render_admin_copilot_drawer(array $vars = []): string
             <span class="sdv-vorb-label"></span>
         </div>
         <div class="sdv-voice-note" id="sdv-copilot-voice-note" role="status" aria-live="polite" hidden></div>
+        <div class="sdv-copilot-tray" id="sdv-copilot-tray" aria-label="Screenshots to send" hidden></div>
+        <div class="sdv-voice-note" id="sdv-copilot-pic-note" role="status" aria-live="polite" hidden></div>
         <div class="sdv-input-row">
             <textarea id="sdv-copilot-input" placeholder="Type instruction or safe ops command..." rows="1"></textarea>
+            <button type="button" id="sdv-copilot-attach" aria-label="Add a screenshot" title="Add a screenshot (or paste or drop one)">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10" r="1.5"/><path d="M21 16l-5-5-8 8"/></svg>
+            </button>
             <button type="button" id="sdv-copilot-voice-stop" aria-label="Stop reading aloud" title="Stop reading aloud" hidden>
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
             </button>
@@ -3945,13 +3950,21 @@ function sahdevcloud_render_admin_copilot_drawer(array $vars = []): string
 
     sendBtn.addEventListener('click', sendMessage);
 
-    function appendMsg(role, text) {
+    // 6.10.80: screenshots by the button, paste or drop (ui/copilot.js); the server checks and redraws each one.
+    var picNote = document.getElementById('sdv-copilot-pic-note');
+    var pics = SahdevCloudCopilot.pictures({
+        button: document.getElementById('sdv-copilot-attach'), input: inputEl, tray: document.getElementById('sdv-copilot-tray'), drop: drawer,
+        note: function(text) { picNote.textContent = text; picNote.hidden = !text; }
+    });
+
+    function appendMsg(role, text, images) {
         var d = document.createElement('div');
         d.className = 'sdv-msg ' + (role === 'user' ? 'sdv-msg-user' : 'sdv-msg-bot');
         var content = document.createElement('span');
         if (role === 'user') { content.textContent = text; content.style.whiteSpace = 'pre-wrap'; }
         else SahdevCloudCopilot.markdown(content, text);
         d.appendChild(content);
+        SahdevCloudCopilot.thumbs(d, images);
         msgsEl.appendChild(d);
         msgsEl.scrollTop = msgsEl.scrollHeight;
         return d;
@@ -3973,9 +3986,10 @@ function sahdevcloud_render_admin_copilot_drawer(array $vars = []): string
 
     function sendMessage() {
         var text = (inputEl.value || '').trim();
-        if (!text || sendBtn.disabled) return;
+        if ((!text && !pics.count()) || sendBtn.disabled) return;
 
-        appendMsg('user', text);
+        var images = pics.take();
+        appendMsg('user', text, images);
         var readReply = voice.sending();
         inputEl.value = '';
         inputEl.style.height = '38px';
@@ -3989,6 +4003,7 @@ function sahdevcloud_render_admin_copilot_drawer(array $vars = []): string
         body.append('action', 'copilot_send_message');
         body.append('session_uuid', sessionUuid);
         body.append('message', text);
+        if (images.length) body.append('images', JSON.stringify(images));
         body.append('page_context', JSON.stringify(getPageContext()));
         body.append('token', csrfToken);
 

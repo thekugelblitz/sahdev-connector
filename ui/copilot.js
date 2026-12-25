@@ -176,5 +176,66 @@
         (payload.result_cards || []).forEach(card => records(parent, card, options));
         (payload.action_cards || []).forEach(card => action(parent, card, options));
     }
-    window.SahdevCloudCopilot = { markdown, records, action, message, changes, safeUrl };
+    // 6.10.80: screenshots for a Copilot message, by the attach button, paste or drop. The page only makes them
+    // smaller; the server checks every picture again and draws it anew (lib/CopilotImages.php).
+    const PIC_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'], PIC_MAX = 3, PIC_SIDE = 1280;
+    /** o: button (attach), input (the textarea), tray (previews), drop (element that takes dropped files), note(text). */
+    function pictures(o) {
+        let list = [];
+        const file = node('input');
+        file.type = 'file'; file.accept = PIC_TYPES.join(','); file.multiple = true; file.hidden = true;
+        file.setAttribute('aria-hidden', 'true'); file.tabIndex = -1;
+        o.button.after(file);
+        const full = () => 'Add at most ' + PIC_MAX + ' screenshots to one message.';
+        const draw = () => {
+            o.tray.textContent = ''; o.tray.hidden = !list.length;
+            list.forEach((url, i) => {
+                const chip = node('span', '', 'sdv-copilot-pic'), img = node('img'), del = node('button', '\u00d7');
+                img.src = url; img.alt = 'Screenshot ' + (i + 1) + ' to send';
+                del.type = 'button'; del.setAttribute('aria-label', 'Remove screenshot ' + (i + 1));
+                del.onclick = () => { list = list.filter(x => x !== url); draw(); o.input.focus(); };
+                chip.append(img, del); o.tray.appendChild(chip);
+            });
+        };
+        const add = f => {
+            if (PIC_TYPES.indexOf(f.type) < 0) return o.note('Only pictures can be added (PNG, JPEG, WebP or GIF).');
+            if (list.length >= PIC_MAX) return o.note(full());
+            if (f.size > 40 * 1048576) return o.note('That picture is too big.');
+            const src = URL.createObjectURL(f), img = new Image();
+            img.onload = () => {
+                URL.revokeObjectURL(src);
+                const scale = Math.min(1, PIC_SIDE / Math.max(img.naturalWidth, img.naturalHeight));
+                const c = document.createElement('canvas');
+                c.width = Math.max(1, Math.round(img.naturalWidth * scale)); c.height = Math.max(1, Math.round(img.naturalHeight * scale));
+                const g = c.getContext('2d');
+                g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+                let url = c.toDataURL(f.type === 'image/jpeg' || f.type === 'image/webp' ? 'image/jpeg' : 'image/png', 0.85);
+                if (url.length > 900000) url = c.toDataURL('image/jpeg', 0.85);
+                if (list.length >= PIC_MAX) return o.note(full());
+                list.push(url); o.note(''); draw();
+            };
+            img.onerror = () => { URL.revokeObjectURL(src); o.note('That picture could not be opened.'); };
+            img.src = src;
+        };
+        const take = files => Array.prototype.forEach.call(files || [], add);
+        o.button.addEventListener('click', () => file.click());
+        file.addEventListener('change', () => { take(file.files); file.value = ''; });
+        o.input.addEventListener('paste', e => {
+            const data = e.clipboardData, files = Array.prototype.filter.call((data && data.files) || [], f => /^image\//.test(f.type));
+            // A copied table or document often carries a picture of itself beside its text: then the text is pasted, as before.
+            if (files.length && !data.getData('text')) { e.preventDefault(); take(files); }
+        });
+        o.drop.addEventListener('dragover', e => { if (Array.prototype.indexOf.call((e.dataTransfer && e.dataTransfer.types) || [], 'Files') >= 0) e.preventDefault(); });
+        o.drop.addEventListener('drop', e => { if (e.dataTransfer && e.dataTransfer.files.length) { e.preventDefault(); take(e.dataTransfer.files); } });
+        draw();
+        return { count: () => list.length, take: () => { const out = list; list = []; draw(); return out; } };
+    }
+    /** The screenshots of a message, shown in its bubble. urls: data: URLs just sent, or this site's own picture addresses. */
+    function thumbs(parent, urls) {
+        if (!urls || !urls.length) return;
+        const row = node('span', '', 'sdv-copilot-pics');
+        urls.forEach((url, i) => { const img = node('img'); img.src = url; img.alt = 'Screenshot ' + (i + 1); img.loading = 'lazy'; row.appendChild(img); });
+        parent.appendChild(row);
+    }
+    window.SahdevCloudCopilot = { markdown, records, action, message, changes, safeUrl, pictures, thumbs };
 })();

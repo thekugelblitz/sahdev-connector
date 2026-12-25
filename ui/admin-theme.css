@@ -176,9 +176,9 @@ summary.sdv-card-header { cursor: pointer; }
 #sdv-copilot-drawer.sahdev-ui[data-sahdev-theme="white"] .sdv-btn-confirm { background: var(--sdv-success); color: #fff; }
 #sdv-copilot-drawer.sahdev-ui :is(.sdv-msg-user,#sdv-copilot-send) { background: var(--sdv-accent); color: var(--sdv-on-accent); }
 /* Voice controls: theme surfaces; the listening mic stays red from hooks.php (white on #dc2626, 4.8:1). */
-#sdv-copilot-drawer.sahdev-ui :is(#sdv-copilot-mic,#sdv-copilot-voice-stop) { background: var(--sdv-bg-surface); color: var(--sdv-text-primary); border-color: var(--sdv-border); }
+#sdv-copilot-drawer.sahdev-ui :is(#sdv-copilot-mic,#sdv-copilot-voice-stop,#sdv-copilot-attach) { background: var(--sdv-bg-surface); color: var(--sdv-text-primary); border-color: var(--sdv-border); }
 #sdv-copilot-drawer.sahdev-ui #sdv-copilot-read-toggle[aria-pressed="true"] { background: var(--sdv-accent) !important; color: var(--sdv-on-accent) !important; border-color: var(--sdv-accent) !important; }
-#sdv-copilot-drawer.sahdev-ui :is(#sdv-copilot-mic,#sdv-copilot-voice-stop,#sdv-copilot-read-toggle):focus-visible { outline-color: var(--sdv-ring); }
+#sdv-copilot-drawer.sahdev-ui :is(#sdv-copilot-mic,#sdv-copilot-voice-stop,#sdv-copilot-attach,#sdv-copilot-read-toggle):focus-visible { outline-color: var(--sdv-ring); }
 #sdv-copilot-drawer.sahdev-ui .sdv-voice-note { color: var(--sdv-text-secondary); }
 #sdv-copilot-drawer.sahdev-ui .sdv-voice-panel select { background: var(--sdv-bg-input); color: var(--sdv-text-primary); border-color: var(--sdv-border); }
 #sdv-copilot-drawer.sahdev-ui :is(.sdv-voice-panel label,.sdv-vorb-label) { color: var(--sdv-text-primary); }

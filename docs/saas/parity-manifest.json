@@ -17817,6 +17817,54 @@
             "target": "settings",
             "note": "Phase 8: Sahdev Cloud owns the value (tenant_settings, portal/console editor); WHMCS keeps a copy pulled on Sahdev page views and pushes local saves."
         },
+        "ajax_action:copilot_image": {
+            "disposition": "connector",
+            "reviewed": "6.10.80: screenshots staff give Ops Copilot (the drawer and the Copilot page): checked, drawn again and kept by ClientAiImages, sent to Sahdev Cloud as picture parts of the staff message (agent/copilot/step), shown only to the staff member whose thread it is; no local AI call"
+        },
+        "column:tblsahdevcli_chat_messages.images_json": {
+            "disposition": "connector",
+            "reviewed": "6.10.80: screenshots staff give Ops Copilot (the drawer and the Copilot page): checked, drawn again and kept by ClientAiImages, sent to Sahdev Cloud as picture parts of the staff message (agent/copilot/step), shown only to the staff member whose thread it is; no local AI call"
+        },
+        "file:lib/CopilotImages.php": {
+            "disposition": "connector",
+            "reviewed": "6.10.80: screenshots staff give Ops Copilot (the drawer and the Copilot page): checked, drawn again and kept by ClientAiImages, sent to Sahdev Cloud as picture parts of the staff message (agent/copilot/step), shown only to the staff member whose thread it is; no local AI call"
+        },
+        "js_function:ui/copilot.js:pictures": {
+            "disposition": "connector",
+            "reviewed": "6.10.80: screenshots staff give Ops Copilot (the drawer and the Copilot page): checked, drawn again and kept by ClientAiImages, sent to Sahdev Cloud as picture parts of the staff message (agent/copilot/step), shown only to the staff member whose thread it is; no local AI call"
+        },
+        "js_function:ui/copilot.js:thumbs": {
+            "disposition": "connector",
+            "reviewed": "6.10.80: screenshots staff give Ops Copilot (the drawer and the Copilot page): checked, drawn again and kept by ClientAiImages, sent to Sahdev Cloud as picture parts of the staff message (agent/copilot/step), shown only to the staff member whose thread it is; no local AI call"
+        },
+        "method:CopilotImages::accept": {
+            "disposition": "connector",
+            "reviewed": "6.10.80: screenshots staff give Ops Copilot (the drawer and the Copilot page): checked, drawn again and kept by ClientAiImages, sent to Sahdev Cloud as picture parts of the staff message (agent/copilot/step), shown only to the staff member whose thread it is; no local AI call"
+        },
+        "method:CopilotImages::forModel": {
+            "disposition": "connector",
+            "reviewed": "6.10.80: screenshots staff give Ops Copilot (the drawer and the Copilot page): checked, drawn again and kept by ClientAiImages, sent to Sahdev Cloud as picture parts of the staff message (agent/copilot/step), shown only to the staff member whose thread it is; no local AI call"
+        },
+        "method:CopilotImages::key": {
+            "disposition": "connector",
+            "reviewed": "6.10.80: screenshots staff give Ops Copilot (the drawer and the Copilot page): checked, drawn again and kept by ClientAiImages, sent to Sahdev Cloud as picture parts of the staff message (agent/copilot/step), shown only to the staff member whose thread it is; no local AI call"
+        },
+        "method:CopilotImages::posted": {
+            "disposition": "connector",
+            "reviewed": "6.10.80: screenshots staff give Ops Copilot (the drawer and the Copilot page): checked, drawn again and kept by ClientAiImages, sent to Sahdev Cloud as picture parts of the staff message (agent/copilot/step), shown only to the staff member whose thread it is; no local AI call"
+        },
+        "method:CopilotImages::remove": {
+            "disposition": "connector",
+            "reviewed": "6.10.80: screenshots staff give Ops Copilot (the drawer and the Copilot page): checked, drawn again and kept by ClientAiImages, sent to Sahdev Cloud as picture parts of the staff message (agent/copilot/step), shown only to the staff member whose thread it is; no local AI call"
+        },
+        "method:CopilotImages::serve": {
+            "disposition": "connector",
+            "reviewed": "6.10.80: screenshots staff give Ops Copilot (the drawer and the Copilot page): checked, drawn again and kept by ClientAiImages, sent to Sahdev Cloud as picture parts of the staff message (agent/copilot/step), shown only to the staff member whose thread it is; no local AI call"
+        },
+        "method:CopilotImages::usedToday": {
+            "disposition": "connector",
+            "reviewed": "6.10.80: screenshots staff give Ops Copilot (the drawer and the Copilot page): checked, drawn again and kept by ClientAiImages, sent to Sahdev Cloud as picture parts of the staff message (agent/copilot/step), shown only to the staff member whose thread it is; no local AI call"
+        },
         "file:lib/ClientAiImages.php": {
             "disposition": "connector",
             "reviewed": "6.9.95: Customer AI assistant admin reading (client profile panel, live chat staff read chats). 6.9.94: Customer AI assistant in the WHMCS client area (index.php?m=sahdevcloud&page=ai, POST ai_op): chats, messages and per-client usage kept in WHMCS; each answer is a loop whose rounds go to Sahdev Cloud (agent/client/step, the customer-facing prompt and the client_ai AI limits) while the tools run here on the customer's own rows only (my_account, check_website on their own domains with private addresses refused, MCP connectors on their own accounts on servers the company allowed, never portal logins). A change through MCP is a step the customer approves with their PIN (ClientAccess), runs through Cloud mcp/call and goes into the account's change history. Workspace > Customer AI Assistant holds the settings, every chat and usage."

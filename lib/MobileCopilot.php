@@ -85,6 +85,7 @@ class MobileCopilot
         $session = ChatService::findAdminSession($adminId, $sessionUuid);
         if (!$session) return ['status' => 'error', 'message' => 'That conversation is gone.'];
         Capsule::table('tblsahdevcli_chat_sessions')->where('id', (int) $session['id'])->update(['status' => 'deleted']);
+        CopilotImages::remove((string) $session['session_uuid']); // the screenshots go; the text stays for the audit trail
         return ['status' => 'success'];
     }
 

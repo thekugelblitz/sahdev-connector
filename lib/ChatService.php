@@ -236,6 +236,7 @@ class ChatService
                     'tool_calls'       => !$hidden && !empty($m->tool_calls_json) ? json_decode($m->tool_calls_json, true) : null,
                     'rating'           => isset($m->rating) ? (int) $m->rating : null,
                     'rating_feedback'  => $m->rating_feedback ?? null,
+                    'images'           => !empty($m->images_json) ? (array) json_decode((string) $m->images_json, true) : [],
                     'created_at'       => $m->created_at,
                 ];
             })
@@ -245,10 +246,20 @@ class ChatService
     /**
      * Handle message sending for Admin Copilot with tool execution and multi-turn resolution.
      */
-    public static function handleAdminMessage(int $adminId, string $sessionUuid, string $userMessageText, array $pageContext = []): array
+    public static function handleAdminMessage(int $adminId, string $sessionUuid, string $userMessageText, array $pageContext = [], array $images = []): array
     {
         $session = self::getOrCreateAdminSession($adminId, $sessionUuid);
         $sessionId = (int) $session['id'];
+
+        // 6.10.80: screenshots (data: URLs from the page) are checked, drawn again and kept before anything is recorded.
+        $pics = CopilotImages::accept($adminId, (string) $session['session_uuid'], $images);
+        if (!$pics['ok']) {
+            if (!Capsule::table('tblsahdevcli_chat_messages')->where('session_id', $sessionId)->exists()) {
+                Capsule::table('tblsahdevcli_chat_sessions')->where('id', $sessionId)->delete(); // a thread made for this message only
+                return ['success' => false, 'error' => $pics['error']];
+            }
+            return ['success' => false, 'error' => $pics['error'], 'session_uuid' => $session['session_uuid'], 'session_id' => $sessionId];
+        }
 
         $accessFingerprint = CopilotDatabasePolicy::fingerprint($adminId);
 
@@ -262,7 +273,7 @@ class ChatService
             'sender_name'  => $adminName,
             'message_text' => self::safeStorageText($userMessageText),
             'created_at'   => Carbon::now(),
-        ]);
+        ] + ($pics['images'] ? ['images_json' => json_encode($pics['images'])] : []));
 
         Capsule::table('tblsahdevcli_chat_sessions')->where('id', $sessionId)->update([
             'last_message_at' => Carbon::now(),
@@ -1353,6 +1364,8 @@ class ChatService
 
         $rowsArr = $rows->values()->all();
         $total = count($rowsArr);
+        // 6.10.80: a staff member's screenshots go along with their newest Copilot messages (text and picture parts).
+        $pictures = $accessFingerprint !== null ? CopilotImages::forModel((string) $session->session_uuid, $rowsArr) : [];
 
         foreach ($rowsArr as $idx => $r) {
             $role = ($r->sender_type === 'user') ? 'user' : 'assistant';
@@ -1361,6 +1374,16 @@ class ChatService
             $decodedText = trim($decodedText);
             if (empty($decodedText)) {
                 continue;
+            }
+            if ($role === 'user' && $accessFingerprint !== null && !empty($r->images_json)) {
+                $parts = [];
+                foreach ($pictures[(int) $r->id] ?? [] as $url) $parts[] = ['type' => 'image_url', 'image_url' => ['url' => $url]];
+                $left = count((array) json_decode((string) $r->images_json, true)) - count($parts);
+                if ($left > 0) $decodedText .= "\n[" . $left . ' screenshot(s) were attached here, not sent again.]';
+                if ($parts) {
+                    $out[] = ['role' => 'user', 'content' => array_merge([['type' => 'text', 'text' => $decodedText]], $parts)];
+                    continue;
+                }
             }
 
             // For older assistant messages (not the immediate last turn), compress long tutorials

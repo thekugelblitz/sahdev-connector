@@ -4740,7 +4740,7 @@ class AdminController
                                     <?php
                                     $savedCards = [];
                                     foreach ($m['action_card'] ?: [] as $card) if (is_array($card)) $savedCards[] = \SahdevCloud\Lib\CopilotOperationService::refresh($card);
-                                    $payload = ['reply'=>$m['message_text'], 'action_cards'=>$savedCards, 'result_cards'=>$m['result_cards'] ?? []];
+                                    $payload = ['reply'=>$m['message_text'], 'action_cards'=>$savedCards, 'result_cards'=>$m['result_cards'] ?? [], 'images'=>array_values(array_filter(array_column($m['images'] ?? [], 'id'), 'is_string'))];
                                     ?>
                                     <div class="copilot-bubble <?php echo $m['sender_type'] === 'user' ? 'bubble-user' : 'bubble-assistant'; ?>" data-copilot-message="<?php echo htmlspecialchars(json_encode($payload), ENT_QUOTES, 'UTF-8'); ?>" data-copilot-role="<?php echo $m['sender_type'] === 'user' ? 'user' : 'assistant'; ?>"></div>
                                 <?php endforeach; ?>
@@ -4756,9 +4756,14 @@ class AdminController
                                 <span class="shortcut-chip" onclick="applyShortcut('Inspect Stripe gateway error logs')">💳 Stripe Failures</span>
                                 <span class="shortcut-chip" onclick="applyShortcut('List open support tickets in progress')">🎫 Open Tickets</span>
                             </div>
+                            <div class="sdv-copilot-tray" id="copilot-pic-tray" aria-label="Screenshots to send" hidden></div>
+                            <div id="copilot-pic-note" class="text-danger" role="status" aria-live="polite" hidden></div>
                             <div class="input-group">
                                 <textarea id="copilot-input" class="form-control" rows="2" placeholder="Ask Copilot to query, inspect, or run WHMCS safe ops... (Press Ctrl+Enter to send)"></textarea>
                                 <span class="input-group-btn" style="vertical-align: bottom;">
+                                    <button type="button" id="copilot-attach-btn" class="btn btn-default" aria-label="Add a screenshot" title="Add a screenshot (or paste or drop one)">
+                                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10" r="1.5"/><path d="M21 16l-5-5-8 8"/></svg>
+                                    </button>
                                     <button type="button" id="copilot-send-btn" class="btn btn-primary" style="height: 54px; padding: 0 24px;" onclick="sendCopilotMessage();">
                                         <i class="fas fa-paper-plane"></i> Send
                                     </button>
@@ -4777,9 +4782,18 @@ class AdminController
                 };
                 document.querySelectorAll('[data-copilot-message]').forEach(el => {
                     const data = JSON.parse(el.dataset.copilotMessage);
-                    if (el.dataset.copilotRole === 'user') { el.textContent = data.reply; el.style.whiteSpace = 'pre-wrap'; }
+                    if (el.dataset.copilotRole === 'user') {
+                        el.textContent = data.reply; el.style.whiteSpace = 'pre-wrap';
+                        // 6.10.80: this staff member's own screenshots, served by copilot_image.
+                        SahdevCloudCopilot.thumbs(el, (data.images || []).map(id => 'addonmodules.php?module=sahdevcloud&sahdev_act=ajax_handler&action=copilot_image&session_uuid=' + encodeURIComponent(copilotSessionUuid) + '&i=' + encodeURIComponent(id)));
+                    }
                     else SahdevCloudCopilot.message(el, data, copilotOptions);
                     el.removeAttribute('data-copilot-message');
+                });
+                const copilotPicNote = document.getElementById('copilot-pic-note');
+                const copilotPics = SahdevCloudCopilot.pictures({
+                    button: document.getElementById('copilot-attach-btn'), input: document.getElementById('copilot-input'), tray: document.getElementById('copilot-pic-tray'),
+                    drop: document.querySelector('.copilot-input-area'), note: text => { copilotPicNote.textContent = text; copilotPicNote.hidden = !text; }
                 });
                 function applyShortcut(text) {
                     const input = document.getElementById('copilot-input');
@@ -4803,14 +4817,16 @@ class AdminController
                 function sendCopilotMessage() {
                     const input = document.getElementById('copilot-input');
                     const msg = input.value.trim();
-                    if (!msg || document.getElementById('copilot-send-btn').disabled) return;
+                    if ((!msg && !copilotPics.count()) || document.getElementById('copilot-send-btn').disabled) return;
 
                     const container = document.getElementById('copilot-messages-container');
-                    
+                    const images = copilotPics.take();
+
                     // Render User Bubble
                     const userBubble = document.createElement('div');
                     userBubble.className = 'copilot-bubble bubble-user';
                     userBubble.innerText = msg;
+                    SahdevCloudCopilot.thumbs(userBubble, images);
                     container.appendChild(userBubble);
                     input.value = '';
 
@@ -4826,7 +4842,7 @@ class AdminController
                     btn.disabled = true;
 
                     copilotRequest('copilot_send_message', {
-                        session_uuid: copilotSessionUuid, message: msg
+                        session_uuid: copilotSessionUuid, message: msg, images: images.length ? JSON.stringify(images) : ''
                     })
                     .then(data => {
                         btn.disabled = false;
