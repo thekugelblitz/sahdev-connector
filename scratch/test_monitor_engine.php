@@ -354,7 +354,10 @@ namespace {
             case 'listaccts': return [$ok(['acct' => [['user' => 'alice', 'domain' => 'a.example', 'diskused' => '10M', 'disklimit' => '100M']]]), 200, ''];
             case 'servicestatus': return [$ok(['service' => [['name' => 'mysql', 'installed' => 1, 'monitored' => 1, 'running' => 0], ['name' => 'httpd', 'installed' => 1, 'monitored' => 1, 'running' => 1]]]), 200, ''];
             case 'uapi_cpanel': return [$ok(['uapi' => ['status' => 1, 'data' => [['name' => 'CPU Count', 'type' => 'metric', 'value' => '8'], ['name' => 'Memory Used', 'type' => 'device', 'value' => '44.12%'], ['name' => 'Swap', 'type' => 'device', 'value' => '0.73%'], ['name' => 'httpd', 'type' => 'service', 'value' => 'up']]]]), 200, ''];
-            case 'get_disk_usage': return [$ok(['partition' => [['mount' => '/home', 'percentage' => '91%', 'total' => '1T', 'used' => '910G']]]), 200, ''];
+            // The real WHM answers: partitions come from getdiskusage (sizes in kilobytes); get_disk_usage is the
+            // per-account quota list, which the poll asked by mistake until 6.10.70 and so never saw a disk.
+            case 'getdiskusage': return [$ok(['partition' => [['mount' => '/home', 'percentage' => 91, 'total' => 1073741824, 'used' => 977105060]]]), 200, ''];
+            case 'get_disk_usage': return [$ok(['accounts' => [['user' => 'alice', 'blocks_used' => 10240, 'blocks_limit' => null]]]), 200, ''];
         }
         return [json_encode(['metadata' => ['result' => 0, 'reason' => "Unknown app (\"{$fn}\") requested for this version (1) of the API."]]), 200, ''];
     };
@@ -379,6 +382,7 @@ namespace {
     foreach ($cp['checks'] as $c) { $cpChecks[$c['key']] = $c; }
     check(($cpChecks['load']['value'] ?? null) === 1.2 && ($cpChecks['memory']['value'] ?? null) === 44.12 && ($cpChecks['swap']['value'] ?? null) === 0.73, 'load per CPU, memory and swap become checks: ' . json_encode([$cpChecks['load'] ?? null, $cpChecks['memory'] ?? null]));
     check(($cpChecks['service:mysql']['state'] ?? '') === 'problem' && ($cpChecks['disk:/home']['value'] ?? null) === 91.0, 'services and disks as before');
+    check(($cpChecks['disk:/home']['detail'] ?? '') === '91% (931.8G / 1T)', 'disk sizes from WHM kilobytes: ' . ($cpChecks['disk:/home']['detail'] ?? ''));
     check(SahdevCloud\Lib\ServerTelemetryService::serverInformation(json_encode(['data' => ['uapi' => ['data' => ['result' => ['data' => [['name' => 'CPU Count', 'value' => '4']]]]]]])) === ['cpu_count' => 4], 'a nested UAPI answer is read too');
 
     $html = Page::render(['action_url' => 'x', 'csrf' => '', 'can_manage' => true, 'servers' => $servers, 'test' => $test]);

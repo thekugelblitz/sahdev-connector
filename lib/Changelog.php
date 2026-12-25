@@ -13,6 +13,10 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.10.70', 'date' => '2026-12-25', 'title' => 'Full disks are noticed', 'changes' => [
+            ['fixed', 'Sahdev never saw how full a server\'s disks were, so a full disk raised no warning and no incident, although the monitoring rules for disks were in place. Disk space is now read on every check. With the standard rules, a disk at 85% full for 10 minutes gives a warning and at 95% an incident. Expect new warnings right after the update on servers whose disks are already nearly full. You find each disk under Operations & Automation > Server & Incident Watch > Servers.'],
+            ['improved', 'When a server gives no disk information, Test now says so, instead of counting disks as read.'],
+        ]],
         ['version' => '6.10.69', 'date' => '2026-12-25', 'title' => 'AI costs stay on your side', 'changes' => [
             ['fixed', 'On the AI assistant page, the data sent to a customer\'s browser after each message also held what their own answers had cost you. The page never showed it, but a technical person could find it. Now only the number of messages used is sent. Costs stay under Workspace > Customer AI Assistant > Usage this month.'],
         ]],

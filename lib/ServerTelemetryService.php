@@ -695,22 +695,41 @@ class ServerTelemetryService
             $notes[] = 'CPU count and memory: need at least one cPanel account on this server to read them';
         }
 
-        // 5. Fetch Real Filesystem & Partitions (whmapi1 get_disk_usage)
-        $diskRes = self::callWhmApi($baseUrl, 'get_disk_usage?api.version=1', $user, $token, $pass);
+        // 5. Fetch Real Filesystem & Partitions (whmapi1 getdiskusage; get_disk_usage is the per-account quota list)
+        $diskRes = self::callWhmApi($baseUrl, 'getdiskusage?api.version=1', $user, $token, $pass);
         $note('Disks', $diskRes);
         if ($diskRes['ok'] && !empty($diskRes['data'])) {
             $reachable = true;
             $json = json_decode($diskRes['data'], true);
             $partitionList = $json['data']['partition'] ?? $json['data']['partitions'] ?? $json['data']['disk'] ?? [];
+            // WHM gives sizes in kilobytes.
+            $size = function ($v): string {
+                if (!is_numeric($v)) {
+                    return (string) $v;
+                }
+                $v = (float) $v;
+                foreach (['K', 'M', 'G'] as $unit) {
+                    if ($v < 1024) {
+                        return round($v, 1) . $unit;
+                    }
+                    $v /= 1024;
+                }
+                return round($v, 1) . 'T';
+            };
 
+            if (!is_array($partitionList) || !$partitionList) {
+                // An answer without a disk list must not read as "disks are fine".
+                $read = array_values(array_diff($read, ['disks']));
+                $notes[] = 'Disks: WHM answered without a disk list, so disk space is not watched on this server';
+            }
             if (is_array($partitionList) && count($partitionList) > 0) {
                 foreach ($partitionList as $p) {
                     $mount = (string) ($p['mount'] ?? $p['mountpoint'] ?? '');
                     if ($mount === '') continue;
 
                     $percentVal = (int) preg_replace('/[^0-9]/', '', (string) ($p['percentage'] ?? $p['percent'] ?? '0'));
-                    $total = (string) ($p['total'] ?? $p['size'] ?? '');
-                    $used = (string) ($p['used'] ?? '');
+                    $total = $size($p['total'] ?? $p['size'] ?? '');
+                    $used = $size($p['used'] ?? '');
                     $humanSize = ($used !== '' && $total !== '') ? " ({$used} / {$total})" : '';
 
                     $status = 'ok';
