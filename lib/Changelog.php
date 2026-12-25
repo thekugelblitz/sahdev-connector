@@ -13,6 +13,10 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.10.78', 'date' => '2026-12-26', 'title' => 'A refused server login is not repeated every few minutes', 'changes' => [
+            ['fixed', 'When a VPS node panel refused the login saved for it, Sahdev asked again at every check. After a few refusals the panel locked itself for a while, so the lock never ended. Sahdev now waits 6 hours before it asks again, and asks at once when you change the login saved for that server. Test now still asks at once.'],
+            ['improved', 'While Sahdev waits, the server stays "Not watched" with the panel\'s own message and the time of the next try. Sahdev keeps checking that the server answers.'],
+        ]],
         ['version' => '6.10.77', 'date' => '2026-12-26', 'title' => 'Many small corrections', 'changes' => [
             ['fixed', 'Fix chat: when the same fix was shown in an older and a newer answer, Apply or Skip could mark the wrong card. The older copy now says "Shown again further down". A message of yours that got no answer is no longer forgotten, and after a failed step the chat no longer stays on "still working".'],
             ['fixed', 'Autopilot: on a busy helpdesk, many open tickets that Autopilot always skips could keep it from reaching a newer ticket it should answer. When sending a draft fails, the draft note is put back.'],
