@@ -754,6 +754,11 @@ namespace {
     $redir = $STS::collect($vRow('PASS1'));
     check($redir['is_reachable'] === true && strpos((string) $redir['unwatched'], 'not with API data') !== false,
         'a Virtualizor panel that redirects to its login page is up and not watched, with the reason: ' . json_encode($redir['unwatched'] ?? null));
+    // Seen live (6.10.73): a refusal comes as JSON with an "error" list. Its text is the reason, not the word "error".
+    $STS::$curl = function () { return [json_encode(['error' => ['Your IP <b>is not</b> allowed']]), 200, '']; };
+    $said = $STS::collect($vRow('PASS1'));
+    check($said['is_reachable'] === true && strpos((string) $said['unwatched'], '(the panel said: Your IP is not allowed)') !== false,
+        'a Virtualizor refusal shows what the panel said: ' . json_encode($said['unwatched'] ?? null));
     $STS::$curl = null;
     restore_error_handler();
     fclose($listen);

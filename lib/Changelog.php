@@ -13,7 +13,7 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
-        ['version' => '6.10.75', 'date' => '2026-12-26', 'title' => 'Many small corrections', 'changes' => [
+        ['version' => '6.10.77', 'date' => '2026-12-26', 'title' => 'Many small corrections', 'changes' => [
             ['fixed', 'Fix chat: when the same fix was shown in an older and a newer answer, Apply or Skip could mark the wrong card. The older copy now says "Shown again further down". A message of yours that got no answer is no longer forgotten, and after a failed step the chat no longer stays on "still working".'],
             ['fixed', 'Autopilot: on a busy helpdesk, many open tickets that Autopilot always skips could keep it from reaching a newer ticket it should answer. When sending a draft fails, the draft note is put back.'],
             ['fixed', 'Hosting account looks: when a subdomain shares the site\'s folder, the PHP version of the right site is shown and changed. When a site has two certificates, the one in use is reported. A client with more than 50 hosting accounts no longer gets "none of the accounts has this site".'],
@@ -24,6 +24,9 @@ final class Changelog
             ['fixed', 'Billing trace: a credit line that only mentions a number like "#12" (an order or a ticket) is no longer taken as the refund of invoice 12.'],
             ['fixed', 'Role permissions: the page said "saved" even when saving had failed. It now shows the error.'],
             ['improved', 'Settings shared with Sahdev Cloud: one setting that is too long no longer holds back the others saved with it, and a runbook with a space in its name is no longer removed.'],
+        ]],
+        ['version' => '6.10.76', 'date' => '2026-12-26', 'title' => 'A VPS node that refuses Sahdev says why', 'changes' => [
+            ['fixed', 'When a VPS node panel refused Sahdev\'s request, the Servers tab and Test now showed only the word "error". They now show the message the panel gave, so you can see what to correct on the node.'],
         ]],
         ['version' => '6.10.74', 'date' => '2026-12-26', 'title' => 'Ticket screenshots are read by more AI models', 'changes' => [
             ['improved', 'Screenshots and photos a customer attaches to a ticket are now read by every AI model that can read images. When the model you chose for tickets cannot, the reply comes from the model set under "Reading pictures" on the AI models page of the Sahdev Cloud portal. When no model can read them, the AI is told so and does not guess what a picture shows.'],
