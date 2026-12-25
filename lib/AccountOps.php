@@ -320,7 +320,8 @@ class AccountOps
      * visitor addresses are dropped, stack trace lines are left out.
      *
      * @param array $rows list of [unix time or 0 when unknown, line]
-     * @return array{0:string[],1:int,2:int} the lines, how many older lines were left out, and the newest of those
+     * @return array{0:string[],1:int,2:int,3:bool} the lines, how many older lines were left out, the newest of those,
+     *         and whether that time is only the web server's own stamp
      */
     public static function fold(array $rows, int $now): array
     {
@@ -335,6 +336,7 @@ class AccountOps
         $groups = [];
         $old = 0;
         $lastOld = 0;
+        $loose = false; // the newest left-out time is only the web server's own stamp (server clock, no zone)
         foreach ($rows as $row) {
             $at = (int) $row[0];
             $line = trim((string) $row[1]);
@@ -349,7 +351,10 @@ class AccountOps
             if ($line === '' || preg_match('/^(#\d+ |(?:PHP )?Stack trace:|thrown in|PHP\s+\d+\. )/', $line)) continue;
             if (($at > 0 && $at < $now - self::RECENT_SECONDS) || ($row[3] > 0 && $row[3] < $now - self::RECENT_SECONDS - self::ZONE_SLACK)) {
                 $old++;
-                $lastOld = max($lastOld, $at);
+                if (($at ?: $row[3]) > $lastOld) {
+                    $lastOld = $at ?: $row[3];
+                    $loose = $at === 0;
+                }
                 continue;
             }
             $key = md5($line);
@@ -362,7 +367,7 @@ class AccountOps
             $lines[] = ($g[0] > 0 ? gmdate('Y-m-d H:i', $g[0]) . ' UTC ' : ($g[3] !== '' ? $g[3] . ' server time ' : '')) . $g[1] . ($g[2] > 1 ? ' (' . $g[2] . ' times)' : '');
         }
 
-        return [$lines, $old, $lastOld];
+        return [$lines, $old, $lastOld, $loose];
     }
 
     /**
@@ -398,7 +403,9 @@ class AccountOps
     private static function logEvidence(string $title, array $folded): string
     {
         list($lines, $old, $lastOld) = $folded;
-        $older = $old > 0 ? ' ' . $old . ' older lines left out' . ($lastOld > 0 ? ', the newest from ' . gmdate('Y-m-d H:i', $lastOld) . ' UTC' : '') . '.' : '';
+        // A stamp of the web server is shown as it was written (date() undoes the strtotime() of fold()), never as UTC.
+        $newest = !empty($folded[3]) ? date('Y-m-d H:i', $lastOld) . ' server time' : gmdate('Y-m-d H:i', $lastOld) . ' UTC';
+        $older = $old > 0 ? ' ' . $old . ' older lines left out' . ($lastOld > 0 ? ', the newest from ' . $newest : '') . '.' : '';
 
         return $lines ? $title . ', last 24 hours, newest last.' . $older . "\n" . implode("\n", $lines) : $title . ': no lines in the last 24 hours.' . $older;
     }

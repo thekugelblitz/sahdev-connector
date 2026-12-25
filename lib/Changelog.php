@@ -13,6 +13,11 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.10.79', 'date' => '2026-12-26', 'title' => 'Autopilot waits for fresh scores', 'changes' => [
+            ['improved', 'Autopilot decides from the mood and urgency scores of a ticket. When the customer has written again and the new message is not scored yet, Autopilot now waits for the score instead of using the old one. Until now a customer who first wrote calmly and then angrily could still get an automatic reply. In the Autopilot log such a ticket shows "waiting_analysis" until the next run.'],
+            ['fixed', 'When you tested Autopilot on a ticket yourself and the test ended in "hand to staff", Autopilot ignored every later message of that customer on the ticket. A test of yours no longer takes the ticket away from Autopilot. A real hand-over still does.'],
+            ['improved', 'Hosting account looks: when older lines of a web server log are left out, the note now also says the date of the newest one, marked "server time".'],
+        ]],
         ['version' => '6.10.78', 'date' => '2026-12-26', 'title' => 'A refused server login is not repeated every few minutes', 'changes' => [
             ['fixed', 'When a VPS node panel refused the login saved for it, Sahdev asked again at every check. After a few refusals the panel locked itself for a while, so the lock never ended. Sahdev now waits 6 hours before it asks again, and asks at once when you change the login saved for that server. Test now still asks at once.'],
             ['improved', 'While Sahdev waits, the server stays "Not watched" with the panel\'s own message and the time of the next try. Sahdev keeps checking that the server answers.'],

@@ -16232,6 +16232,10 @@
             "disposition": "connector",
             "reviewed": "6.10.59: the AI assistant page follows the ticket auto-resolve rules (terms, attempts, money per chat, misuse). Decided and stored in WHMCS; the answers, settings and maximums come from Cloud."
         },
+        "method:AutopilotProcessor::scoresAreOld": {
+            "disposition": "connector",
+            "reviewed": "6.10.79: Autopilot waits when the client wrote after the message the insights scores were made for; local read of ticket replies"
+        },
         "method:AutopilotProcessor::seemsSettled": {
             "disposition": "connector",
             "reviewed": "6.10.61: short answer when nothing is open; the verdict and the wording come from Sahdev Cloud (autopilot/draft, route settled)"
