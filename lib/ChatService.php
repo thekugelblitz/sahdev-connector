@@ -887,11 +887,14 @@ class ChatService
         // 6.9.44: fixes from Sahdev's safe list for the client's own site follow the answer as cards, approved with the PIN.
         FixChat::later($sessionId, (int) $clientId, (array) $diagnostic);
 
+        // 6.10.67: live chat points a signed-in client to the AI assistant page when it can look into their hosting.
+        $assistant = $clientId ? ClientAi::forChat((int) $clientId) : [];
+
         return self::cloudClientReply($cloud, $sessionId, $sessionUuid, $userMsgId ?? null, $toolCallsExecuted, [
             'intent' => $intent, 'client_context' => $clientContext, 'kb_context' => $kbContext, 'public_context' => $publicContext,
             'catalog_context' => $catalogContext, 'custom_org_prompt' => $customOrgPrompt, 'system_url' => $systemUrl,
             'diagnostic_block' => DiagnosticWorkflow::promptBlock($diagnostic), 'sender_name' => $senderName, 'message_text' => $messageText,
-        ] + ($clientMemory ? ['client_memory' => $clientMemory] : []), $clientId, $diagnostic);
+        ] + ($clientMemory ? ['client_memory' => $clientMemory] : []) + ($assistant ? ['ai_page' => $assistant] : []), $clientId, $diagnostic);
     }
 
     /**

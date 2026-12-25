@@ -13,6 +13,9 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.10.67', 'date' => '2026-12-25', 'title' => 'Live chat points clients to the AI assistant', 'changes' => [
+            ['improved', 'When a signed-in client asks live chat for something that needs a look inside their hosting account, such as a website error or an email problem, Sahdev now also tells them they can ask the AI assistant in their client area, with a link. It is only mentioned to clients who can use the assistant at that moment. It follows "Show the assistant to customers" under Workspace > Customer AI Assistant.'],
+        ]],
         ['version' => '6.10.66', 'date' => '2026-12-25', 'title' => 'Sahdev reads your domain prices', 'changes' => [
             ['fixed', 'Sahdev could not read your domain price list, so it had no registration prices when a client asked what a domain costs. In live chat and in ticket replies it now gets the price of each domain ending in the client\'s currency, with the extras that ending offers.'],
         ]],
