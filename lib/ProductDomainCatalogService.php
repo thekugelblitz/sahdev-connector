@@ -169,13 +169,18 @@ class ProductDomainCatalogService
         $lines[] = "Domain Search & Registration Link: " . ($systemUrl ? "{$systemUrl}/cart.php?a=add&domain=register" : "cart.php?a=add&domain=register");
         $lines[] = "Available Active TLDs & Rates (Registration per 1 Year):";
 
+        // The flags only say an extra is offered for the ending. Its price is one per currency, and only 0 means free.
+        $extraPrices = self::domainAddonPrices((int) $currency['id']);
         foreach ($tldsToShow as $tld) {
             $priceStr = $tld['price'] > 0 ? "{$curPrefix}{$tld['price']}{$curSuffix}/yr" : "Included with eligible annual plans";
             $addons = [];
-            if (!empty($tld['dns'])) $addons[] = "DNS Management";
-            if (!empty($tld['email'])) $addons[] = "Email Forwarding";
-            if (!empty($tld['idprotection'])) $addons[] = "ID Protection";
-            $addonStr = !empty($addons) ? " (" . implode(', ', $addons) . ")" : "";
+            foreach (['dns' => 'DNS Management', 'email' => 'Email Forwarding', 'idprotection' => 'ID Protection'] as $key => $label) {
+                if (!empty($tld[$key])) {
+                    $p = $extraPrices[$key] ?? null;
+                    $addons[] = $label . ($p === null ? '' : ($p > 0 ? ' ' . $curPrefix . number_format($p, 2, '.', '') . $curSuffix . '/yr' : ' free'));
+                }
+            }
+            $addonStr = !empty($addons) ? " (extras the client can add: " . implode(', ', $addons) . ")" : "";
 
             $lines[] = "- {$tld['extension']}: {$priceStr}{$addonStr}";
         }
@@ -577,6 +582,21 @@ class ProductDomainCatalogService
             return $final;
         } catch (\Throwable $e) {
             ModuleLogger::error('catalog_service', 'Error loading domain pricing: ' . $e->getMessage());
+            return [];
+        }
+    }
+
+    /**
+     * What the three domain extras cost a year in one currency (WHMCS: Domain Pricing > Domain Addons, one tblpricing row of
+     * type domainaddons). [] when there is no row, so nothing is said about their price.
+     */
+    private static function domainAddonPrices(int $currencyId): array
+    {
+        try {
+            $row = Capsule::table('tblpricing')->where('type', 'domainaddons')->where('currency', $currencyId)->where('relid', 0)->first();
+
+            return $row ? ['dns' => (float) $row->msetupfee, 'email' => (float) $row->qsetupfee, 'idprotection' => (float) $row->ssetupfee] : [];
+        } catch (\Throwable $e) {
             return [];
         }
     }

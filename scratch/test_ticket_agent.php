@@ -102,7 +102,11 @@ namespace {
         ['id' => 2, 'extension' => '.net', 'dnsmanagement' => '0', 'emailforwarding' => '0', 'idprotection' => '0', 'order' => 2]]);
     Capsule::table('tblpricing')->insert([['type' => 'domainregister', 'currency' => 2, 'relid' => 1, 'msetupfee' => 899], ['type' => 'domainregister', 'currency' => 2, 'relid' => 2, 'msetupfee' => 1099]]);
     $list = Catalog::priceList('price of a .com domain', 7);
-    check(strpos($list, '- .com: ₹899') !== false && strpos($list, '(DNS Management, ID Protection)') !== false && strpos($list, '.net') === false, 'the asked domain ending comes with its price and add-ons: ' . substr($list, (int) strpos($list, '=== ACTIVE DOMAIN')));
+    check(strpos($list, '- .com: ₹899') !== false && strpos($list, '(extras the client can add: DNS Management, ID Protection)') !== false && strpos($list, '.net') === false, 'the asked domain ending comes with its price and the extras it offers, no price said while none is known: ' . substr($list, (int) strpos($list, '=== ACTIVE DOMAIN')));
+    // What an extra costs is one row per currency (DNS, email forwarding, ID protection): only 0 is free.
+    Capsule::table('tblpricing')->insert(['type' => 'domainaddons', 'currency' => 2, 'relid' => 0, 'msetupfee' => 0, 'qsetupfee' => 50, 'ssetupfee' => 150]);
+    $list = Catalog::priceList('price of a .com domain', 7);
+    check(strpos($list, '(extras the client can add: DNS Management free, ID Protection ₹150.00/yr)') !== false, 'a paid extra is not called included: ' . substr($list, (int) strpos($list, '- .com')));
     check(strpos(json_encode(SahdevCloud\Lib\ModuleLogger::$lines), 'Error loading domain pricing') === false, 'and no error is logged for the domain price table');
 
     // The look.

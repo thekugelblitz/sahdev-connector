@@ -13,6 +13,9 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.10.68', 'date' => '2026-12-25', 'title' => 'Domain extras with their price', 'changes' => [
+            ['fixed', 'When a client asks what a domain costs, Sahdev could say the price includes DNS management, email forwarding or ID protection, although your price list only says these extras are offered. Sahdev now gets the price you set for each extra and says "free" only when that price is 0.'],
+        ]],
         ['version' => '6.10.67', 'date' => '2026-12-25', 'title' => 'Live chat points clients to the AI assistant', 'changes' => [
             ['improved', 'When a signed-in client asks live chat for something that needs a look inside their hosting account, such as a website error or an email problem, Sahdev now also tells them they can ask the AI assistant in their client area, with a link. It is only mentioned to clients who can use the assistant at that moment. It follows "Show the assistant to customers" under Workspace > Customer AI Assistant.'],
         ]],
