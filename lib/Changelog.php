@@ -13,6 +13,11 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.10.73', 'date' => '2026-12-26', 'title' => 'The Servers tab says when a server is not watched', 'changes' => [
+            ['fixed', 'On the Servers tab, the card of a server that Sahdev cannot read still said "Online" and "all services and disks are fine". It now says "Not watched" and gives the reason, as the Overview already did.'],
+            ['fixed', 'A server card said "all services and disks are fine" above rows marked Problem or Warning. When your rules ignore or allow those rows, or staff closed the warning, the card now says that no rule is failing and how many rows are marked.'],
+            ['fixed', 'When a VPS node panel refused the saved login, the reason shown was only that it gave no answer. It now says that the panel did not accept the login and what to check.'],
+        ]],
         ['version' => '6.10.72', 'date' => '2026-12-25', 'title' => 'Server problems are not missed', 'changes' => [
             ['fixed', 'A hosting server that was completely down was recorded as "login failed" and opened no incident. A server that does not answer now counts as down, and its incident opens after the minutes set in its rule.'],
             ['fixed', 'A server whose saved login no longer works looked fine, although nothing on it was being checked. It now shows "Not watched" on the Servers tab, and after 30 minutes everyone with Incident access gets one alert that says so.'],

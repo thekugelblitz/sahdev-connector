@@ -848,10 +848,10 @@ class ServerTelemetryService
 
             // act=manageserver is the node's CPU, RAM and disk use right now (act=server_stats is a month's history).
             $statRes = self::curlGet($baseUrl . "&act=manageserver");
-            if ($statRes['ok'] && !empty($statRes['data'])) {
-                $json = json_decode($statRes['data'], true);
+            if ($statRes['ok']) {
+                $json = json_decode((string) $statRes['data'], true);
                 if (!is_array($json)) {
-                    // A login page instead of API data: the panel is up, the API key or password is not accepted.
+                    // A login page, or an empty redirect to it, instead of API data: the panel is up, the API key or password is not accepted.
                     $lastError = 'the panel answered, but not with API data (check the API key and API password of this server in WHMCS)';
                     $panelUp = true;
                 }
