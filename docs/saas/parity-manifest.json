@@ -11439,6 +11439,10 @@
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"
         },
+        "method:ProductDomainCatalogService::domainAddonPrices": {
+            "disposition": "connector",
+            "reviewed": "6.10.68: reads what the three domain extras cost (tblpricing, type domainaddons) for the price list; no AI call"
+        },
         "method:ProductDomainCatalogService::getActiveDomainPricing": {
             "disposition": "connector",
             "reviewed": "ships unchanged; no unguarded local AI call"

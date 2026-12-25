@@ -13,6 +13,9 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.10.68', 'date' => '2026-12-25', 'title' => 'Domain extras with their price', 'changes' => [
+            ['fixed', 'When a client asks what a domain costs, Sahdev could say the price includes DNS management, email forwarding or ID protection, although your price list only says these extras are offered. Sahdev now gets the price you set for each extra and says "free" only when that price is 0.'],
+        ]],
         ['version' => '6.10.66', 'date' => '2026-12-25', 'title' => 'Sahdev reads your domain prices', 'changes' => [
             ['fixed', 'Sahdev could not read your domain price list, so it had no registration prices when a client asked what a domain costs. In live chat and in ticket replies it now gets the price of each domain ending in the client\'s currency, with the extras that ending offers.'],
         ]],
