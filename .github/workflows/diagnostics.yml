@@ -60,6 +60,7 @@ jobs:
           php scratch/test_chat_spam.php
           php scratch/test_quota_exemption.php
           php scratch/test_help_page.php
+          php scratch/test_log_ship_time.php
           php scratch/test_sahdev_chat_styles.php
           php scratch/test_chat_alias.php
           php scratch/test_chat_links.php

@@ -13,6 +13,9 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.10.84', 'date' => '2026-12-26', 'title' => 'Log times in Sahdev Cloud are right', 'changes' => [
+            ['fixed', 'Logs that your WHMCS sends to Sahdev Cloud carried a time without a time zone, so the portal showed them shifted by your distance from world time (5.5 hours late for India). Each time now goes out with your time zone. Logs sent before this update keep their old, shifted time.'],
+        ]],
         ['version' => '6.10.83', 'date' => '2026-12-26', 'title' => 'Payment gateway warnings count real failures only', 'changes' => [
             ['fixed', 'Business > Support and Sahdev could warn that a payment gateway failed every payment while the payments went through. A payment counted as failed unless the gateway wrote one exact word for it; gateways that word a paid payment differently looked 100% failed. Payments are now read by what the gateway wrote: worked, failed, or neither.'],
             ['fixed', 'Lines in the gateway log that are no payment, such as a saved card or a subscription notice, are no longer counted as failed payments. "Attempts" in the "Payment gateways, last 30 days" table now means payments only.'],
