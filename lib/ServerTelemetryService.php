@@ -886,6 +886,11 @@ class ServerTelemetryService
                     }
                     if (!$stats && !$disks) {
                         $answerKeys = implode(', ', array_slice(array_map('strval', array_keys($json)), 0, 12));
+                        // Seen live (6.10.73): the panel answers a refused request with its own "error" text. Show it, never only the word.
+                        $said = array_filter((array) ($json['error'] ?? []), 'is_scalar');
+                        if ($said) {
+                            $answerKeys = 'the panel said: ' . substr(trim(strip_tags(self::redact(implode('; ', array_map('strval', $said))))), 0, 200);
+                        }
                     }
 
                     // Fetch VPS list
@@ -941,7 +946,7 @@ class ServerTelemetryService
             'message' => $sshUp ? 'SSH port is open.' : 'SSH port is closed.',
         ];
         $vRead = array_keys(array_filter(['CPU' => isset($stats['cpu_percent']), 'RAM' => isset($stats['memory_used_percent']), 'disk' => (bool) $disks]));
-        $vWhy = $apiAnswered ? ('the answer had no CPU, RAM or disk figures' . ($answerKeys !== '' ? " (it had: {$answerKeys})" : '')) : ($lastError ?: 'the API gave no answer');
+        $vWhy = $apiAnswered ? ('the answer had no CPU, RAM or disk figures' . ($answerKeys !== '' ? (strpos($answerKeys, 'the panel said: ') === 0 ? " ({$answerKeys})" : " (it had: {$answerKeys})") : '')) : ($lastError ?: 'the API gave no answer');
 
         if (!$reachable) {
             $serviceOutages[] = "Virtualizor node unreachable on port 4085/4084";
