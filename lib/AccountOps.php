@@ -346,7 +346,7 @@ class AccountOps
             }
             $line = preg_replace('/^\[[^\]]*\d{2}:\d{2}:\d{2}[^\]]*\]\s*/', '', $line);
             $line = trim(preg_replace('/\s+/', ' ', preg_replace('/\[(?:pid|tid|client|remote) [^\]]*\]\s*/i', '', $line)));
-            if ($line === '' || preg_match('/^(#\d+ |Stack trace:|thrown in |PHP\s+\d+\. )/', $line)) continue;
+            if ($line === '' || preg_match('/^(#\d+ |(?:PHP )?Stack trace:|thrown in|PHP\s+\d+\. )/', $line)) continue;
             if (($at > 0 && $at < $now - self::RECENT_SECONDS) || ($row[3] > 0 && $row[3] < $now - self::RECENT_SECONDS - self::ZONE_SLACK)) {
                 $old++;
                 $lastOld = max($lastOld, $at);
@@ -804,7 +804,11 @@ class AccountOps
             $line = trim($line);
             if ($line === '' || $line[0] === '#') continue;
             // Values set for the site's code can be keys or passwords: the name stays, the value goes.
-            $lines[] = preg_replace(['/^(SetEnv\s+\S+)\s+.*$/i', '/^(RequestHeader\s+\w+\s+\S+)\s+.*$/i'], '$1 [hidden]', $line);
+            $line = preg_replace(['/^(SetEnv\s+\S+)\s+.*$/i', '/^((?:Request)?Header\s+(?:always\s+)?\w+\s+\S+)\s+.*$/i'], '$1 [hidden]', $line);
+            // SetEnvIf keeps its test, the value after "=" goes.
+            $lines[] = preg_replace_callback('/^(SetEnvIf(?:NoCase)?\s+)(.*)$/i', static function ($m) {
+                return $m[1] . preg_replace('/=("[^"]*"|\S+)/', '=[hidden]', $m[2]);
+            }, $line);
         }
         self::add($ctx, 'htaccess', $facts . ', ' . count($lines) . " lines without comments:\n" . implode("\n", $lines));
     }
@@ -869,7 +873,16 @@ class AccountOps
 
             return false;
         };
+        // The entry of the site's own vhost serves it; another entry that lists the name too (an old one) comes after.
+        $own = $rest = [];
         foreach ($data as $site) {
+            if (is_array($site) && $ctx['vhost'] !== '' && strtolower((string) ($site['servername'] ?? '')) === strtolower($ctx['vhost'])) {
+                $own[] = $site;
+            } else {
+                $rest[] = $site;
+            }
+        }
+        foreach (array_merge($own, $rest) as $site) {
             $cert = is_array($site) ? (array) ($site['certificate'] ?? []) : [];
             $names = (array) ($cert['domains'] ?? []);
             if (!$cert || !$covers($names, $ctx['host'])) continue;

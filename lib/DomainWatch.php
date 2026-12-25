@@ -334,9 +334,9 @@ final class DomainWatch
 
             return;
         }
-        $set = ['domain' => $base['domain'], 'invoice_id' => $base['invoice_id'], 'kind' => $base['kind'], 'evidence' => $json,
+        $set = ['domain' => $base['domain'], 'client_id' => $base['client_id'], 'invoice_id' => $base['invoice_id'], 'kind' => $base['kind'], 'evidence' => $json,
             'last_seen_at' => $at, 'problem_now' => 1, 'updated_at' => $at];
-        $bump = $json !== (string) $row->evidence || empty($row->problem_now);
+        $bump = $json !== (string) $row->evidence || empty($row->problem_now) || (int) $row->client_id !== (int) $base['client_id'];
         // Reopen only on a check made after staff marked it resolved (resolving drops the cached registry answer).
         if ($row->status === 'resolved' && $seenAt > (int) strtotime((string) $row->changed_at)) {
             $set += ['status' => 'investigate', 'changed_by' => self::ACTOR, 'changed_at' => $at,
@@ -570,6 +570,10 @@ final class DomainWatch
         if ($v === '' || strpos($v, '0000-00-00') === 0) {
             return null;
         }
+        // strtotime reads 01/12/2027 as month/day; registries that write slashes (WHOIS-only ccTLDs) mean day/month.
+        if (preg_match('~^(\d{1,2})/(\d{1,2})/(\d{4})\b~', $v, $m)) {
+            return checkdate((int) $m[2], (int) $m[1], (int) $m[3]) ? sprintf('%04d-%02d-%02d', $m[3], $m[2], $m[1]) : null;
+        }
         $t = strtotime($v);
 
         return $t ? date('Y-m-d', $t) : null;
@@ -625,7 +629,8 @@ final class DomainWatch
         $rev = (int) $row->rev + 1;
         $set += ['changed_by' => mb_substr($actor, 0, 128), 'changed_at' => $at, 'rev' => $rev, 'updated_at' => date('Y-m-d H:i:s'),
             'history' => self::pushEvent((string) $row->history, self::event($at, $actor, $what))];
-        if (!$mirror) {
+        if (!$mirror && (int) $row->pushed_rev >= (int) $row->rev) {
+            // Already in Cloud, unless an earlier change here was not pushed yet: then this rev still goes.
             $set['pushed_rev'] = $rev;
         }
         Capsule::table(self::TABLE)->where('id', $row->id)->update($set);

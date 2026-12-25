@@ -1111,8 +1111,8 @@ namespace {
     expect($r['ok'] && $sites['alice']['apps']['shop']['enabled'] === 1, 'Applied from the offer: ' . $r['message']);
     T::undo($r['id'], 'admin 2'); $sites['alice']['apps']['shop']['enabled'] = 1; $acted();
     $files["$home/shop/stderr.log"] = "Error: Cannot find module 'express'\nRequire stack:\n";
-    $files["$home/public_html/error_log"] = "[09-Dec-2026 10:00:00 UTC] WordPress database error Table './alice_wp/wp_options' is marked as crashed and should be repaired\n"
-        . "[09-Dec-2026 10:00:01 UTC] WordPress database error Table './bob_shop/wp_posts' is marked as crashed and should be repaired\n";
+    $files["$home/public_html/error_log"] = '[' . gmdate('d-M-Y H:i:s') . " UTC] WordPress database error Table './alice_wp/wp_options' is marked as crashed and should be repaired\n"
+        . '[' . gmdate('d-M-Y H:i:s') . " UTC] WordPress database error Table './bob_shop/wp_posts' is marked as crashed and should be repaired\n";
     $site = 503; $sites['alice']['cert_until'] = time() - 86400;
     $s = $F::survey('example.com');
     $fixes = array_column($s['offers'], 'fix');

@@ -53,6 +53,7 @@ final class BiRevenue
         $cash = self::cashTile($view);
         $lost = self::lostCount($view, $then, $last);
         $startClients = self::clients($view, $was['clients']);
+        $lostStart = self::lostCount($view, $then, $last, true);
         $nowClients = self::clients($view, $now['clients']);
         $overdue = self::overdue($view);
         $frt = self::firstReply();
@@ -70,7 +71,7 @@ final class BiRevenue
             ]),
             BiReports::tile('lost', 'Clients lost', ['d' => (string) $lost, 'v' => $lost, 'tone' => $lost > 0 ? 'bad' : 'good'], [
                 'sub' => $hasHistory
-                    ? ($startClients > 0 ? number_format($lost / $startClients * 100, 1) . '% of ' . number_format($startClients) . ' paying clients, ' : '') . $sinceLabel
+                    ? ($startClients > 0 && $lostStart <= $startClients ? number_format($lostStart / $startClients * 100, 1) . '% of ' . number_format($startClients) . ' paying clients, ' : '') . $sinceLabel
                     : 'counted from today',
                 'why' => $lost > 0 ? ['key' => 'lost_clients', 'params' => (object) []] : null,
             ]),
@@ -478,14 +479,23 @@ final class BiRevenue
         return ['x' => array_keys($days), 'values' => array_map(function ($v) { return round($v, 2); }, array_values($days))];
     }
 
-    private static function lostCount(array $view, string $then, string $last): int
+    private static function lostCount(array $view, string $then, string $last, bool $fromStart = false): int
     {
         $query = Capsule::table(Bi::MOVES)->where('move', 'churn')->where('day', '>', $then)->where('day', '<=', $last);
         if ($view['mode'] === 'native') {
             $query->where('currency_id', $view['currency']);
         }
+        if (!$fromStart) {
+            return (int) $query->distinct()->count('client_id');
+        }
+        // Only clients paying on the opening day: one whose first move in the period is new or reactivation was not.
+        $first = [];
+        foreach (Capsule::table(Bi::MOVES)->whereIn('client_id', $query->select('client_id'))->where('day', '>', $then)->where('day', '<=', $last)
+            ->orderBy('day')->orderBy('id')->get(['client_id', 'move']) as $m) {
+            $first[(int) $m->client_id] = $first[(int) $m->client_id] ?? (string) $m->move;
+        }
 
-        return (int) $query->distinct()->count('client_id');
+        return count(array_filter($first, function ($move) { return !in_array($move, ['new', 'reactivation'], true); }));
     }
 
     private static function byCurrency(array $view, array $now, array $was, string $then, string $last): array
