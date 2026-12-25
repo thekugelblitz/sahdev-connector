@@ -13,8 +13,16 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
-        ['version' => '6.10.82', 'date' => '2026-12-26', 'title' => 'Log times in Sahdev Cloud are right', 'changes' => [
+        ['version' => '6.10.84', 'date' => '2026-12-26', 'title' => 'Log times in Sahdev Cloud are right', 'changes' => [
             ['fixed', 'Logs that your WHMCS sends to Sahdev Cloud carried a time without a time zone, so the portal showed them shifted by your distance from world time (5.5 hours late for India). Each time now goes out with your time zone. Logs sent before this update keep their old, shifted time.'],
+        ]],
+        ['version' => '6.10.83', 'date' => '2026-12-26', 'title' => 'Payment gateway warnings count real failures only', 'changes' => [
+            ['fixed', 'Business > Support and Sahdev could warn that a payment gateway failed every payment while the payments went through. A payment counted as failed unless the gateway wrote one exact word for it; gateways that word a paid payment differently looked 100% failed. Payments are now read by what the gateway wrote: worked, failed, or neither.'],
+            ['fixed', 'Lines in the gateway log that are no payment, such as a saved card or a subscription notice, are no longer counted as failed payments. "Attempts" in the "Payment gateways, last 30 days" table now means payments only.'],
+            ['fixed', 'A payment gateway warning stayed on the page for ever. It now leaves after the next daily check that no longer finds the problem. Wrong warnings from before this update go the same way.'],
+        ]],
+        ['version' => '6.10.82', 'date' => '2026-12-26', 'title' => 'VPS nodes: Sahdev signs in the way WHMCS does', 'changes' => [
+            ['fixed', 'A VPS node could refuse Sahdev although WHMCS manages that node with the same saved login. When Sahdev asks a VPS node for its figures, it now also signs in the way WHMCS does.'],
         ]],
         ['version' => '6.10.81', 'date' => '2026-12-26', 'title' => 'Copilot screenshots are accepted', 'changes' => [
             ['fixed', 'In 6.10.80, Ops Copilot refused every screenshot with "Only pictures can be added". Screenshots you add with the picture button, by pasting or by dropping are now accepted.'],
