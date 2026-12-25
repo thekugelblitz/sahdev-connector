@@ -667,6 +667,7 @@ class SchemaManager
                     $table->timestamp('deleted_at')->nullable();
                     $table->tinyInteger('is_silent')->default(0);
                     $table->string('sender_photo', 500)->nullable();
+                    $table->text('images_json')->nullable();
                     $table->timestamp('created_at')->useCurrent()->index();
                     $table->timestamp('updated_at')->nullable();
                 });
@@ -685,6 +686,8 @@ class SchemaManager
                     'updated_at'      => function ($table) { $table->timestamp('updated_at')->nullable(); },
                     // 6.10.10: the photo the visitor sees beside a staff message
                     'sender_photo'    => function ($table) { $table->string('sender_photo', 500)->nullable(); },
+                    // 6.10.79: the screenshots a staff member added to a Copilot message (CopilotImages)
+                    'images_json'     => function ($table) { $table->text('images_json')->nullable(); },
                 ];
                 foreach ($msgCols as $col => $fn) {
                     if (!Capsule::schema()->hasColumn('tblsahdevcli_chat_messages', $col)) {

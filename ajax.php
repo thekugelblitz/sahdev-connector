@@ -1005,6 +1005,7 @@ $getAllowedActions = [
     'client_chat_get_history', 'client_chat_load_session', 'client_chat_poll',
     'admin_heartbeat', 'admin_live_console_poll', 'admin_live_console_account_info',
     'admin_live_console_canned_responses',
+    'copilot_image', // shows a staff member a screenshot of their own Copilot thread; reads only
     'mobile_poll', 'mobile_chat_history', 'mobile_client_info', 'mobile_canned_responses', 'mobile_heartbeat', 'mobile_presence', 'mobile_notify_prefs', 'mobile_apk_download', 'mobile_qr_status'
 ];
 $isGetAllowed = in_array($action, $getAllowedActions, true);
@@ -1032,7 +1033,7 @@ $allowedActions = [
     'run_manual_tool', 'autopilot_test_run', 'auto_resolve_switch', 'set_ui_theme', 'set_theme_mode', 'get_header_server_widget', 'snooze_cloud_banner', 'refresh_cloud_balance',
     'server_sso',
     // Sahdev 3.2 Organization Assistant: Copilot, Safe Ops, Chat, Metrics
-    'copilot_send_message', 'copilot_stream', 'copilot_execute_op', 'copilot_rollback_op',
+    'copilot_send_message', 'copilot_image', 'copilot_stream', 'copilot_execute_op', 'copilot_rollback_op',
     'chat_takeover', 'fetch_openrouter_models', 'get_metrics_data',
     'client_chat_init', 'client_chat_message', 'client_chat_escalate',
     'client_chat_get_history', 'client_chat_load_session', 'client_chat_new_session',
@@ -1183,7 +1184,7 @@ $excludeReplyIds = \SahdevCloud\Lib\DraftRefine::excluded($_POST['exclude_messag
         'test_whmcs_cron_http', 'run_tools_queue', 'get_tools_operations',
         'get_open_payload', 'analyze_open_context',
         'business', 'client_memory', 'autopilot_test_run', 'set_ui_theme', 'set_theme_mode', 'get_header_server_widget', 'incident_feed_op', 'incident_poll_server', 'snooze_cloud_banner', 'refresh_cloud_balance',
-        'copilot_send_message', 'copilot_stream', 'copilot_execute_op', 'copilot_rollback_op',
+        'copilot_send_message', 'copilot_image', 'copilot_stream', 'copilot_execute_op', 'copilot_rollback_op',
         'chat_takeover', 'fetch_openrouter_models', 'get_metrics_data',
         'client_chat_init', 'client_chat_message', 'client_chat_escalate',
         'client_chat_get_history', 'client_chat_load_session', 'client_chat_new_session',
@@ -1268,6 +1269,7 @@ $excludeReplyIds = \SahdevCloud\Lib\DraftRefine::excluded($_POST['exclude_messag
         'get_analytics_period'        => \SahdevCloud\Lib\PermissionService::PERM_ANALYTICS_VIEW,
         'delete_audit_entries'        => \SahdevCloud\Lib\PermissionService::PERM_AUDIT_MANAGE,
         'copilot_send_message'        => \SahdevCloud\Lib\PermissionService::PERM_COPILOT_USE,
+        'copilot_image'               => \SahdevCloud\Lib\PermissionService::PERM_COPILOT_USE,
         'copilot_stream'              => \SahdevCloud\Lib\PermissionService::PERM_COPILOT_USE,
         'copilot_execute_op'          => \SahdevCloud\Lib\PermissionService::PERM_OPS_EXECUTE,
         'copilot_rollback_op'         => \SahdevCloud\Lib\PermissionService::PERM_OPS_ROLLBACK,
@@ -1389,7 +1391,7 @@ try {
     );
 
     $skipPrefGuardActions = [
-        'copilot_send_message', 'copilot_stream', 'copilot_execute_op', 'copilot_rollback_op',
+        'copilot_send_message', 'copilot_image', 'copilot_stream', 'copilot_execute_op', 'copilot_rollback_op',
         'chat_takeover', 'fetch_openrouter_models', 'get_metrics_data', 'business',
         'client_chat_init', 'client_chat_message', 'client_chat_escalate',
         'client_chat_get_history', 'client_chat_load_session', 'client_chat_new_session',
@@ -1416,7 +1418,7 @@ try {
     // Ops uses its own provider routing. A missing Ticket AI provider must not
     // prevent Copilot, confirmed operations, or rollback from reaching their handlers.
     $isCopilotAction = in_array($action, [
-        'copilot_send_message', 'copilot_stream', 'copilot_execute_op', 'copilot_rollback_op', 'chat_takeover',
+        'copilot_send_message', 'copilot_image', 'copilot_stream', 'copilot_execute_op', 'copilot_rollback_op', 'chat_takeover',
     ], true);
     // v6 Phase 8: settings this action changes are sent to Sahdev Cloud, the source of truth.
     $cloudSettingsSync = \SahdevCloud\Lib\Cloud\CloudSync::forCurrentInstall();
@@ -2207,14 +2209,30 @@ try {
         $pageContextRaw = $_POST['page_context'] ?? [];
         $pageContext = is_array($pageContextRaw) ? $pageContextRaw : (json_decode((string) $pageContextRaw, true) ?: []);
 
+        // 6.10.79: screenshots, a JSON list of data: URLs. Only from the POST body (this action is POST + CSRF).
+        $images = \SahdevCloud\Lib\CopilotImages::posted($_POST['images'] ?? null);
+        if ($images === null) {
+            header('HTTP/1.1 400 Bad Request');
+            echo json_encode(['status' => 'error', 'message' => 'Only pictures can be added (PNG, JPEG, WebP or GIF).']);
+            exit;
+        }
+        if ($userMessageText === '' && $images) {
+            $userMessageText = 'Screenshot attached.';
+        }
+
         if (empty($userMessageText)) {
             header('HTTP/1.1 400 Bad Request');
             echo json_encode(['status' => 'error', 'message' => 'Message cannot be empty.']);
             exit;
         }
 
-        $result = \SahdevCloud\Lib\ChatService::handleAdminMessage((int) $adminId, $sessionUuid, $userMessageText, $pageContext);
+        $result = \SahdevCloud\Lib\ChatService::handleAdminMessage((int) $adminId, $sessionUuid, $userMessageText, $pageContext, $images);
         $response = array_merge(['status' => ($result['success'] ?? false) ? 'success' : 'error'], $result);
+    } elseif ($action === 'copilot_image') {
+        // Sends the picture and ends the request when it is a screenshot of this staff member's own thread.
+        \SahdevCloud\Lib\CopilotImages::serve((int) $adminId, trim((string) ($_GET['session_uuid'] ?? '')), trim((string) ($_GET['i'] ?? '')));
+        header('HTTP/1.1 404 Not Found');
+        $response = ['status' => 'error', 'message' => 'That picture is not here.'];
     } elseif ($action === 'copilot_stream') {
         // Real-time SSE streaming
         header('Content-Type: text/event-stream; charset=utf-8');

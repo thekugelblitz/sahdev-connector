@@ -13,6 +13,12 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.10.79', 'date' => '2026-12-26', 'title' => 'Give Copilot a screenshot', 'changes' => [
+            ['new', 'Ops Copilot reads screenshots. In the Copilot window and on the Copilot page, press the picture button beside Send, paste a screenshot, or drop one on the window. Copilot reads the error or the screen and answers from it. You can send a screenshot without any text.'],
+            ['new', 'Up to 3 screenshots a message and 40 a day for each staff member. PNG, JPEG, WebP and GIF pictures are taken; anything else is refused. Large pictures are made smaller before the AI gets them, which keeps the cost low.'],
+            ['improved', 'A screenshot is shown only to the staff member who added it, and it is deleted when that conversation is deleted.'],
+            ['improved', 'If the AI model chosen for Copilot cannot read pictures, the "Reading pictures" model from Sahdev Cloud\'s AI models page answers that message instead.'],
+        ]],
         ['version' => '6.10.78', 'date' => '2026-12-26', 'title' => 'A refused server login is not repeated every few minutes', 'changes' => [
             ['fixed', 'When a VPS node panel refused the login saved for it, Sahdev asked again at every check. After a few refusals the panel locked itself for a while, so the lock never ended. Sahdev now waits 6 hours before it asks again, and asks at once when you change the login saved for that server. Test now still asks at once.'],
             ['improved', 'While Sahdev waits, the server stays "Not watched" with the panel\'s own message and the time of the next try. Sahdev keeps checking that the server answers.'],
