@@ -759,6 +759,32 @@ namespace {
     $said = $STS::collect($vRow('PASS1'));
     check($said['is_reachable'] === true && strpos((string) $said['unwatched'], '(the panel said: Your IP is not allowed)') !== false,
         'a Virtualizor refusal shows what the panel said: ' . json_encode($said['unwatched'] ?? null));
+    // Seen live (6.10.76): the panel locked its API after 5 refused logins, and a poll every 15 minutes kept it locked.
+    // A refused login is asked again after LOGIN_RETRY_HOURS, or at once when the saved login changes.
+    $vPanel = @stream_socket_server('tcp://127.0.0.1:4085'); // the port check must find the panel up
+    $asked = 0;
+    $STS::$curl = function () use (&$asked) { $asked++; return [json_encode(['error' => ['Invalid API key']]), 200, '']; };
+    $t0 = Carbon::now();
+    $STS::pollSingleServer($vRow('WRONG'));
+    $first = $asked;
+    Carbon::setTestNow($t0->copy()->addMinutes(15));
+    $again = $STS::pollSingleServer($vRow('WRONG'));
+    check($first > 0 && $asked === $first && $again['is_reachable'] === true && strpos((string) $again['unwatched'], 'the panel said: Invalid API key') !== false
+        && strpos((string) $again['unwatched'], 'Sahdev asks the panel again at') !== false && Engine::checks($again)[0]['state'] === 'unknown',
+        'a refused login is not asked again at the next poll: ' . json_encode([$first, $asked, $again['unwatched'] ?? null]));
+    $STS::pollSingleServer($vRow('OTHER'));
+    check($asked > $first, 'a changed login is tried at once');
+    $mid = $asked;
+    Carbon::setTestNow($t0->copy()->addMinutes(15 + $STS::LOGIN_RETRY_HOURS * 60 + 1));
+    $STS::pollSingleServer($vRow('OTHER'));
+    check($asked > $mid, 'the refused login is tried again after the wait');
+    $STS::$curl = function ($url) { return strpos($url, 'act=manageserver') !== false ? [json_encode(['usage' => ['cpu' => ['percent' => 5]]]), 200, ''] : [json_encode(['vs' => []]), 200, '']; };
+    Carbon::setTestNow($t0->copy()->addHours(2 * $STS::LOGIN_RETRY_HOURS + 1));
+    $fine = $STS::pollSingleServer($vRow('OTHER'));
+    $kept = json_decode((string) Capsule::table('tblsahdevcli_server_telemetry')->where('server_id', 53)->value('server_stats_json'), true);
+    check(($fine['unwatched'] ?? 'x') === '' && empty($kept['login_refused']), 'a login that works again clears the wait');
+    Carbon::setTestNow($t0);
+    $vPanel = null;
     $STS::$curl = null;
     restore_error_handler();
     fclose($listen);

@@ -20,6 +20,10 @@ class ServerTelemetryService
     /** 6.9.32: a server with a failing check that may open an incident is checked again this soon, not at the next interval. */
     const RECHECK_MINS = 2;
     private const HTTP_TIMEOUT_SEC = 7;
+    /** A panel that refused the saved login is asked again this late: repeated refusals make a panel lock its API for this address. */
+    const LOGIN_RETRY_HOURS = 6;
+    /** Set by pollSingleServer while a refused login is not asked again: the reason to show. Empty otherwise, and in "Test now". */
+    private static $heldLogin = '';
 
     /** "Test now" records each call here (URL without keys, HTTP code, time); null during normal polls. */
     public static $trace = null;
@@ -226,8 +230,23 @@ class ServerTelemetryService
         $existingRow = Capsule::table('tblsahdevcli_server_telemetry')->where('server_id', $serverId)->first();
         $configuredRole = (string) ($existingRow->server_role ?? 'auto');
 
+        // A refused login is not repeated at every poll (seen live, 6.10.76: the panel locked its API after 5 refusals).
+        $prev = !empty($existingRow->server_stats_json) ? (array) json_decode((string) $existingRow->server_stats_json, true) : [];
+        $was = (array) ($prev['login_refused'] ?? []);
+        $fp = sha1(implode('|', [$serverHost, (string) ($server->username ?? ''), (string) ($server->password ?? ''), (string) ($server->accesshash ?? ''), (string) ($server->port ?? '')]));
+        $nowTs = Carbon::now()->getTimestamp();
+        $holdUntil = (int) ($was['at'] ?? 0) + self::LOGIN_RETRY_HOURS * 3600;
+        $hold = !empty($was['why']) && ($was['fp'] ?? '') === $fp && $nowTs < $holdUntil;
+        self::$heldLogin = $hold ? $was['why'] . ' Sahdev asks the panel again at ' . Carbon::createFromTimestamp($holdUntil)->format('H:i')
+            . ', or at once when the login saved for this server changes: a panel locks its API when a refused login is repeated. Test now asks at once.' : '';
+
         $started = microtime(true);
-        $telemetry = self::collect($server);
+        try {
+            $telemetry = self::collect($server);
+        } finally {
+            self::$heldLogin = '';
+        }
+        $refusedWhy = (string) ($telemetry['login_refused'] ?? '');
         $elapsedMs = (int) round((microtime(true) - $started) * 1000);
         $telemetry['elapsed_ms'] = $elapsedMs;
 
@@ -249,6 +268,7 @@ class ServerTelemetryService
             'notes' => $telemetry['notes'] ?? [],
             'custom' => $telemetry['custom'] ?? [],
             'unwatched' => (string) ($telemetry['unwatched'] ?? ''),
+            'login_refused' => $hold ? $was : ($refusedWhy !== '' ? ['at' => $nowTs, 'fp' => $fp, 'why' => $refusedWhy] : null),
         ]);
 
         $row = [
@@ -841,7 +861,9 @@ class ServerTelemetryService
         $accountNotices = [];
         $lastError = null;
 
-        foreach ($portsToTry as $port) {
+        $held = self::$heldLogin;
+        $refused = false;
+        foreach ($held !== '' ? [] : $portsToTry as $port) {
             $scheme = $port === 4084 ? 'http://' : 'https://';
             // The admin API signs in with adminapikey and adminapipass (Virtualizor docs: Admin API > Authentication).
             $baseUrl = "{$scheme}{$host}:{$port}/index.php?api=json&adminapikey=" . rawurlencode($apiKey) . "&adminapipass=" . rawurlencode($apiPass);
@@ -854,6 +876,7 @@ class ServerTelemetryService
                     // A login page, or an empty redirect to it, instead of API data: the panel is up, the API key or password is not accepted.
                     $lastError = 'the panel answered, but not with API data (check the API key and API password of this server in WHMCS)';
                     $panelUp = true;
+                    $refused = true;
                 }
                 if (is_array($json)) {
                     $reachable = true;
@@ -889,6 +912,7 @@ class ServerTelemetryService
                         // Seen live (6.10.73): the panel answers a refused request with its own "error" text. Show it, never only the word.
                         $said = array_filter((array) ($json['error'] ?? []), 'is_scalar');
                         if ($said) {
+                            $refused = true;
                             $answerKeys = 'the panel said: ' . substr(trim(strip_tags(self::redact(implode('; ', array_map('strval', $said))))), 0, 200);
                         }
                     }
@@ -946,7 +970,7 @@ class ServerTelemetryService
             'message' => $sshUp ? 'SSH port is open.' : 'SSH port is closed.',
         ];
         $vRead = array_keys(array_filter(['CPU' => isset($stats['cpu_percent']), 'RAM' => isset($stats['memory_used_percent']), 'disk' => (bool) $disks]));
-        $vWhy = $apiAnswered ? ('the answer had no CPU, RAM or disk figures' . ($answerKeys !== '' ? (strpos($answerKeys, 'the panel said: ') === 0 ? " ({$answerKeys})" : " (it had: {$answerKeys})") : '')) : ($lastError ?: 'the API gave no answer');
+        $vWhy = $held !== '' ? $held : ($apiAnswered ? ('the answer had no CPU, RAM or disk figures' . ($answerKeys !== '' ? (strpos($answerKeys, 'the panel said: ') === 0 ? " ({$answerKeys})" : " (it had: {$answerKeys})") : '')) : ($lastError ?: 'the API gave no answer'));
 
         if (!$reachable) {
             $serviceOutages[] = "Virtualizor node unreachable on port 4085/4084";
@@ -957,6 +981,8 @@ class ServerTelemetryService
             'is_reachable' => $reachable,
             // The panel port is open but the API gave nothing: up, and not watched.
             'unwatched' => ($reachable && !$vRead) ? $vWhy : '',
+            // The panel refused the login just now: pollSingleServer does not ask again for LOGIN_RETRY_HOURS.
+            'login_refused' => ($held === '' && $refused && !$vRead) ? $vWhy : '',
             'error' => !$reachable ? ($lastError ?: "Virtualizor node unreachable on port 4085/4084") : null,
             'accounts' => $accounts,
             'stats' => $stats,

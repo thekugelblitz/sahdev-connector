@@ -13,6 +13,10 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.10.78', 'date' => '2026-12-26', 'title' => 'A refused server login is not repeated every few minutes', 'changes' => [
+            ['fixed', 'When a VPS node panel refused the login saved for it, Sahdev asked again at every check. After a few refusals the panel locked itself for a while, so the lock never ended. Sahdev now waits 6 hours before it asks again, and asks at once when you change the login saved for that server. Test now still asks at once.'],
+            ['improved', 'While Sahdev waits, the server stays "Not watched" with the panel\'s own message and the time of the next try. Sahdev keeps checking that the server answers.'],
+        ]],
         ['version' => '6.10.76', 'date' => '2026-12-26', 'title' => 'A VPS node that refuses Sahdev says why', 'changes' => [
             ['fixed', 'When a VPS node panel refused Sahdev\'s request, the Servers tab and Test now showed only the word "error". They now show the message the panel gave, so you can see what to correct on the node.'],
         ]],
