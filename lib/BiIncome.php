@@ -217,7 +217,7 @@ final class BiIncome
             for ($i = 12; $i >= 1; $i--) {
                 $from = date('Y-m-01', strtotime(substr($today, 0, 7) . '-01 -' . $i . ' months'));
                 $to = date('Y-m-01', strtotime($from . ' +1 month'));
-                $rows = Capsule::table('tblaccounts as a')->join('tblclients as c', 'c.id', '=', 'a.userid')->where('a.date', '>=', $from)->where('a.date', '<', $to)
+                $rows = Capsule::table('tblaccounts as a')->join('tblclients as c', 'c.id', '=', 'a.userid')->where('a.date', '>=', $from)->where('a.date', '<', $to)->whereRaw('NOT ' . Bi::noteSql('a'))
                     ->groupBy('c.currency')->selectRaw('c.currency AS cur, SUM(a.amountin - a.amountout) AS total')->get();
                 foreach ($rows as $r) {
                     $out[substr($from, 0, 7)][(int) $r->cur] = round((float) $r->total, 2);
@@ -325,7 +325,7 @@ final class BiIncome
         $since = date('Y-m-d', strtotime($today . ' -365 days'));
         $byMethod = [];
         $paid = 0.0;
-        $query = Capsule::table('tblaccounts as a')->join('tblclients as c', 'c.id', '=', 'a.userid')->where('a.date', '>=', $since)->where('a.amountin', '>', 0);
+        $query = Capsule::table('tblaccounts as a')->join('tblclients as c', 'c.id', '=', 'a.userid')->where('a.date', '>=', $since)->where('a.amountin', '>', 0)->whereRaw('NOT ' . Bi::noteSql('a'));
         if ($view['mode'] === 'native') {
             $query->where('c.currency', $view['currency']);
         }

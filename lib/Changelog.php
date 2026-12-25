@@ -13,6 +13,18 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.10.65', 'date' => '2026-12-25', 'title' => 'Many fixes from a full code check', 'changes' => [
+            ['fixed', 'Undo of a hosting change is safer. It no longer leaves an empty file when the saved copy cannot be read. The check a few minutes after a change looks at the right server, so it no longer undoes a good change. Redo stays available after a Redo that failed, and an undo that is stuck is no longer shown as finished.'],
+            ['fixed', 'A client who answers "I haven\'t approved this", "nope", "cannot" or with a question is no longer read as saying yes to a change.'],
+            ['fixed', 'Passwords, keys and tokens are hidden in more places: in the record of a change, in emailed replies and in what Sahdev reads from a hosting account.'],
+            ['fixed', 'On the AI assistant page, a client can decline a step that failed or was refused. The later steps can then be approved, and the page says what to do.'],
+            ['fixed', 'A setting that is switched off with a comment in a WordPress settings file is no longer read as the live database name, user or password.'],
+            ['fixed', 'Autopilot finds its own earlier reply when the name it shows differs from its username. A draft that only failed its check can be sent from the phone notification again.'],
+            ['fixed', 'In the staff app, the AI options on a ticket follow the department rules, and a very long error message no longer breaks the answer.'],
+            ['fixed', 'Business reports: Profit per currency counts only the accounts billed in that currency. Credit and debit notes are left out of money received and of the payment method table. Days late stay right across a clock change. The loose payments check reads every payment. A package is no longer priced at 0 when its first product has no price.'],
+            ['fixed', 'Domain watch: an old "renewal failed" is no longer reported after a later success, a valid certificate is no longer shown as expired when an old one is listed first, and expiry dates and name servers are read more reliably.'],
+            ['fixed', 'Smaller fixes: month usage totals keep the whole month when history is kept for fewer days, the memory fix accepts an offer up to 4096M, text typed between angle brackets reaches the AI when you refine a draft, and "Ask the customer" in a fix chat checks that the site belongs to that client.'],
+        ]],
         ['version' => '6.10.64', 'date' => '2026-12-25', 'title' => 'Sahdev sees long lists in full', 'changes' => [
             ['fixed', 'Long lists from a hosting account, such as the files in a website folder, email accounts or DNS records, could reach Sahdev cut off after about 10 entries. Several times as many now fit. If a list is still too long, Sahdev is told how many entries are missing, so it can say so.'],
         ]],

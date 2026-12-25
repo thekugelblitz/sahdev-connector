@@ -19867,6 +19867,18 @@
         "table:tblsahdevcli_change_details": {
             "disposition": "connector",
             "reviewed": "6.10.39: history of hosting changes (docs/change-history.md). Reads and writes only this WHMCS: the journal of changes, the masked and encrypted staff record behind each (90 days, no extra AI request) and the replies already sent. Clients get a fixed list of fields of their own changes; staff page behind the settings right and CSRF on POST."
+        },
+        "method:AccountOps::wpStrip": {
+            "disposition": "connector",
+            "reviewed": "Bug hunt 2026-12-24: private helper of a connector-only fix (hosting account changes on this WHMCS, or the refine request text). No Cloud call, no AI request."
+        },
+        "method:AccountTransaction::redoes": {
+            "disposition": "connector",
+            "reviewed": "Bug hunt 2026-12-24: private helper of a connector-only fix (hosting account changes on this WHMCS, or the refine request text). No Cloud call, no AI request."
+        },
+        "method:DraftRefine::untag": {
+            "disposition": "connector",
+            "reviewed": "Bug hunt 2026-12-24: private helper of a connector-only fix (hosting account changes on this WHMCS, or the refine request text). No Cloud call, no AI request."
         }
     }
 }

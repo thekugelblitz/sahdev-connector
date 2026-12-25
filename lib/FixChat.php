@@ -466,13 +466,13 @@ final class FixChat
             return ['ok' => false, 'message' => 'This fix is not in this chat.', 'messages' => []];
         }
         list($chat, $msg, $i, $card) = $found;
-        if (!in_array($card['state'], ['new', 'offered'], true)) {
+        if (!in_array($card['state'], ['new', 'offered', 'off'], true)) {
             return ['ok' => false, 'message' => 'This fix was already ' . $card['state'] . '. Ask again to see the site as it is now.', 'messages' => []];
         }
-        if (($card['do']['fix'] ?? '') === 'mcp') {
+        if ($card['state'] !== 'off' && ($card['do']['fix'] ?? '') === 'mcp') {
             return self::applyMcp($actor, $chat, $msg, $i, $card);
         }
-        if (AccountProposals::level((string) $card['do']['fix']) === 'off') {
+        if ($card['state'] === 'off' || AccountProposals::level((string) $card['do']['fix']) === 'off') {
             return ['ok' => false, 'message' => 'This change is switched off under "Who may make each change".', 'messages' => []];
         }
         // 6.9.58: the steps of one answer go in order: an earlier one is applied, skipped or offered first.
@@ -583,6 +583,14 @@ final class FixChat
         $d = $card['do'];
         $last = self::lastId((int) $chat->id);
         $opened = '';
+        // Does the site belong to this client? Ask before a ticket or live chat is opened for them.
+        // Only where the site is: the offer below surveys the site itself, once.
+        if ($clientId > 0) {
+            $acct = AccountGateway::resolve(AccountGateway::hostOf((string) $d['domain']), $clientId, microtime(true) + AccountGateway::RESOLVE_SECONDS)['acct'];
+            if (!$acct || (int) ($acct['client_id'] ?? 0) !== $clientId) {
+                return ['ok' => false, 'message' => 'This site is not on a hosting service of this chat\'s client, so nobody was asked. Look for fixes on the site again first.', 'messages' => []];
+            }
+        }
         if ($live === 'client') {
             // "The client's live chat": their newest open chat, else a new one they see the next time they open it.
             if ($clientId <= 0) {
@@ -1329,8 +1337,9 @@ final class FixChat
 
     private static function mark($msg, int $i, array $set): void
     {
-        $cards = (array) json_decode((string) $msg->cards_json, true);
-        $cards[$i] = $set + $cards[$i];
+        // Read the cards now, not from the copy the caller holds: another step may have changed its card meanwhile.
+        $cards = (array) json_decode((string) Capsule::table(self::MESSAGES)->where('id', (int) $msg->id)->value('cards_json'), true);
+        $cards[$i] = $set + ($cards[$i] ?? []);
         Capsule::table(self::MESSAGES)->where('id', (int) $msg->id)->update(['cards_json' => json_encode($cards)]);
     }
 

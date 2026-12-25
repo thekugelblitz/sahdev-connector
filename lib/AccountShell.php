@@ -261,7 +261,12 @@ final class AccountShell
                 $type = $m[2] === 'd' ? 'dir' : 'file';
                 $to = self::proposed($m[1], $type);
                 $rel = trim($base . ($m[3] === '.' ? '' : '/' . substr($m[3], 2)), '/');
-                if ($to === '' || $rel === '') {
+                if ($rel === '') {
+                    continue;
+                }
+                if ($to === '') {
+                    // sticky/setgid/setuid modes are never changed, but must not vanish from the list
+                    $out['more']++;
                     continue;
                 }
                 if (count($out['writable']) >= 100) {
@@ -508,7 +513,7 @@ final class AccountShell
             return;
         }
         foreach ($rows as $k) {
-            $acct = AccountGateway::byService((int) $k->service_id);
+            $acct = AccountGateway::forService((int) $k->service_id, (string) $k->cp_user, (int) $k->server_id);
             $same = $acct && (int) $acct['server_id'] === (int) $k->server_id && (string) $acct['cp_user'] === (string) $k->cp_user;
             $home = $same ? self::home($acct, microtime(true) + 10) : '';
             $gone = $home !== '' ? self::removeKey($acct, $home, (int) $k->id) : ['ok' => false, 'error' => 'the hosting service is not active on that server, or its home folder could not be read'];

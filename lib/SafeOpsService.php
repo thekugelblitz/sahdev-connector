@@ -35,7 +35,7 @@ class SafeOpsService
                 'description' => 'Retrieve permitted ticket fields, status, priority, assigned staff, and related client link.',
                 'permission'  => PermissionService::PERM_COPILOT_USE,
                 'params'      => [
-                    'ticket_id' => ['type' => 'int', 'required' => true, 'desc' => 'WHMCS Ticket ID or Ticket Mask (#123456)'],
+                    'ticket_id' => ['type' => 'int', 'required' => true, 'desc' => 'WHMCS internal Ticket ID (a number; not the #mask shown to clients)'],
                 ],
             ],
             'ticket_change_status' => [
@@ -266,7 +266,7 @@ class SafeOpsService
                     'description' => $op['title'] . ' — ' . $op['description'],
                     'parameters'  => [
                         'type'       => 'object',
-                        'properties' => $properties,
+                        'properties' => $properties ?: new \stdClass(), // {} in JSON: an empty PHP array would be [], which is not a valid schema
                         'required'   => $required,
                         'additionalProperties' => false,
                     ],

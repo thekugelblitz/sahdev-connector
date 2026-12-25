@@ -382,6 +382,8 @@ class FixAgent
             }
             $f = AccountGateway::fileGet($acct, $dir, $file, $stop);
             if (!$f['ok']) return $full . ' could not be read: ' . $f['error'];
+            // A private key under a name the list above does not know (deploy_key, backup_rsa): told by what is in it.
+            if (strpos((string) $f['bytes'], 'PRIVATE KEY-----') !== false) return 'Sahdev reads code and text files inside the account only, and never wp-config.php, .env, key or password files.';
             $all = preg_split('/\r?\n/', (string) $f['bytes']);
             $at = max(1, min(count($all), (int) ($args['line'] ?? 1)));
             $from = max(1, $at - 30);
@@ -423,7 +425,7 @@ class FixAgent
     }
 
     /** 6.9.60: files read_lines never opens: settings with passwords and keys. */
-    const SECRET_FILES = '/^(wp-config\.php|wp-config-sample\.php|configuration\.php|env\.php|settings\.php|\.env.*|\.my\.cnf|\.pgpass|\.htpasswd|\.netrc|id_[a-z0-9]+|.*\.(key|pem|p12|pfx|crt|sql|sqlite|db|bak|gz|zip)|.*passw.*|.*secret.*)$/Di';
+    const SECRET_FILES = '/^(wp-config\.php|wp-config-sample\.php|configuration\.php|env\.php|settings\.php|shadow|local\.xml|config\.php|config\.inc\.php|database\.php|parameters\.ya?ml|\.env.*|\.my\.cnf|\.pgpass|\.htpasswd|\.netrc|id_[a-z0-9]+|.*\.(key|pem|p12|pfx|crt|sql|sqlite|db|bak|gz|zip)|.*passw.*|.*secret.*)$/Di';
 
     private static function dbList(array $rows): string
     {
@@ -444,6 +446,10 @@ class FixAgent
         $text = preg_replace('/\b([A-Z0-9_]*(pass(word|wd)?|secret|token|api[_-]?key))(\s*[=:]\s*)("[^"]*"|\'[^\']*\'|\S+)/i', '$1$4[hidden]', $text);
         // 6.9.60: array settings in code ('password' => 'x').
         $text = preg_replace('/([\'"][A-Za-z0-9_]*(pass(word|wd)?|secret|token|api[_-]?key)[A-Za-z0-9_]*[\'"]\s*=>\s*)("[^"]*"|\'[^\']*\')/i', '$1\'[hidden]\'', $text);
+        // Array keys written as $cfg['x']['pass'] = '...', password XML tags, and shadow-style user:$hash lines.
+        $text = preg_replace('/(\[\s*[\'"][A-Za-z0-9_]*(pass|secret|token|key)[A-Za-z0-9_]*[\'"]\s*\]\s*=\s*)("[^"]*"|\'[^\']*\')/i', '$1\'[hidden]\'', $text);
+        $text = preg_replace('/(<password[^>]*>).*?(<\/password>)/is', '$1[hidden]$2', $text);
+        $text = preg_replace('/^([A-Za-z0-9_.-]+:)\$[0-9a-z]+\$[^:\s]*/m', '$1[hidden]', $text);
 
         return CaseTimeline::redact($text);
     }

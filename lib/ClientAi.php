@@ -909,7 +909,9 @@ final class ClientAi
         if ($i === null) {
             return $no('This step is no longer here. Reload the chat.');
         }
-        if (($steps[$i]['state'] ?? 'new') !== 'new') {
+        $state = $steps[$i]['state'] ?? 'new';
+        // a step that did not work can be declined too, so the customer decides whether later steps still go ahead
+        if ($state !== 'new' && !($op === 'decline' && in_array($state, ['failed', 'refused'], true))) {
             return $no('This step was already ' . ($steps[$i]['state'] === 'declined' ? 'declined.' : 'handled.'));
         }
         if ($op === 'decline') {
@@ -923,6 +925,9 @@ final class ClientAi
             return $no('Unknown action.');
         }
         foreach (array_slice($steps, 0, $i) as $before) {
+            if (in_array($before['state'] ?? '', ['failed', 'refused'], true)) {
+                return $no('The step before did not work: "' . $before['title'] . '". Decline it first if this step is safe without it.');
+            }
             if (!in_array($before['state'] ?? 'new', ['applied', 'declined'], true)) {
                 return $no('Approve or decline the step before this one first: "' . $before['title'] . '".');
             }
@@ -1400,7 +1405,7 @@ final class ClientAi
                 Capsule::table(self::MESSAGES)->whereIn('chat_id', $ids)->delete();
                 Capsule::table(self::CHATS)->whereIn('id', $ids)->delete();
             }
-            Capsule::table(self::USAGE)->where('day', '<', date('Y-m-d', $before))->delete();
+            Capsule::table(self::USAGE)->where('day', '<', min(date('Y-m-d', $before), date('Y-m-01', self::now())))->delete();
 
             return count($ids);
         } catch (\Throwable $e) {

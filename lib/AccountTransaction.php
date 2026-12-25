@@ -476,7 +476,7 @@ class AccountTransaction
         if (!$row || $row->status !== 'kept') {
             return $no($row ? 'This change cannot be undone: it is ' . $row->status . '.' : 'There is no such change.');
         }
-        $copy = self::unseal($row->before_state);
+        $copy = self::unseal($row->before_state, (string) $row->before_hash);
         if (self::now() >= (int) $row->undo_until || $copy === null) {
             return $no('The ' . self::UNDO_HOURS . ' hours for undo are over, and the saved copy is deleted.');
         }
@@ -547,7 +547,7 @@ class AccountTransaction
 
             return ['ok' => true] + $out;
         }
-        $copy = self::unseal($row->before_state);
+        $copy = self::unseal($row->before_state, (string) $row->before_hash);
         $acct = self::account($row);
         if ($how !== 'restore' || $copy === null || !$acct || !$target) {
             return $no($how !== 'restore' ? 'Unknown choice.' : ($copy === null ? 'The saved copy of this change is missing.' : 'The hosting service of this change is no longer active on the same server.'));
@@ -734,6 +734,14 @@ class AccountTransaction
         }
     }
 
+    /** Redo lines that made the change again (or are still at it): a failed or never-kept attempt does not count. */
+    private static function redoes(array $ids)
+    {
+        return Capsule::table(self::TABLE)->whereIn('redo_of', $ids)->where(function ($q) {
+            $q->whereIn('status', ['open', 'undoing', 'stuck'])->orWhere('undo_until', '>', 0);
+        });
+    }
+
     private static function shape($rows): array
     {
         $now = self::now();
@@ -753,7 +761,7 @@ class AccountTransaction
         $tickets = ChangeHistory::tickets($list, $asked);
         $redone = [];
         if (self::has('redo_of')) {
-            foreach (Capsule::table(self::TABLE)->whereIn('redo_of', $ids)->get(['id', 'redo_of']) as $x) {
+            foreach (self::redoes($ids)->get(['id', 'redo_of']) as $x) {
                 $redone[(int) $x->redo_of] = (int) $x->id;
             }
         }
@@ -917,7 +925,7 @@ class AccountTransaction
         if (self::now() >= (int) $row->undo_until) {
             return $no('The ' . self::UNDO_HOURS . ' hours are over: this change is only a record now.');
         }
-        $again = self::has('redo_of') ? Capsule::table(self::TABLE)->where('redo_of', $id)->value('id') : null;
+        $again = self::has('redo_of') ? self::redoes([$id])->value('id') : null;
         if ($again) {
             return $no('This change was already made again (number ' . (int) $again . ').');
         }
@@ -1419,6 +1427,7 @@ class AccountTransaction
     private static function recheck($row): void
     {
         $id = (int) $row->id;
+        self::account($row); // pins the site to its account's server, as run() and finish() checked it
         $target = self::targetOf($row);
         $url = $target ? (string) $target['url'] : '';
         $steps = (array) json_decode((string) $row->steps, true);
@@ -1498,7 +1507,7 @@ class AccountTransaction
                 Capsule::table(self::TABLE)->where('id', $id)->update(['status' => 'kept', 'steps' => json_encode($steps), 'touched_at' => self::now()]);
             } elseif ($hash !== '' && hash_equals((string) $row->after_hash, $hash)) {
                 // The change is in place but was never checked.
-                $copy = self::unseal($row->before_state);
+                $copy = self::unseal($row->before_state, (string) $row->before_hash);
                 $url = (string) ($target['url'] ?? '');
                 $is = $url !== '' ? self::probe($url) : null;
                 if ($is !== null && $is['score'] >= (int) $row->check_before) {
@@ -1562,7 +1571,7 @@ class AccountTransaction
         return function_exists('encrypt') ? 'e:' . encrypt(base64_encode($bytes)) : 'p:' . base64_encode($bytes);
     }
 
-    public static function unseal($sealed): ?string
+    public static function unseal($sealed, ?string $hash = null): ?string
     {
         $kind = substr((string) $sealed, 0, 2);
         if ($kind === 'e:' && function_exists('decrypt')) {
@@ -1574,7 +1583,8 @@ class AccountTransaction
         }
         $bytes = base64_decode($text, true); // an empty file is a valid copy
 
-        return $bytes === false ? null : $bytes;
+        // A copy that no longer decrypts comes back empty: without this check undo would write an empty file and call it restored.
+        return $bytes === false || ($hash !== null && $hash !== '' && !hash_equals($hash, hash('sha256', $bytes))) ? null : $bytes;
     }
 
     private static function now(): int

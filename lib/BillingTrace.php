@@ -299,7 +299,7 @@ final class BillingTrace
         }
         // PHP 7.4 does not keep the order of equal dates by itself.
         $keyed = [];
-        foreach ($events as $i => $e) $keyed[$e['date'] . sprintf('|%06d', $i)] = $e;
+        foreach ($events as $i => $e) $keyed[(strlen((string) $e['date']) <= 10 ? $e['date'] . ' 00:00:00' : $e['date']) . sprintf('|%06d', $i)] = $e; // a date with no time is the start of its day
         ksort($keyed, SORT_STRING);
         return array_values($keyed);
     }

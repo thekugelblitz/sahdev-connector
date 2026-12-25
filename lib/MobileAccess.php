@@ -139,7 +139,7 @@ class MobileAccess
     ];
 
     /** Actions that open one ticket by ticket_id; they keep to the admin's support departments. */
-    private const TICKET_ACTIONS = ['mobile_ticket_detail', 'mobile_ticket_reply', 'mobile_ticket_update', 'mobile_ticket_ai_analyze', 'mobile_ticket_service_options', 'mobile_ticket_set_service', 'mobile_ticket_inserts', 'mobile_ticket_ai_tool', 'mobile_ticket_message', 'mobile_autopilot_send', 'mobile_autopilot_draft'];
+    private const TICKET_ACTIONS = ['mobile_ticket_detail', 'mobile_ticket_reply', 'mobile_ticket_update', 'mobile_ticket_ai_analyze', 'mobile_ticket_service_options', 'mobile_ticket_set_service', 'mobile_ticket_inserts', 'mobile_ticket_ai_tool', 'mobile_ticket_message', 'mobile_autopilot_send', 'mobile_autopilot_draft', 'mobile_ticket_ai_options'];
 
     /** The only actions that run without the app's token: sign-in, the app download, and the QR pairing the WHMCS admin page starts. */
     private const NO_TOKEN_ACTIONS = ['mobile_login', 'mobile_qr_verify', 'mobile_apk_download', 'mobile_qr_generate', 'mobile_qr_status'];
@@ -250,7 +250,7 @@ class MobileAccess
     public static function apiMessage(array $res): string
     {
         $msg = trim(strip_tags((string) ($res['message'] ?? '')));
-        return $msg !== '' ? substr($msg, 0, 300) : 'WHMCS refused the request.';
+        return $msg !== '' ? mb_strcut($msg, 0, 300, 'UTF-8') : 'WHMCS refused the request.';
     }
 
     private static function denied(array $missing): array

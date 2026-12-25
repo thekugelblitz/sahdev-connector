@@ -680,6 +680,7 @@ class AccountOps
      */
     public static function wpDb(string $config, array $dbs, string $cpUser = ''): ?array
     {
+        $config = self::wpStrip($config);
         $want = [];
         foreach (['DB_NAME', 'DB_USER', 'DB_HOST'] as $k) {
             if (preg_match('/define\(\s*[\'"]' . $k . '[\'"]\s*,\s*[\'"]([^\'"]{0,128})[\'"]\s*\)/', $config, $m)) $want[$k] = $m[1];
@@ -718,7 +719,8 @@ class AccountOps
         }
         $lines = ['wp-config.php asks for database ' . $want['DB_NAME'] . ' as user ' . $want['DB_USER'] . ' on ' . ($want['DB_HOST'] ?? 'localhost') . ' (password not shown).'];
         $host = strtolower((string) ($want['DB_HOST'] ?? 'localhost'));
-        if (!in_array(preg_replace('/:\d+$/', '', $host), ['localhost', '127.0.0.1', '::1', ''], true)) {
+        // Without the port or the socket path (localhost:3306, localhost:/var/lib/mysql/mysql.sock); ::1 has no port to cut.
+        if (!in_array($host === '::1' ? $host : preg_replace('/:(\d+|\/.*)$/', '', $host), ['localhost', '127.0.0.1', '::1', ''], true)) {
             $lines[] = 'The database host is not this server: if that server is not reachable, the site cannot connect.';
         }
         $list = [];
@@ -753,11 +755,29 @@ class AccountOps
     }
 
     /**
+     * wp-config.php without its comments, so a commented-out define left from a move is never read as the live one.
+     * PHP's own tokenizer does it: a salt or password that holds "//" or a slash and a star stays whole.
+     */
+    private static function wpStrip(string $config): string
+    {
+        if (!function_exists('token_get_all')) {
+            return $config;
+        }
+        $out = '';
+        foreach (token_get_all($config) as $t) {
+            $out .= is_array($t) ? (in_array($t[0], [T_COMMENT, T_DOC_COMMENT], true) ? "\n" : $t[1]) : $t;
+        }
+
+        return $out;
+    }
+
+    /**
      * 6.9.48: the database password in wp-config.php, when the file names $user as DB_USER; null otherwise or when the
      * value is empty or escaped. Read only to hand it to cPanel (AccountGateway::act db_password); never shown or kept.
      */
     public static function wpPassword(string $config, string $user): ?string
     {
+        $config = self::wpStrip($config);
         if (!preg_match('/define\(\s*[\'"]DB_USER[\'"]\s*,\s*[\'"]([^\'"]{1,128})[\'"]\s*\)/', $config, $u) || strcasecmp($u[1], $user) !== 0
             || preg_match_all('/define\(\s*[\'"]DB_PASSWORD[\'"]/', $config) !== 1
             || !preg_match('/define\(\s*[\'"]DB_PASSWORD[\'"]\s*,\s*(?:\'([^\'\\\\]{1,128})\'|"([^"\\\\$]{1,128})")\s*\)/', $config, $m)) {

@@ -25,7 +25,7 @@ final class DraftRefine
     /** The admin instruction for one round: $base, then the current draft and the requests, oldest first. */
     public static function instruction(string $base, string $draft, array $turns): string
     {
-        $draft = self::clip(trim(strip_tags(self::text($draft))), self::MAX_DRAFT);
+        $draft = self::clip(trim(self::untag(self::text($draft))), self::MAX_DRAFT);
         $turns = self::turns($turns);
         if ($draft === '' && !$turns) {
             return $base;
@@ -72,7 +72,7 @@ final class DraftRefine
             if (!is_string($t)) {
                 continue;
             }
-            $t = self::clip(trim(preg_replace('/\s+/', ' ', strip_tags(self::text($t)))), self::MAX_TURN);
+            $t = self::clip(trim(preg_replace('/\s+/', ' ', self::untag(self::text($t)))), self::MAX_TURN);
             if ($t !== '') {
                 $out[] = $t;
             }
@@ -170,6 +170,15 @@ final class DraftRefine
     public static function text($raw): string
     {
         return html_entity_decode((string) $raw, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    }
+
+    /**
+     * Without HTML markup. Only tags a reply editor writes are removed: strip_tags() also deleted what staff
+     * typed as text, such as <VirtualHost> or <IfModule mod_rewrite.c>, so the model never saw it.
+     */
+    private static function untag(string $s): string
+    {
+        return (string) preg_replace('~</?(?:p|br|div|span|strong|b|i|em|u|s|ul|ol|li|a|h[1-6]|blockquote|pre|code|table|thead|tbody|tr|td|th|hr|img|font)(?:\s[^<>]*)?/?>~i', '', $s);
     }
 
     private static function clip(string $s, int $max): string

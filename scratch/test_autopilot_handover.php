@@ -366,7 +366,9 @@ namespace {
     $run(0, ['autopilot_agent' => 1]);
     $notes = Capsule::table('tblticketnotes')->where('ticketid', $id)->orderBy('id')->pluck('message')->all();
     check($log($id) === ['drafted:check_failed'] && !in_array('AddTicketReply', $api, true) && $status($id) === 'Reply-Drafting', 'live mode: a reply that fails the check never reaches the customer: ' . json_encode([$log($id), $api, $status($id)]));
-    check(count($notes) === 2 && \SahdevCloud\Lib\AutopilotDrafts::body($notes[0]) === 'It costs 499.' && strpos($notes[1], 'is there a cheaper plan?') !== false, 'staff get the clean draft and the reasons apart');
+    // The reasons come first: only the newest note can be sent from the push, and that must be the draft.
+    check(count($notes) === 2 && \SahdevCloud\Lib\AutopilotDrafts::body($notes[1]) === 'It costs 499.' && strpos($notes[0], 'is there a cheaper plan?') !== false
+        && \SahdevCloud\Lib\AutopilotDrafts::current($id) > 0, 'staff get the clean draft and the reasons apart, and the draft can still be sent');
     check(in_array('ai-needs-human', Tags::getTagsForTicket($id), true), 'and the ticket is flagged');
     $close();
     CloudProvider::$answer = ['reply' => 'Our support team needs to handle this.', 'handover' => true];
@@ -419,7 +421,7 @@ namespace {
         $id = $ticket('guide');
         $r = $force($id, ...$how);
         $notes = Capsule::table('tblticketnotes')->where('ticketid', $id)->orderBy('id')->pluck('message')->all();
-        check(empty($r['sent']) && !$replies($id) && count($notes) === 2 && \SahdevCloud\Lib\AutopilotDrafts::body($notes[0]) === $said && strpos($notes[1], '"The 500 error is fixed.": says that work was done.') !== false, 'a changed reply: staff get all of it and what to check, nothing is sent: ' . json_encode([$r, $notes]));
+        check(empty($r['sent']) && !$replies($id) && count($notes) === 2 && \SahdevCloud\Lib\AutopilotDrafts::body($notes[1]) === $said && strpos($notes[0], '"The 500 error is fixed.": says that work was done.') !== false, 'a changed reply: staff get all of it and what to check, nothing is sent: ' . json_encode([$r, $notes]));
         $kept = array_values(array_filter(\SahdevCloud\Lib\ModuleLogger::$logged, function ($l) { return $l[0] === 'Autopilot.Flagged'; }));
         check(count($kept) === 1 && strpos($kept[0][1], $said) !== false && $kept[0][2] === $id, 'and the whole reply is in the log');
     }
