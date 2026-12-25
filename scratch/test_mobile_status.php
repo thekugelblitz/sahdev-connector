@@ -121,8 +121,8 @@ namespace {
     ]);
     $stats = function (array $extra = []) { return json_encode($extra + ['services' => [['name' => 'httpd', 'status' => 'ok', 'details' => 'up']], 'memory_used_percent' => 40]); };
     Capsule::table('tblsahdevcli_server_telemetry')->insert([
-        ['server_id' => 1, 'server_role' => 'auto', 'is_monitored' => 1, 'is_reachable' => 1, 'server_load' => '0.40', 'server_stats_json' => $stats(), 'last_polled_at' => '2026-12-07 10:00:00', 'accounts_data_json' => '[1,2,3]'],
-        ['server_id' => 2, 'server_role' => 'reseller', 'is_monitored' => 1, 'is_reachable' => 1, 'server_load' => '7.10', 'server_stats_json' => $stats(), 'last_polled_at' => '2026-12-07 10:00:00', 'accounts_data_json' => '[]'],
+        ['server_id' => 1, 'server_role' => 'auto', 'is_monitored' => 1, 'is_reachable' => 1, 'server_load' => '0.40', 'server_stats_json' => $stats(), 'last_polled_at' => date('Y-m-d H:i:s'), 'accounts_data_json' => '[1,2,3]'],
+        ['server_id' => 2, 'server_role' => 'reseller', 'is_monitored' => 1, 'is_reachable' => 1, 'server_load' => '7.10', 'server_stats_json' => $stats(), 'last_polled_at' => date('Y-m-d H:i:s'), 'accounts_data_json' => '[]'],
         ['server_id' => 4, 'server_role' => 'auto', 'is_monitored' => 0, 'is_reachable' => null, 'server_load' => null, 'server_stats_json' => null, 'last_polled_at' => null, 'accounts_data_json' => null],
     ]);
     Capsule::table('tblsahdevcli_server_checks')->insert([
