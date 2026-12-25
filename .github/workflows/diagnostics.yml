@@ -116,6 +116,7 @@ jobs:
           SAHDEV_VENDOR="$RUNNER_TEMP/illuminate/vendor/autoload.php" php scratch/test_bi_profit.php | tee /dev/stderr | grep -q '^PASS: all'
           SAHDEV_VENDOR="$RUNNER_TEMP/illuminate/vendor/autoload.php" php scratch/test_bi_ask.php | tee /dev/stderr | grep -q '^PASS: all'
           SAHDEV_VENDOR="$RUNNER_TEMP/illuminate/vendor/autoload.php" php scratch/test_bi_live_fixes.php | tee /dev/stderr | grep -q '^PASS: all'
+          php scratch/test_gateway_count.php | tee /dev/stderr | grep -q '^PASS: all'
   copilot-browser:
     runs-on: ubuntu-latest
     steps:

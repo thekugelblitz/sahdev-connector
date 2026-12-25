@@ -10826,6 +10826,22 @@
             "disposition": "connector",
             "note": "Data aggregation (gateway log, aging, FRT, suspensions)."
         },
+        "method:MetricsIntelligenceService::closeGatewayWarnings": {
+            "disposition": "connector",
+            "reviewed": "6.10.83: payment gateway counts. Marks a stored gateway warning resolved when the latest check no longer finds it; writes only the connector's own warnings table. No AI call."
+        },
+        "method:MetricsIntelligenceService::gatewayResultKind": {
+            "disposition": "connector",
+            "reviewed": "6.10.83: payment gateway counts. Sorts one gateway log result text into worked, failed or a notice that is no payment attempt. Plain text rules, no AI call."
+        },
+        "method:MetricsIntelligenceService::gatewayTally": {
+            "disposition": "connector",
+            "reviewed": "6.10.83: payment gateway counts. Reads the WHMCS gateway log grouped by gateway and result; read only, no AI call."
+        },
+        "method:MetricsIntelligenceService::gatewayTallyFrom": {
+            "disposition": "connector",
+            "reviewed": "6.10.83: payment gateway counts. Adds up payment attempts and how many worked per gateway from grouped rows. No AI call."
+        },
         "method:MetricsIntelligenceService::anomalyRules": {
             "disposition": "cloud",
             "target": "sahdev-cloud App\\Engine\\Interpretation::anomalies",
