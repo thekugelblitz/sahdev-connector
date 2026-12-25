@@ -152,7 +152,7 @@ final class BiRevenue
         }
         $lines = ['Each change is in the client\'s own currency, per month.'];
         if ($view['mode'] === 'actual') {
-            $lines[] = 'Exchange rate: the part of the change that no client caused. The same ' . self::code($view['currency'] === Bi::baseId() ? self::otherCurrency() : $view['currency'])
+            $lines[] = 'Exchange rate: the part of the change that no client caused. The same ' . self::code(self::otherCurrency($view['currency']))
                 . ' income is worth more or less in ' . self::code($view['currency']) . ' when the rate moves. Choose "Fixed rate" to see the change without it.';
         }
 
@@ -237,7 +237,7 @@ final class BiRevenue
         $names = BiReports::clientNames(array_map(function ($r) { return (int) $r->userid; }, $list));
         $rows = [];
         foreach ($list as $r) {
-            $days = (int) floor((strtotime($today) - strtotime(substr((string) $r->duedate, 0, 10))) / 86400);
+            $days = (int) round((strtotime($today) - strtotime(substr((string) $r->duedate, 0, 10))) / 86400); // round: a clock change makes a day 23 or 25 hours
             $rows[] = [
                 'invoice' => ['d' => '#' . (int) $r->id, 'href' => 'invoices.php?action=edit&id=' . (int) $r->id],
                 'client' => BiReports::clientCell((int) $r->userid, $names),
@@ -641,7 +641,7 @@ final class BiRevenue
     private static function rangeLabel(array $range): string
     {
         $from = strtotime($range[0]);
-        $to = strtotime($range[1]) - 86400;
+        $to = strtotime($range[1] . ' -1 day');
 
         return date('j', $from) === date('j', $to) ? date('j M Y', $from) : date('j', $from) . ' to ' . date('j M Y', $to);
     }
@@ -768,9 +768,12 @@ final class BiRevenue
         return (string) (Bi::currencies()[$currencyId]['code'] ?? '');
     }
 
-    /** A currency other than the base one, for the example sentence about rates. */
-    private static function otherCurrency(): int
+    /** A currency other than $not, for the example sentence about rates: the base one when it can be. */
+    private static function otherCurrency(int $not): int
     {
+        if ($not !== Bi::baseId()) {
+            return Bi::baseId();
+        }
         foreach (Bi::currencies() as $id => $c) {
             if (!$c['default']) {
                 return $id;

@@ -679,13 +679,29 @@
       if (st.preview) card.appendChild(h('details', {}, [h('summary', { text: 'Show the content' }), h('pre', { text: st.preview })]));
       if (st.result) card.appendChild(h('p', { class: 'sdai-step-result', text: st.result }));
       if (state === 'applied' && st.undo) card.appendChild(h('p', { class: 'sdai-step-result' }, [h('a', { href: B.links.changes, text: 'Undo in Changes to your hosting' }), ' (48 hours)']));
+      if ((state === 'failed' || state === 'refused') && B.may_approve) {
+        var undone = h('div', { class: 'sdai-step-do' });
+        var skipBtn = h('button', { type: 'button', class: 'sdai-btn', text: 'Decline' });
+        var skipMsg = h('span', { class: 'sdai-step-msg', role: 'alert' });
+        skipBtn.addEventListener('click', function () {
+          skipBtn.disabled = true; skipMsg.textContent = '';
+          api('step', { uuid: S.chat.uuid, message_id: m.id, key: st.key, op: 'decline', pin: '', after: S.lastId }).then(function (r) {
+            if (r.messages) merge(r);
+            if (r.ok) { draw(); toast('Declined.'); return; }
+            skipBtn.disabled = false; skipMsg.textContent = r.message || 'Did not work.'; draw();
+          });
+        });
+        undone.appendChild(skipBtn); undone.appendChild(skipMsg);
+        card.appendChild(undone);
+      }
       if (state === 'new') {
         var earlier = steps.slice(0, i).some(function (p) { return p.state !== 'applied' && p.state !== 'declined' && p.state !== 'undone'; });
+        var earlierBad = steps.slice(0, i).some(function (p) { return p.state === 'failed' || p.state === 'refused'; });
         var doRow = h('div', { class: 'sdai-step-do' });
         if (!B.may_approve) {
           doRow.appendChild(h('span', { class: 'sdai-step-msg', text: 'Only the account owner, or a user the owner allowed, can approve changes.' }));
         } else if (earlier) {
-          doRow.appendChild(h('span', { class: 'sdai-step-result', text: 'Approve or decline the step above first.' }));
+          doRow.appendChild(h('span', { class: 'sdai-step-result', text: earlierBad ? 'A step above did not work. Decline it first if this step is safe without it.' : 'Approve or decline the step above first.' }));
         } else {
           var pin = h('input', { type: 'password', inputmode: 'numeric', autocomplete: 'off', maxlength: '6', placeholder: 'PIN', 'data-key': m.id + ':' + st.key, 'aria-label': 'Your 6-digit PIN' });
           var msg = h('span', { class: 'sdai-step-msg', role: 'alert' });

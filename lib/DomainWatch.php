@@ -299,7 +299,7 @@ final class DomainWatch
                     foreach (['%fail%', '%error%', '%success%', '%renewed%', '%registered%', '%transferred%'] as $word) {
                         $q->orWhere('description', 'like', $word);
                     }
-                })->orderBy('id')->limit(5000)->get(['date', 'description'])->all();
+                })->orderBy('id', 'desc')->limit(5000)->get(['date', 'description'])->reverse()->values()->all();
         } catch (\Throwable $e) {
             return [];
         }
@@ -430,8 +430,14 @@ final class DomainWatch
                 return ['source' => 'whois', 'code' => 404, 'registered' => false, 'expires_at' => null, 'detail' => 'Not found at the registry'];
             }
             $exp = null;
-            if (preg_match('/(?:registry expiry date|registrar registration expiration date|expiration date|expiry date|expires on|expire date|paid-till|renewal date)\s*:\s*([^\r\n]+)/i', $text, $m)) {
-                $exp = self::ymd(trim($m[1]));
+            // Same line only ([ \t], not \s), and the first line that holds a real date wins.
+            if (preg_match_all('/(?:registry expiry date|registrar registration expiration date|expiration date|expiry date|expires on|expire date|paid-till|renewal date)[ \t]*:[ \t]*([^\r\n]*)/i', $text, $m)) {
+                foreach ($m[1] as $line) {
+                    if (($exp = self::ymd(trim($line))) !== null && $exp !== '') {
+                        break;
+                    }
+                    $exp = null;
+                }
             }
 
             return ['source' => 'whois', 'code' => 200, 'registered' => true, 'expires_at' => $exp, 'detail' => ''];
@@ -467,11 +473,18 @@ final class DomainWatch
                 }
             }
         }
-        if ($server === '' && $budget > 0) {
+        if ($server === '') {
             // No RDAP for this TLD: IANA's WHOIS names the registry's WHOIS server.
-            $budget--;
-            if (preg_match('/^whois:\s*(\S+)/mi', self::whoisQuery('whois.iana.org', $tld), $m)) {
-                $server = 'whois:' . strtolower($m[1]);
+            $answer = '';
+            if ($budget > 0) {
+                $budget--;
+                $answer = trim((string) self::whoisQuery('whois.iana.org', $tld));
+                if (preg_match('/^whois:\s*(\S+)/mi', $answer, $m)) {
+                    $server = 'whois:' . strtolower($m[1]);
+                }
+            }
+            if ($answer === '') {
+                return $row ? (string) $row->detail : ''; // not asked (budget used up) or no answer: "no server" is not kept for a week
             }
         }
         Capsule::table(self::LOOKUPS)->updateOrInsert(['domain' => $key], ['source' => 'server', 'detail' => $server, 'checked_at' => date('Y-m-d H:i:s', $now)]);

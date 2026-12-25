@@ -571,8 +571,8 @@ class AccountGateway
         foreach (['https://1.1.1.1/dns-query?name=%s&type=%s', 'https://8.8.8.8/resolve?name=%s&type=%s'] as $url) {
             $body = self::dohGet(sprintf($url, rawurlencode($host), $type));
             $json = $body !== null ? json_decode($body, true) : null;
-            if (!is_array($json) || !isset($json['Status'])) {
-                continue;
+            if (!is_array($json) || !isset($json['Status']) || ((int) $json['Status'] !== 0 && empty($json['Answer']))) {
+                continue; // no answer, or a failure such as SERVFAIL: ask the next resolver
             }
             $how = 'public DNS';
             foreach ((array) ($json['Answer'] ?? []) as $a) {
@@ -625,7 +625,7 @@ class AccountGateway
         $labels = explode('.', $host);
         $ns = ['values' => [], 'how' => ''];
         $zone = $host;
-        for ($i = 0; $i < count($labels) - 1 && $i < 3; $i++) {
+        for ($i = 0; $i < count($labels) - 1 && $i < 6; $i++) { // 6 names at most: a.b.shop.example.com needs 4
             $zone = implode('.', array_slice($labels, $i));
             $ns = self::lookup($zone, 'NS');
             if ($ns['values']) {

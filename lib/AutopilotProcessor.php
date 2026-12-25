@@ -29,8 +29,9 @@ if (file_exists($toolsSvcPath)) {
  *    A second focused AI call generates only the reply text.
  *  - Idempotent: every attempt is stamped with the ticket's lastreply snapshot.
  *    Running the cron twice never produces duplicate replies.
- *  - Hard safety rules: Critical urgency and high sentiment score always skip
- *    to human regardless of other settings.
+ *  - Hard safety rules: a ticket above the admin's "Maximum allowed urgency
+ *    level" skips to a human (Critical is skipped unless the admin sets that
+ *    maximum to Critical), and so does a high sentiment score.
  *  - Per-ticket reply cap: stops auto-replying after N consecutive replies
  *    (default 3, max 10) to prevent infinite AI loops.
  */
@@ -257,7 +258,6 @@ class AutopilotProcessor
                 // Draft Mode, or the reply did not pass its check: post as internal admin note
                 $noteId = $this->postInternalNote($ticketId, $replyText . ($this->footer !== '' ? "\n\n" . $this->footer : ''), $autopilotAdminId);
                 $this->logAttempt($ticketId, 'drafted', $this->lastHandover ? 'handover' : ($this->problems ? 'check_failed' : 'manual_test'), $noteId, $ticket->lastreply);
-                $this->noteProblems($ticketId, $autopilotAdminId);
                 $this->setTicketStatus($ticketId, 'Reply-Drafting');
                 $this->settleTicket($ticketId, false);
                 return [
@@ -538,7 +538,6 @@ class AutopilotProcessor
             // Draft Mode, or the reply did not pass its check: an internal admin note instead of a public reply
             $noteId = $this->postInternalNote($ticketId, $replyText, $autopilotAdminId);
             $this->logAttempt($ticketId, 'drafted', $this->lastHandover ? 'handover' : ($this->problems ? 'check_failed' : ($settled ? 'settled' : null)), $noteId, $ticket->lastreply, $tokensUsed);
-            $this->noteProblems($ticketId, $autopilotAdminId);
             // Change ticket status to 'Reply-Drafting' so staff know a draft is waiting
             $this->setTicketStatus($ticketId, 'Reply-Drafting');
             $this->settleTicket($ticketId, false);
@@ -705,7 +704,7 @@ class AutopilotProcessor
         }
     }
 
-    /** A reply that did not pass its check: the reasons in a note of their own (the draft note stays ready to send), and the staff tag. */
+    /** A reply that did not pass its check: the reasons in a note of their own, posted before the draft so the draft stays the newest note and ready to send, and the staff tag. */
     private function noteProblems(int $ticketId, int $adminId): void
     {
         if (!$this->problems) {
@@ -716,7 +715,6 @@ class AutopilotProcessor
             $admin = (string) Capsule::table('tbladmins')->where('id', $adminId)->value('username');
             localAPI('AddTicketNote', ['ticketid' => $ticketId, 'markdown' => true,
                 'message' => "[Sahdev Autopilot] Check this draft before you send it. The automatic check found:\n\n- " . implode("\n- ", $this->problems)], $admin);
-            $this->warnSeniors($ticketId, $admin);
         } catch (\Throwable $e) {
             ModuleLogger::log('warning', 'Autopilot.Check', 'Could not note the check result: ' . $e->getMessage(), $ticketId);
         }
@@ -860,7 +858,7 @@ class AutopilotProcessor
         // --- STEP 2: FIND AND FIX THE IDENTITY (HARDCODE OVERRIDE) ---
         $replyRow = Capsule::table('tblticketreplies')
             ->where('tid', $ticketId)
-            ->where('admin', $admin->username)
+            ->whereIn('admin', [$admin->username, $adminName])
             ->orderBy('id', 'desc')
             ->first();
 
@@ -904,7 +902,7 @@ class AutopilotProcessor
      *
      * Uses WHMCS localAPI AddTicketNote with 'message' parameter (confirmed from
      * official WHMCS API docs: https://developers.whmcs.com/api-reference/addticketnote/)
-     * Notes are stored in tblticket_notes, NOT tblticketreplies.
+     * Notes are stored in tblticketnotes, NOT tblticketreplies.
      */
     private function postInternalNote(int $ticketId, string $replyText, int $adminId): ?int
     {
@@ -922,6 +920,7 @@ class AutopilotProcessor
         }
 
         $this->noteFindings($ticketId, (string) $admin->username);
+        $this->noteProblems($ticketId, $adminId); // before the draft: only the newest note can be sent (AutopilotDrafts::current)
         $draftPrefix = AutopilotDrafts::PREFIX;
         $noteText    = $draftPrefix . $replyText;
 
@@ -937,16 +936,16 @@ class AutopilotProcessor
             throw new \Exception("WHMCS AddTicketNote failed: {$err}");
         }
 
-        // Retrieve the note ID from tblticket_notes (WHMCS notes table)
+        // Retrieve the note ID from tblticketnotes (WHMCS notes table, column ticketid, as AutopilotDrafts reads it)
         $noteId = null;
         try {
-            $noteRow = Capsule::table('tblticket_notes')
-                ->where('ticket_id', $ticketId)
+            $noteRow = Capsule::table('tblticketnotes')
+                ->where('ticketid', $ticketId)
                 ->orderBy('id', 'desc')
                 ->first();
             $noteId = $noteRow ? (int) $noteRow->id : null;
         } catch (\Throwable $e) {
-            // tblticket_notes may not exist in older WHMCS — non-fatal
+            // the note id is only for the log row — non-fatal
         }
 
         ModuleLogger::log('debug', 'Autopilot.DraftMode', "Posted draft note to ticket #{$ticketId}", $ticketId);
@@ -955,6 +954,14 @@ class AutopilotProcessor
             FirebasePushService::sendDraftAlert($ticketId); // Phase 6: Send draft from the staff app's notification
         } catch (\Throwable $e) {
             // A push problem never fails the draft.
+        }
+        if ($this->problems) {
+            // After the draft and its push, as before: a reply held for possible misuse is not sent from the push, staff open the ticket first.
+            try {
+                $this->warnSeniors($ticketId, (string) $admin->username);
+            } catch (\Throwable $e) {
+                ModuleLogger::log('warning', 'Autopilot.Check', 'Could not note the check result: ' . $e->getMessage(), $ticketId);
+            }
         }
 
         StaffStats::bump('autopilot_draft'); // time saved this month

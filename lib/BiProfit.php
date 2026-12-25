@@ -166,10 +166,14 @@ final class BiProfit
     }
 
     /** @return array<int, int> server id => active accounts on it */
-    private static function accounts(): array
+    private static function accounts(?int $currency = null): array
     {
         $out = [];
-        foreach (Capsule::table('tblhosting')->where('domainstatus', 'Active')->where('server', '>', 0)->groupBy('server')->selectRaw('server, COUNT(*) AS n')->get() as $r) {
+        $query = Capsule::table('tblhosting as h')->where('h.domainstatus', 'Active')->where('h.server', '>', 0)->groupBy('h.server')->selectRaw('h.server AS server, COUNT(*) AS n');
+        if ($currency !== null) {
+            $query->join('tblclients as c', 'c.id', '=', 'h.userid')->where('c.currency', $currency);
+        }
+        foreach ($query->get() as $r) {
             $out[(int) $r->server] = (int) $r->n;
         }
 
@@ -230,6 +234,16 @@ final class BiProfit
             }
         }
         $accounts = self::accounts();
+        // Native view: a server counts only the accounts of clients billed in the view's currency, and only their part of its cost.
+        $mine = $native ? self::accounts($view['currency']) : $accounts;
+        $part = function (int $server) use ($accounts, $mine, $native) {
+            $all = $accounts[$server] ?? 0;
+            if (!$native) {
+                return 1.0;
+            }
+
+            return $all > 0 ? ($mine[$server] ?? 0) / $all : 0.0;
+        };
         $share = function (int $server) use ($cost, $accounts) {
             $n = $accounts[$server] ?? 0;
 
@@ -241,7 +255,7 @@ final class BiProfit
         $fees = 0.0;
         $paid = 0.0;
         $since = date('Y-m-d', strtotime($today . ' -365 days'));
-        $rows = Capsule::table('tblaccounts as a')->join('tblclients as c', 'c.id', '=', 'a.userid')->where('a.date', '>=', $since)->where('a.amountin', '>', 0)
+        $rows = Capsule::table('tblaccounts as a')->join('tblclients as c', 'c.id', '=', 'a.userid')->where('a.date', '>=', $since)->where('a.amountin', '>', 0)->whereRaw('NOT ' . Bi::noteSql('a'))
             ->groupBy('a.userid', 'c.currency')->selectRaw('a.userid, c.currency AS cur, SUM(a.fees) AS fees, SUM(a.amountin) AS paid')->get();
         foreach ($rows as $r) {
             if ((float) $r->paid <= 0) {
@@ -346,7 +360,7 @@ final class BiProfit
         }
         // Every server's whole cost counts, also the part no paying service carries (free accounts, an empty server).
         foreach ($servers as $id => $s) {
-            $totals['srv'] += ($cost['server'][$id] ?? 0) + ($cost['server_acct'][$id] ?? 0) * ($accounts[$id] ?? 0);
+            $totals['srv'] += ($cost['server'][$id] ?? 0) * $part($id) + ($cost['server_acct'][$id] ?? 0) * ($mine[$id] ?? 0);
         }
         $totals['fixed'] = array_sum($cost['server']);
         $totals['srv'] = max($totals['srv'], $totals['carried']);
@@ -357,8 +371,8 @@ final class BiProfit
 
         $byServer = [];
         foreach ($servers as $id => $s) {
-            $all = $accounts[$id] ?? 0;
-            $own = ($cost['server'][$id] ?? 0) + ($cost['server_acct'][$id] ?? 0) * $all;
+            $all = $mine[$id] ?? 0;
+            $own = ($cost['server'][$id] ?? 0) * $part($id) + ($cost['server_acct'][$id] ?? 0) * $all;
             if ($all > 0 || $own > 0) {
                 $byServer[] = [$id, $s['name'], $all, (int) ($onServer[$id]['paying'] ?? 0), round((float) ($onServer[$id]['inc'] ?? 0), 2), round($own, 2)];
             }

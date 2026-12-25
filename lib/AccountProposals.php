@@ -358,8 +358,11 @@ final class AccountProposals
     {
         $t = mb_strtolower(html_entity_decode(strip_tags($message), ENT_QUOTES | ENT_HTML5), 'UTF-8');
         $t = str_replace('’', "'", (string) preg_replace('/^\s*>.*$/mu', '', $t)); // the quoted offer says "yes" too
-        if (preg_match("/(?<![\\p{L}\\p{M}])(?:no|not|never|none|don'?t|do not|won'?t|can'?t|stop|wait|cancel|hold|but|except|instead|unless|only if|before|first|later|if|nahi|nahin|mat|ruko|lekin|agar|नहीं|मत|रुको|लेकिन|अगर)(?![\\p{L}\\p{M}])/u", $t)) {
-            return false;
+        if (preg_match("/(?<![\\p{L}\\p{M}])(?:no|not|never|none|don'?t|do not|won'?t|can'?t|cannot|nope|[\\p{L}]+n't|stop|wait|cancel|hold|but|except|instead|unless|only if|before|first|later|if|nahi|nahin|mat|ruko|lekin|agar|नहीं|मत|रुको|लेकिन|अगर)(?![\\p{L}\\p{M}])/u", $t)) {
+            return false; // [\p{L}]+n't: "haven't approved", "didn't agree", "isn't ok"
+        }
+        if (preg_match('/\?(?:\s|$)/u', $t)) {
+            return false; // a question is not a clear yes: "is it ok to change it?"
         }
 
         return (bool) preg_match('/(?<![\p{L}\p{M}])(?:yes|yep|yeah|ok|okay|sure|approved?|agreed?|confirm(?:ed)?|accept(?:ed)?|go ahead|proceed|please (?:do|make|apply|fix)|haan|haanji|theek hai|thik hai|kar do|kardo|kar dijiye|हाँ|हां|ठीक है|कर दो|कर दीजिए)(?![\p{L}\p{M}])/u', $t);
@@ -681,7 +684,7 @@ final class AccountProposals
             return '';
         }
         $wrong = ClientPin::wrong($clientId);
-        if ($id > 0) {
+        if ($id > 0 && self::find($id, $who)) { // the id comes from the request: only this client's own proposal
             self::event($id, 'Wrong PIN (' . $via . ') from ' . $who['name']);
         }
         if ($wrong < ClientPin::WRONG_LIMIT) {
@@ -814,10 +817,16 @@ final class AccountProposals
         $who = self::who();
         if (!$who || (int) $who['client_id'] !== $clientId) {
             // The PIN travelled by email and may sit in mail copies: it is replaced, so it never works again.
-            $user = $pin !== '' ? ClientAccess::owner($clientId, $pin) : 0;
-            if ($user > 0) {
-                ClientAccess::replace($clientId, $user);
-                self::event((int) $offer->id, 'A PIN came in a reply without a client-area login; that user\'s PIN was replaced');
+            // Every PIN in the reply travelled, not only a lone one (ClientPin::find gives '' for two or more).
+            $user = 0;
+            preg_match_all(ClientPin::PATTERN, (string) $reply->message, $m);
+            foreach (array_unique($m[1]) as $p) {
+                $u = ClientAccess::owner($clientId, $p);
+                if ($u > 0) {
+                    ClientAccess::replace($clientId, $u);
+                    self::event((int) $offer->id, 'A PIN came in a reply without a client-area login; that user\'s PIN was replaced');
+                    $user = $u;
+                }
             }
             self::tell($offer, ChatService::assistantName() . ' did not use the PIN in this reply: it did not come from a logged-in client area (for example it came by email). '
                 . ($user > 0 ? 'Because it travelled by email, that PIN no longer works; the new one is under Support > Hosting Access & PIN. ' : '')
@@ -931,6 +940,9 @@ final class AccountProposals
             foreach (Capsule::table(self::TABLE)->where('status', 'running')->where('touched_at', '<=', $now - self::STALE_AFTER)->limit(10)->get() as $row) {
                 $op = $row->fix === 'undo' ? Capsule::table(AccountTransaction::TABLE)->where('id', (int) $row->undo_of)->first()
                     : ($row->fix === 'redo' ? self::redone((int) $row->undo_of) : Capsule::table(AccountTransaction::TABLE)->where('source', 'customer')->where('source_id', (int) $row->id)->orderBy('id', 'desc')->first());
+                if ($op && $row->fix === 'undo' && $op->status === 'kept') {
+                    $op = null; // the change is still kept: the undo never ran
+                }
                 $r = $op ? ['ok' => in_array($op->status, $row->fix === 'undo' ? ['undone'] : ['kept', 'done'], true), 'status' => (string) $op->status, 'id' => (int) $op->id,
                     'message' => (string) $op->result, 'steps' => (array) json_decode((string) $op->steps, true)]
                     : ['ok' => false, 'status' => 'failed', 'id' => 0, 'message' => 'The change was interrupted before it started; nothing was changed.', 'steps' => []];
@@ -1009,13 +1021,14 @@ final class AccountProposals
         $id = (int) $row->id;
         // A refused undo names the change it refused, so the id alone does not say that something ran.
         $ran = (int) ($r['id'] ?? 0) > 0 && ($r['status'] ?? '') !== 'refused';
-        Capsule::table(self::TABLE)->where('id', $id)->update(['status' => $ran ? 'done' : 'failed', 'op_id' => (int) ($r['id'] ?? 0),
+        $ok = $ran && !empty($r['ok']); // a 'stuck' or auto-undone run touched the account but did not finish
+        Capsule::table(self::TABLE)->where('id', $id)->update(['status' => $ok ? 'done' : 'failed', 'op_id' => (int) ($r['id'] ?? 0),
             'result' => mb_strimwidth((string) $r['message'], 0, 250, '…'), 'touched_at' => self::now()]);
         self::event($id, ($ran ? 'Ran: ' : 'Not done: ') . ($r['status'] ?? ''));
         self::receipt(Capsule::table(self::TABLE)->where('id', $id)->first(), $r);
         // 6.9.44: staff hear of every change a customer approved, on the phone too.
         if ($ran && ($entry = AccountTransaction::entry((int) $r['id']))) {
-            FixChat::push($entry, ($row->fix === 'undo' ? 'Customer undid: ' : 'Customer approved: ') . $row->label);
+            FixChat::push($entry, (!$ok ? 'Customer change not finished (' . ($r['status'] ?? '') . '): ' : ($row->fix === 'undo' ? 'Customer undid: ' : 'Customer approved: ')) . $row->label);
         }
     }
 

@@ -83,7 +83,12 @@ class CloudClient
      */
     public function post(string $path, array $body, int $timeout = 90, bool $retry = true): array
     {
-        $result = $this->send('POST', $path, $body, $timeout, $retry);
+        return $this->relayHandOff($this->send('POST', $path, $body, $timeout, $retry), $timeout);
+    }
+
+    /** Runs the relay hand-offs Cloud asks for (at most two) and returns the last answer. */
+    private function relayHandOff(array $result, int $timeout): array
+    {
         for ($hops = 0; $hops < 2 && $result['code'] === 202 && ($result['json']['type'] ?? '') === 'relay_request'; $hops++) {
             $outcome = RelayExecutor::execute((array) ($result['json']['http'] ?? []), $this->relayHosts, $timeout, $this->transport);
             $result = $this->send('POST', 'relay/' . rawurlencode((string) $result['json']['relay_id']) . '/complete', $outcome, $timeout);
@@ -143,7 +148,7 @@ class CloudClient
     /**
      * 6.10.3: POST that reads a server-sent-event answer: $onEvent(string $event, array $data) gets each "delta" as it
      * arrives; the "done" event's body is returned like post() would (its http_status as the code). A JSON answer (an
-     * older Cloud, a refusal, a relay) is returned as it is. No retry.
+     * older Cloud, a refusal) is returned as it is; a relay hand-off is run like post() does. No retry.
      */
     public function stream(string $path, array $body, callable $onEvent, int $timeout = 90): array
     {
@@ -191,11 +196,11 @@ class CloudClient
             $status = (int) ($done['http_status'] ?? 200);
             unset($done['http_status']);
 
-            return ['code' => $status, 'json' => $done];
+            return $this->relayHandOff(['code' => $status, 'json' => $done], $timeout);
         }
         $json = json_decode($all, true);
 
-        return ['code' => (int) $code, 'json' => is_array($json) ? $json : ['status' => 'error', 'message' => 'Sahdev Cloud ended the answer early.']];
+        return $this->relayHandOff(['code' => (int) $code, 'json' => is_array($json) ? $json : ['status' => 'error', 'message' => 'Sahdev Cloud ended the answer early.']], $timeout);
     }
 
     /** Feeds whole server-sent events of $buffer to $each(event, data array); returns what is left (an unfinished event). */

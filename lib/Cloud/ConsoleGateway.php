@@ -135,6 +135,10 @@ class ConsoleGateway
         }
         if ($id <= 0) {
             $id = (int) Capsule::table('tblsahdevcli_settings')->value('client_chat_admin_id');
+            // the configured admin may have left: only an active one counts
+            if ($id > 0 && !Capsule::table('tbladmins')->where('id', $id)->where('disabled', 0)->exists()) {
+                $id = 0;
+            }
         }
         if ($id <= 0) {
             $id = (int) Capsule::table('tbladmins')->where('disabled', 0)->orderBy('id')->value('id');

@@ -366,7 +366,7 @@ final class BiChecks
             ->get(['h.id', 'h.userid', 'h.domain', 'h.amount', 'h.billingcycle', 'h.nextduedate', 'h.diskusage', 'c.currency', 'p.name']);
         $found = [];
         foreach ($rows as $s) {
-            $days = (int) floor((strtotime($today) - strtotime(substr((string) $s->nextduedate, 0, 10))) / 86400);
+            $days = (int) round((strtotime($today) - strtotime(substr((string) $s->nextduedate, 0, 10))) / 86400);
             $reasons = ['Suspended, and unpaid since ' . BiReports::day((string) $s->nextduedate) . ' (' . number_format($days) . ' days).'];
             if ((int) $s->diskusage > 0) {
                 $reasons[] = 'It still uses ' . self::megabytes((int) $s->diskusage) . ' on the server.';
@@ -489,7 +489,7 @@ final class BiChecks
         $loose = Capsule::table('tblaccounts as a')->join('tblclients as c', 'c.id', '=', 'a.userid')->where('a.date', '>=', $since)->where('a.amountin', '>', 0)->whereRaw($notNote)
             ->where(function ($q) {
                 $q->where('a.invoiceid', 0)->orWhereNotExists(function ($n) { $n->select(Capsule::raw('1'))->from('tblinvoices as v')->whereRaw('v.id = a.invoiceid'); });
-            })->orderByRaw($byRate)->limit(BiFindings::PER_KIND + 1)
+            })->orderByRaw($byRate) // no limit: sync keeps the PER_KIND biggest and must see the rest as still found
             ->get(['a.id', 'a.userid', 'a.date', 'a.gateway', 'a.transid', 'a.amountin', 'a.invoiceid', 'c.currency']);
         foreach ($loose as $r) {
             $found[] = [
@@ -661,7 +661,7 @@ final class BiChecks
         foreach ($late as $l) {
             list($kind, $s) = $l;
             $monthly = BiSnapshot::monthly($kind, $s);
-            $days = (int) floor((strtotime($today) - strtotime(substr((string) $s->nextduedate, 0, 10))) / 86400);
+            $days = (int) round((strtotime($today) - strtotime(substr((string) $s->nextduedate, 0, 10))) / 86400);
             $cell = $cells[$kind . ':' . (int) $s->id] ?? ['d' => 'Item #' . (int) $s->id, 'href' => ''];
             $found[] = [
                 'ukey' => 'lost_not_invoiced:' . $kind . ':' . (int) $s->id, 'client_id' => (int) $s->userid, 'subject' => $cell['d'],
@@ -793,7 +793,7 @@ final class BiChecks
             if ((float) $r->owed <= 0.005 || ($spoken[(int) $r->userid] ?? '') >= $oldest) {
                 continue;
             }
-            $days = (int) floor((strtotime($today) - strtotime($oldest)) / 86400);
+            $days = (int) round((strtotime($today) - strtotime($oldest)) / 86400);
             $reasons = [(int) $r->n . ((int) $r->n === 1 ? ' invoice is' : ' invoices are') . ' unpaid; the oldest was due on ' . BiReports::day($oldest) . ' (' . number_format($days) . ' days ago).'];
             $tried = substr((string) $r->tried, 0, 10);
             if ($tried > '1971-01-01') {
@@ -899,7 +899,7 @@ final class BiChecks
                 continue;
             }
             $price = self::price($id, Bi::baseId(), 'Monthly') ?: self::price($id, Bi::baseId(), 'Annually') / 12;
-            if ($best === 0 || ($price > 0 && $price < $low)) {
+            if ($best === 0 || ($price > 0 && ($low <= 0 || $price < $low))) {
                 $best = $id;
                 $low = $price;
             }

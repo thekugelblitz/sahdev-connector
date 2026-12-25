@@ -44,6 +44,8 @@ class AccountFixes
 
     /** Megabytes the memory suggestion steps through. A site that wants more than the last step goes to a person. */
     const MEMORY_STEPS = [128, 256, 512];
+    /** The largest WP_MEMORY_LIMIT Sahdev writes, in MB: PHP's own limit when it is above the steps. */
+    const WP_MEMORY_MAX = 4096;
 
     /** Seconds the run-time suggestion steps through. */
     const TIME_STEPS = [60, 120, 300];
@@ -202,7 +204,7 @@ class AccountFixes
             $change = ['dir' => $off['dir'], 'file' => $off['file'], 'after' => $off['after'], 'label' => 'Switched off ' . $off['what'] . ' of ' . $host . ' (' . $off['file'] . ')'];
         } elseif ($fix === 'wp_memory') {
             $cfg = $s['docroot'] !== '' ? self::wpConfig($acct, $s['docroot'], microtime(true) + 10) : null;
-            $after = $cfg !== null && preg_match('/^\d{2,4}M$/D', $value) && self::megabytes($value) <= max(self::MEMORY_STEPS) ? self::wpConfigDefine($cfg, 'WP_MEMORY_LIMIT', $value) : null;
+            $after = $cfg !== null && preg_match('/^\d{2,4}M$/D', $value) && self::megabytes($value) <= self::WP_MEMORY_MAX ? self::wpConfigDefine($cfg, 'WP_MEMORY_LIMIT', $value) : null;
             if ($after === null) {
                 return $refuse('wp-config.php could not be changed safely, or this is not a memory size Sahdev sets.');
             }
@@ -445,7 +447,7 @@ class AccountFixes
             $to = $has > 0 ? $step(self::MEMORY_STEPS, max($has, $hit)) : 0;
             // 6.9.60: the site stopped below PHP's own limit: WordPress (or a setting of its folder) holds it lower.
             $wp = $has > 0 && $hit < $has && $docroot !== '' ? self::wpConfig($acct, $docroot, $stop) : null;
-            if ($wp !== null && self::wpConfigDefine($wp, 'WP_MEMORY_LIMIT', $has . 'M') !== null) {
+            if ($wp !== null && $has <= self::WP_MEMORY_MAX && self::wpConfigDefine($wp, 'WP_MEMORY_LIMIT', $has . 'M') !== null) {
                 $offers[] = ['fix' => 'wp_memory', 'title' => 'Let WordPress use PHP\'s ' . $has . 'M of memory (WP_MEMORY_LIMIT)',
                     'why' => 'The site ran out of memory at ' . $hit . ' MB, below PHP\'s limit of ' . $now['value'] . ', so WordPress\'s own limit is lower. Sahdev sets WP_MEMORY_LIMIT to ' . $has . 'M in wp-config.php.',
                     'input' => ['value' => $has . 'M'], 'expect' => hash('sha256', $wp), 'lines' => ["define('WP_MEMORY_LIMIT', '" . $has . "M');"]];
@@ -572,9 +574,9 @@ class AccountFixes
         if (!preg_match('/^[A-Z_]{1,40}$/D', $name) || preg_match('/[\'"\\\\\r\n]/', $value) || strlen($value) > 200) {
             return null;
         }
-        $n = preg_match_all('/define\(\s*[\'"]' . $name . '[\'"]\s*,/', $bytes);
+        $n = preg_match_all('/^(?![ \t]*(?:\/\/|#|\*|\/\*))[^\n]*?define\(\s*[\'"]' . $name . '[\'"]\s*,/m', $bytes);
         if ($n === 1) {
-            $after = preg_replace_callback('/(define\(\s*[\'"]' . $name . '[\'"]\s*,\s*)(?:[\'"][^\'"\r\n]{0,200}[\'"]|[0-9A-Za-z_]{1,40})(\s*\))/', static function ($m) use ($value) { return $m[1] . "'" . $value . "'" . $m[2]; }, $bytes, -1, $done);
+            $after = preg_replace_callback('/^(?![ \t]*(?:\/\/|#|\*|\/\*))([^\n]*?define\(\s*[\'"]' . $name . '[\'"]\s*,\s*)(?:[\'"][^\'"\r\n]{0,200}[\'"]|[0-9A-Za-z_]{1,40})(\s*\))/m', static function ($m) use ($value) { return $m[1] . "'" . $value . "'" . $m[2]; }, $bytes, -1, $done);
 
             return $done === 1 ? $after : null;
         }
@@ -815,17 +817,21 @@ class AccountFixes
         if (!is_array($data)) {
             return '';
         }
+        $rank = ['none' => 0, 'expired' => 1, 'self' => 2, 'valid' => 3];
+        $best = 'none'; // the best certificate that covers the host: an old expired one beside a good one is not the site's state
         foreach ($data as $site) {
             $cert = is_array($site) ? (array) ($site['certificate'] ?? []) : [];
             foreach ((array) ($cert['domains'] ?? []) as $name) {
                 $name = strtolower((string) $name);
                 if ($name === $host || (strpos($name, '*.') === 0 && substr($host, (int) strpos($host, '.')) === substr($name, 1))) {
-                    return (int) ($cert['not_after'] ?? 0) < time() ? 'expired' : (!empty($cert['is_self_signed']) ? 'self' : 'valid');
+                    $state = (int) ($cert['not_after'] ?? 0) < time() ? 'expired' : (!empty($cert['is_self_signed']) ? 'self' : 'valid');
+                    $best = $rank[$state] > $rank[$best] ? $state : $best;
+                    break;
                 }
             }
         }
 
-        return 'none';
+        return $best;
     }
 
     /** The last lines of a small log written in the last day; "" when there is none. */

@@ -105,22 +105,27 @@ final class ChangeHistory
     /** Values of passwords, keys and tokens never reach the record, whether they stand under an input's name, in a file or in JSON text. */
     public static function mask($v, string $key = '')
     {
+        $secret = (bool) preg_match('/(pass(word|wd|phrase)?|secret|token|api[_-]?key|private[_-]?key|salt|_key)s?$/i', $key);
         if (is_array($v)) {
             $out = [];
             foreach ($v as $k => $x) {
-                $out[$k] = self::mask($x, (string) $k);
+                // A list or a set under a secret name ('passwords' => ['x'], 'token' => ['a' => 'x']) is secret all the way down.
+                $out[$k] = self::mask($x, $secret || is_int($k) ? $key : (string) $k);
             }
 
             return $out;
         }
+        if ($secret && $v !== '' && (is_string($v) || is_int($v) || is_float($v))) {
+            return '[hidden]'; // a number is a secret too ('password' => 12345); a true/false flag is not
+        }
         if (!is_string($v) || $v === '') {
             return $v;
         }
-        if (preg_match('/(pass(word|wd|phrase)?|secret|token|api[_-]?key|private[_-]?key|salt)$/i', $key)) {
-            return '[hidden]';
-        }
         // "DB_PASSWORD", "x" and "password":"x", also with the quotes escaped inside JSON text.
         $masked = preg_replace('/([A-Za-z0-9_]*(?:pass(?:word|wd)?|secret|token|api[_-]?key|salt|_key)[A-Za-z0-9_]*\\\\*["\']\s*(?:[:,]|=>)\s*\\\\*["\'])(?:(?!\\\\*["\']).)+/i', '$1[hidden]', $v);
+        // AUTH_KEY=x and NONCE_SALT = "x", as an .env or .ini file writes them ("==" and "=>" are code, not a value).
+        // FixAgent::redact below does the same for password=, secret=, token= and api_key=.
+        $masked = preg_replace('/\b([A-Za-z0-9_]*(?:salt|_key)[A-Za-z0-9_]*\s*=(?![=>])\s*)(?:"[^"\r\n]*"|\'[^\'\r\n]*\'|\S+)/i', '$1[hidden]', (string) ($masked ?? $v));
 
         return FixAgent::redact((string) ($masked ?? $v));
     }
