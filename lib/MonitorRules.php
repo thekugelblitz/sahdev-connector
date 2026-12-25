@@ -604,6 +604,9 @@ class MonitorRules
         if ($c->level === 'none' || (int) $c->alerted === 1) {
             return ['ok' => false, 'message' => "{$name} has no open warning. An incident is closed in the Incident Center."];
         }
+        if ($c->level !== 'warning') {
+            return ['ok' => false, 'message' => "{$name} is about to open an incident, so it cannot be closed as a warning. If it is not a real problem, change its rule."];
+        }
         Capsule::table(self::CHECKS)->where('id', $c->id)->update(['dismissed' => $how, 'dismissed_by' => mb_substr($actor, 0, 128),
             'level' => 'none', 'level_since' => null, 'warned' => 0] + ($how === 'false_positive' ? ['status_page_skip' => 1] : []));
         if ($how === 'false_positive' && $since !== '') {

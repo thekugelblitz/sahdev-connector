@@ -277,7 +277,7 @@ class IncidentTeam
         }
         $now = Carbon::now();
         $done = 0;
-        foreach (Capsule::table(IncidentCenterService::TABLE)->where('status', 'Active')->whereNull('lead_admin_id')->get() as $inc) {
+        foreach (Capsule::table(IncidentCenterService::TABLE)->whereIn('status', ['Active', 'Investigating'])->whereNull('lead_admin_id')->get() as $inc) {
             // Maintenance and notices need nobody. Since 6.9.21 an incident written on the status page is reminded too.
             if (!IncidentCenterService::needsLead($inc)) {
                 continue;

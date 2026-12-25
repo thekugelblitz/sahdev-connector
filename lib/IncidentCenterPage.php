@@ -324,8 +324,9 @@ class IncidentCenterPage
         };
         $skip = !empty($r->status_page_skip);
 
-        return $form(['monitor_action' => 'check_dismiss', 'how' => 'resolved'], 'Resolved', 'Close this warning. It comes back only if the check fails again after it was fine.')
-            . $form(['monitor_action' => 'check_dismiss', 'how' => 'false_positive'], 'False positive', 'Not a real problem: close it, and take its time off the status page\'s history.')
+        // Only a warning can be closed here: a check that is about to open an incident is changed through its rule.
+        return (($r->level ?? 'warning') !== 'warning' ? '' : $form(['monitor_action' => 'check_dismiss', 'how' => 'resolved'], 'Resolved', 'Close this warning. It comes back only if the check fails again after it was fine.')
+            . $form(['monitor_action' => 'check_dismiss', 'how' => 'false_positive'], 'False positive', 'Not a real problem: close it, and take its time off the status page\'s history.'))
             . $form(['monitor_action' => 'check_status_page', 'skip' => $skip ? '0' : '1'], $skip ? 'Count on status page' : 'Hide from status page',
                 $skip ? 'This warning shows the server as having problems on the status page again.' : 'The server shows as working on the status page while this lasts, and its time so far comes off the history.');
     }

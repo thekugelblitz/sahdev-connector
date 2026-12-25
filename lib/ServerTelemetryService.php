@@ -248,6 +248,7 @@ class ServerTelemetryService
             'access' => $telemetry['access'] ?? '',
             'notes' => $telemetry['notes'] ?? [],
             'custom' => $telemetry['custom'] ?? [],
+            'unwatched' => (string) ($telemetry['unwatched'] ?? ''),
         ]);
 
         $row = [
@@ -566,7 +567,10 @@ class ServerTelemetryService
 
         // The login's level: root (all privileges) or a reseller, and whether it may view server status.
         $access = strtolower($user) === 'root' ? 'root' : '';
-        $privRes = self::callWhmApi($baseUrl, 'myprivs?api.version=1', $user, $token, $pass);
+        // A server that gave no answer at all is not asked four more times (each would wait for its own timeout).
+        $dead = !$loadRes['ok'] && !preg_match('/HTTP error/', (string) $loadRes['error']);
+        $none = ['ok' => false, 'data' => '', 'error' => (string) $loadRes['error']];
+        $privRes = $dead ? $none : self::callWhmApi($baseUrl, 'myprivs?api.version=1', $user, $token, $pass);
         if ($privRes['ok']) {
             $pj = json_decode($privRes['data'], true);
             $privs = $pj['data']['privileges'][0] ?? $pj['data']['privileges'] ?? [];
@@ -576,7 +580,7 @@ class ServerTelemetryService
         if ($loadRes['ok'] && !empty($loadRes['data'])) {
             $reachable = true;
             $json = json_decode($loadRes['data'], true);
-            if (!empty($json['data']['one'])) {
+            if (isset($json['data']['one']) && is_numeric($json['data']['one'])) {
                 $one = (float) $json['data']['one'];
                 $five = (float) $json['data']['five'];
                 $fifteen = (float) $json['data']['fifteen'];
@@ -591,7 +595,7 @@ class ServerTelemetryService
         }
 
         // 2. Fetch listaccts (Hosted accounts & quotas)
-        $acctRes = self::callWhmApi($baseUrl, 'listaccts?api.version=1', $user, $token, $pass);
+        $acctRes = $dead ? $none : self::callWhmApi($baseUrl, 'listaccts?api.version=1', $user, $token, $pass);
         $note('Accounts', $acctRes);
         if ($acctRes['ok'] && !empty($acctRes['data'])) {
             $reachable = true;
@@ -638,7 +642,7 @@ class ServerTelemetryService
         }
 
         // 3. Dynamic Service Discovery via WHM servicestatus API
-        $servRes = self::callWhmApi($baseUrl, 'servicestatus?api.version=1', $user, $token, $pass);
+        $servRes = $dead ? $none : self::callWhmApi($baseUrl, 'servicestatus?api.version=1', $user, $token, $pass);
         $note('Services', $servRes, ' (needs root, or a reseller with the View Server Status privilege)');
         if ($servRes['ok'] && !empty($servRes['data'])) {
             $reachable = true;
@@ -651,19 +655,21 @@ class ServerTelemetryService
                     if ($name === '') continue;
 
                     $installed = !empty($s['installed']);
-                    $monitored = !empty($s['monitored']);
+                    // WHM watches a service only when it is enabled and monitored; for the others it does not say
+                    // whether they run, so a missing "running" there is "not watched", not "down".
+                    $monitored = !empty($s['monitored']) && (!array_key_exists('enabled', $s) || !empty($s['enabled']));
                     $running = !empty($s['running']);
                     $version = !empty($s['version']) ? " ({$s['version']})" : '';
 
                     if (!$installed && !$monitored && !$running) continue;
 
                     $isUp = $running;
-                    $status = $isUp ? 'ok' : 'critical';
-                    $msg = "“{$name}” is " . ($isUp ? 'ok.' : 'DOWN.');
+                    $status = $isUp ? 'ok' : ($monitored ? 'critical' : 'off');
+                    $msg = "“{$name}” is " . ($isUp ? 'ok.' : ($monitored ? 'DOWN.' : 'not watched by WHM.'));
 
                     $services[] = [
                         'name' => $name,
-                        'details' => ($isUp ? 'up' : 'down') . $version,
+                        'details' => ($isUp ? 'up' : ($monitored ? 'down' : 'not watched by WHM')) . $version,
                         'status' => $status,
                         'message' => $msg,
                         'monitored' => $monitored,
@@ -696,7 +702,7 @@ class ServerTelemetryService
         }
 
         // 5. Fetch Real Filesystem & Partitions (whmapi1 getdiskusage; get_disk_usage is the per-account quota list)
-        $diskRes = self::callWhmApi($baseUrl, 'getdiskusage?api.version=1', $user, $token, $pass);
+        $diskRes = $dead ? $none : self::callWhmApi($baseUrl, 'getdiskusage?api.version=1', $user, $token, $pass);
         $note('Disks', $diskRes);
         if ($diskRes['ok'] && !empty($diskRes['data'])) {
             $reachable = true;
@@ -727,10 +733,16 @@ class ServerTelemetryService
                     $mount = (string) ($p['mount'] ?? $p['mountpoint'] ?? '');
                     if ($mount === '') continue;
 
-                    $percentVal = (int) preg_replace('/[^0-9]/', '', (string) ($p['percentage'] ?? $p['percent'] ?? '0'));
+                    $percentVal = (int) round((float) preg_replace('/[^0-9.]/', '', (string) ($p['percentage'] ?? $p['percent'] ?? '0')));
                     $total = $size($p['total'] ?? $p['size'] ?? '');
                     $used = $size($p['used'] ?? '');
                     $humanSize = ($used !== '' && $total !== '') ? " ({$used} / {$total})" : '';
+                    // A disk out of file slots (inodes) is as full as one out of space: the worse figure counts.
+                    $inodes = (int) round((float) preg_replace('/[^0-9.]/', '', (string) ($p['inodes_ipercentage'] ?? '0')));
+                    if ($inodes > $percentVal) {
+                        $percentVal = $inodes;
+                        $humanSize = ' of its file slots (inodes)';
+                    }
 
                     $status = 'ok';
                     $msg = "“Disk {$mount} ({$mount})” is ok.";
@@ -763,11 +775,16 @@ class ServerTelemetryService
             }
         }
 
+        // The port answers but WHM gave nothing (login refused, or WHM hangs): the server is up, and nothing on it
+        // is being read. That is "not watched", never "fine".
+        $unwatched = '';
         if (!$reachable) {
             $fp = @fsockopen($host, $port, $errno, $errstr, 2);
             if (is_resource($fp)) {
                 fclose($fp);
                 $reachable = true;
+                $unwatched = (string) ($lastError ?: 'WHM gave no answer');
+                $notes[] = 'Not watched: ' . $unwatched . '. The server answers on port ' . $port . ', but Sahdev cannot read anything on it.';
                 $lastError = null;
             }
         }
@@ -779,6 +796,7 @@ class ServerTelemetryService
         return [
             'load' => $loadStr,
             'is_reachable' => $reachable,
+            'unwatched' => $unwatched,
             'error' => !$reachable ? ($lastError ?: "Failed to connect to {$host} on port {$port}") : null,
             'accounts' => $accounts,
             'stats' => $stats,
@@ -803,11 +821,14 @@ class ServerTelemetryService
         $decPass = self::safeDecrypt($server->password ?? '');
         $apiPass = $decPass !== '' ? $decPass : trim((string) ($server->accesshash ?? ''));
 
-        $portsToTry = [4085, 4084, 4082];
-        if (!empty($server->port)) {
+        // The admin API listens on 4085 (https) and 4084 (http); 4083 and 4082 are the end-user panel.
+        $portsToTry = [4085, 4084];
+        if (!empty($server->port) && !in_array((int) $server->port, $portsToTry, true)) {
             array_unshift($portsToTry, (int) $server->port);
-            $portsToTry = array_unique($portsToTry);
         }
+        $apiAnswered = false;
+        $panelUp = false;
+        $answerKeys = '';
 
         $reachable = false;
         $loadStr = null;
@@ -821,48 +842,57 @@ class ServerTelemetryService
         $lastError = null;
 
         foreach ($portsToTry as $port) {
-            $scheme = ($port === 4085 || $port === 4082) ? 'https://' : 'http://';
-            $baseUrl = "{$scheme}{$host}:{$port}/index.php?api=json&apikey=" . urlencode($apiKey) . "&apipass=" . urlencode($apiPass);
+            $scheme = $port === 4084 ? 'http://' : 'https://';
+            // The admin API signs in with adminapikey and adminapipass (Virtualizor docs: Admin API > Authentication).
+            $baseUrl = "{$scheme}{$host}:{$port}/index.php?api=json&adminapikey=" . rawurlencode($apiKey) . "&adminapipass=" . rawurlencode($apiPass);
 
-            $statRes = self::curlGet($baseUrl . "&act=server_stats");
+            // act=manageserver is the node's CPU, RAM and disk use right now (act=server_stats is a month's history).
+            $statRes = self::curlGet($baseUrl . "&act=manageserver");
             if ($statRes['ok'] && !empty($statRes['data'])) {
                 $json = json_decode($statRes['data'], true);
+                if (!is_array($json)) {
+                    // A login page instead of API data: the panel is up, the API key or password is not accepted.
+                    $lastError = 'the panel answered, but not with API data (check the API key and API password of this server in WHMCS)';
+                    $panelUp = true;
+                }
                 if (is_array($json)) {
                     $reachable = true;
-                    $statsData = $json['server_stats'] ?? $json;
-                    if (!empty($statsData['load'])) {
-                        $loadStr = (string) $statsData['load'];
-                        $stats['load_one'] = (float) $statsData['load'];
+                    $apiAnswered = true;
+                    $usage = is_array($json['usage'] ?? null) ? $json['usage'] : $json;
+                    if (is_numeric($usage['cpu']['percent'] ?? null)) {
+                        $stats['cpu_percent'] = (float) $usage['cpu']['percent'];
                     }
-                    if (!empty($statsData['cpu_percent'])) {
-                        $stats['cpu_percent'] = (float) $statsData['cpu_percent'];
+                    if (is_numeric($usage['ram']['percent'] ?? null)) {
+                        $stats['memory_used_percent'] = (float) $usage['ram']['percent'];
                     }
-                    if (!empty($statsData['ram_percent'])) {
-                        $stats['memory_used_percent'] = (float) $statsData['ram_percent'];
+                    if (is_numeric($usage['ram']['swap'] ?? null) && (float) $usage['ram']['swap'] > 0 && is_numeric($usage['ram']['swap_used'] ?? null)) {
+                        $stats['swap_used_percent'] = round((float) $usage['ram']['swap_used'] / (float) $usage['ram']['swap'] * 100, 2);
                     }
-                    if (!empty($statsData['disk_percent'])) {
-                        $dVal = (int) $statsData['disk_percent'];
-                        $status = $dVal >= 90 ? 'critical' : ($dVal >= 80 ? 'warning' : 'ok');
-                        $disks[] = [
-                            'name' => 'Storage Pool (/)',
-                            'mount' => '/',
-                            'percent' => $dVal,
-                            'details' => "{$dVal}%",
-                            'status' => $status,
-                            'message' => "“Storage Pool (/)” is " . ($status !== 'ok' ? 'reporting warnings.' : 'ok.'),
-                        ];
-                        if ($dVal >= 90) {
-                            $serviceOutages[] = "Storage Pool is {$dVal}% full (Critical)";
-                        } elseif ($dVal >= 80) {
-                            $systemWarnings[] = "Storage Pool is {$dVal}% full (Warning)";
+                    foreach ((array) ($usage['disk'] ?? []) as $mount => $d) {
+                        if (!is_array($d) || !is_numeric($d['percent'] ?? null) || strpos((string) $mount, '/') !== 0) {
+                            continue;
                         }
+                        $dVal = (int) round((float) $d['percent']);
+                        $status = $dVal >= 90 ? 'critical' : ($dVal >= 80 ? 'warning' : 'ok');
+                        $human = (is_numeric($d['used_gb'] ?? null) && is_numeric($d['limit_gb'] ?? null)) ? ' (' . round((float) $d['used_gb'], 1) . 'G / ' . round((float) $d['limit_gb'], 1) . 'G)' : '';
+                        $disks[] = [
+                            'name' => "Disk {$mount}",
+                            'mount' => (string) $mount,
+                            'percent' => $dVal,
+                            'details' => "{$dVal}%" . $human,
+                            'status' => $status,
+                            'message' => "“Disk {$mount}” is " . ($status !== 'ok' ? 'reporting warnings.' : 'ok.'),
+                        ];
+                    }
+                    if (!$stats && !$disks) {
+                        $answerKeys = implode(', ', array_slice(array_map('strval', array_keys($json)), 0, 12));
                     }
 
                     // Fetch VPS list
                     $vsRes = self::curlGet($baseUrl . "&act=vs");
                     if ($vsRes['ok'] && !empty($vsRes['data'])) {
                         $vJson = json_decode($vsRes['data'], true);
-                        $vpsList = $vJson['vps'] ?? [];
+                        $vpsList = (array) ($vJson['vs'] ?? []);
                         foreach ($vpsList as $vpsId => $v) {
                             $vHost = (string) ($v['hostname'] ?? $v['vps_name'] ?? 'VPS #' . $vpsId);
                             $ram = (string) ($v['ram'] ?? '0') . ' MB';
@@ -888,7 +918,10 @@ class ServerTelemetryService
             }
         }
 
-        $vNodeOnline = self::probeHostAlive($host, 4085) || self::probeHostAlive($host, 4084);
+        $vNodeOnline = $apiAnswered || $panelUp;
+        foreach ($vNodeOnline ? [] : $portsToTry as $p) {
+            $vNodeOnline = $vNodeOnline || self::probeHostAlive($host, (int) $p);
+        }
         if ($vNodeOnline) {
             $reachable = true;
         }
@@ -907,7 +940,8 @@ class ServerTelemetryService
             'status' => $sshUp ? 'ok' : 'critical',
             'message' => $sshUp ? 'SSH port is open.' : 'SSH port is closed.',
         ];
-        $vRead = array_keys(array_filter(['load' => isset($stats['load_one']), 'RAM' => isset($stats['memory_used_percent']), 'disk' => (bool) $disks]));
+        $vRead = array_keys(array_filter(['CPU' => isset($stats['cpu_percent']), 'RAM' => isset($stats['memory_used_percent']), 'disk' => (bool) $disks]));
+        $vWhy = $apiAnswered ? ('the answer had no CPU, RAM or disk figures' . ($answerKeys !== '' ? " (it had: {$answerKeys})" : '')) : ($lastError ?: 'the API gave no answer');
 
         if (!$reachable) {
             $serviceOutages[] = "Virtualizor node unreachable on port 4085/4084";
@@ -916,6 +950,8 @@ class ServerTelemetryService
         return [
             'load' => $loadStr,
             'is_reachable' => $reachable,
+            // The panel port is open but the API gave nothing: up, and not watched.
+            'unwatched' => ($reachable && !$vRead) ? $vWhy : '',
             'error' => !$reachable ? ($lastError ?: "Virtualizor node unreachable on port 4085/4084") : null,
             'accounts' => $accounts,
             'stats' => $stats,
@@ -925,7 +961,7 @@ class ServerTelemetryService
             'flagged_system_warnings' => $systemWarnings,
             'flagged_account_notices' => $accountNotices,
             'sources' => ['Virtualizor API: ' . ($vRead ? implode(', ', $vRead) : 'no node stats') . '; port checks: 4085/4084, 22'],
-            'notes' => $vRead ? [] : ['Node stats: ' . ($lastError ?: 'the API returned none')],
+            'notes' => $vRead ? [] : ['Node stats: ' . $vWhy],
         ];
     }
 
@@ -1120,7 +1156,9 @@ class ServerTelemetryService
                 self::$whmLogin[$key] = $label;
                 return self::whmAnswer($res, $label);
             }
-            if ($body !== null && !preg_match('/HTTP error 40[13]/', (string) $res['error'])) {
+            // Only a refused login is worth trying the next login. A server that does not answer is not a wrong
+            // password: say what really happened, so a server that is down counts as down.
+            if (!preg_match('/HTTP error 40[13]/', (string) $res['error'])) {
                 return ['ok' => false, 'data' => '', 'error' => (string) ($res['error'] ?: 'no answer')];
             }
             if ($label !== 'password' && preg_match('/HTTP error (40[13])/', (string) $res['error'], $m)) {
@@ -1208,7 +1246,7 @@ class ServerTelemetryService
     /** A URL for "Test now": key, password and token values replaced by ***. Headers are never recorded. */
     public static function redact(string $url): string
     {
-        return preg_replace('/([?&](?:apikey|apipass|api_key|apiuser|token|password|pass|passwd|key|hash)=)[^&#]*/i', '$1***', $url);
+        return preg_replace('/([?&](?:adminapikey|adminapipass|apikey|apipass|api_key|apiuser|token|password|pass|passwd|key|hash)=)[^&#]*/i', '$1***', $url);
     }
 
     /**
