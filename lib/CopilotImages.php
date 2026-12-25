@@ -35,7 +35,8 @@ final class CopilotImages
         if ($raw === null || $raw === '') {
             return [];
         }
-        $urls = is_string($raw) ? json_decode($raw, true) : null;
+        // WHMCS escapes quotes in every posted value (" arrives as &quot;), so the JSON is unescaped first.
+        $urls = is_string($raw) ? json_decode(html_entity_decode($raw, ENT_QUOTES | ENT_HTML5, 'UTF-8'), true) : null;
 
         return is_array($urls) ? array_values($urls) : null;
     }
