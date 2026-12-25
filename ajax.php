@@ -1017,7 +1017,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST' && !$isGetAllowed) {
 
 $allowedActions = [
     'get_autopilot_draft', 'save_autopilot_draft',
-    'incident_ticket_op', 'incident_feed_op',
+    'incident_ticket_op', 'incident_feed_op', 'incident_poll_server',
     'get_case_timeline', 'ticket_ai_messages', 'ticket_memory', 'client_memory',
     // 6.10.24: Business reports (lib/BiPage.php).
     'business',
@@ -1182,7 +1182,7 @@ $excludeReplyIds = \SahdevCloud\Lib\DraftRefine::excluded($_POST['exclude_messag
         'get_analytics', 'get_ticket_insights', 'trigger_cron_run', 'get_insights_queue', 'analyze_single_insight',
         'test_whmcs_cron_http', 'run_tools_queue', 'get_tools_operations',
         'get_open_payload', 'analyze_open_context',
-        'business', 'client_memory', 'autopilot_test_run', 'set_ui_theme', 'set_theme_mode', 'get_header_server_widget', 'incident_feed_op', 'snooze_cloud_banner', 'refresh_cloud_balance',
+        'business', 'client_memory', 'autopilot_test_run', 'set_ui_theme', 'set_theme_mode', 'get_header_server_widget', 'incident_feed_op', 'incident_poll_server', 'snooze_cloud_banner', 'refresh_cloud_balance',
         'copilot_send_message', 'copilot_stream', 'copilot_execute_op', 'copilot_rollback_op',
         'chat_takeover', 'fetch_openrouter_models', 'get_metrics_data',
         'client_chat_init', 'client_chat_message', 'client_chat_escalate',
@@ -1226,6 +1226,7 @@ $excludeReplyIds = \SahdevCloud\Lib\DraftRefine::excluded($_POST['exclude_messag
         'get_header_server_widget'    => \SahdevCloud\Lib\PermissionService::PERM_TELEMETRY_VIEW,
         'incident_ticket_op'          => \SahdevCloud\Lib\PermissionService::PERM_INCIDENTS_MANAGE,
         'incident_feed_op'            => \SahdevCloud\Lib\PermissionService::PERM_INCIDENTS_MANAGE,
+        'incident_poll_server'        => \SahdevCloud\Lib\PermissionService::PERM_TELEMETRY_VIEW,
         'analyze_ticket'              => \SahdevCloud\Lib\PermissionService::PERM_TICKET_AI,
         'get_payload'                 => \SahdevCloud\Lib\PermissionService::PERM_TICKET_AI,
         'get_case_timeline'           => \SahdevCloud\Lib\PermissionService::PERM_TICKET_AI,
@@ -2149,6 +2150,24 @@ try {
             require_once __DIR__ . '/lib/IncidentFeed.php';
             $response['incident_feed'] = \SahdevCloud\Lib\IncidentFeed::summary((int) $adminId);
         } catch (\Throwable $e) {
+        }
+    } elseif ($action === 'incident_poll_server') {
+        // "Poll servers now" on the Incident Center (ui/incident-poll.js): one server per request, so the page
+        // stays usable and no request runs as long as a poll of every server.
+        require_once __DIR__ . '/lib/ServerTelemetryService.php';
+        \SahdevCloud\Lib\ServerTelemetryService::ensureSchema();
+        $pollId = (int) ($_POST['server_id'] ?? 0);
+        $pollSrv = \WHMCS\Database\Capsule::table('tblservers')->where('id', $pollId)->where('disabled', 0)->first();
+        $pollRow = \WHMCS\Database\Capsule::table('tblsahdevcli_server_telemetry')->where('server_id', $pollId)->first();
+        if (!$pollSrv || ($pollRow && isset($pollRow->is_monitored) && (int) $pollRow->is_monitored === 0)) {
+            $response = ['status' => 'error', 'message' => 'This server is not watched.'];
+        } else {
+            try {
+                \SahdevCloud\Lib\ServerTelemetryService::pollSingleServer($pollSrv);
+                $response = ['status' => 'success'];
+            } catch (\Throwable $e) {
+                $response = ['status' => 'error', 'message' => 'The check failed: ' . $e->getMessage()];
+            }
         }
     } elseif ($action === 'incident_feed_op') {
         // The header popover: "I'm on it" and marking alerts as seen once the browser has shown them.

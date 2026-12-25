@@ -385,6 +385,9 @@ namespace {
     $head = Page::head(['action_url' => 'x', 'csrf' => '', 'counts' => $c9, 'can_manage' => true, 'can_settings' => true]);
     check(strpos($head, 'need a person') !== false && strpos($head, 'name="trigger_server_poll"') !== false && strpos($head, 'name="trigger_cluster_eval"') !== false && strpos($head, 'settings=1#sdvServerSettings') !== false, 'the head says what needs a person and keeps the actions');
     check(strpos(Page::head(['action_url' => 'x', 'csrf' => '', 'counts' => ['no_lead' => 0, 'possible' => 0, 'open' => 0, 'warnings' => 0], 'can_manage' => false]), 'All clear.') !== false, 'all clear says so');
+    // 6.10.71: the poll button carries the watched servers for the background poll; without them it posts as before.
+    check(strpos($head, 'data-sdv-poll') === false && strpos(Page::head(['action_url' => 'x', 'csrf' => '', 'counts' => $c9, 'can_manage' => false, 'poll_ids' => [3, '7', 0]]), 'name="trigger_server_poll" value="1" class="ic-btn is-primary is-sm" data-sdv-poll="3,7" data-sdv-token=""') !== false, 'the poll button lists the watched servers');
+    check(strpos(Page::assets(), "fd.append('action', 'incident_poll_server')") !== false && strpos(file_get_contents(__DIR__ . '/../ajax.php'), "\$action === 'incident_poll_server'") !== false, 'the background poll script ships with the page and its action exists');
     // 6.8.4: recovering incidents nobody joined are not "someone is on each".
     $h2 = Page::head(['action_url' => 'x', 'csrf' => '', 'counts' => ['no_lead' => 0, 'possible' => 0, 'open' => 2, 'recovering' => 2, 'warnings' => 1], 'can_manage' => false]);
     $h3 = Page::head(['action_url' => 'x', 'csrf' => '', 'counts' => ['no_lead' => 0, 'possible' => 0, 'open' => 3, 'recovering' => 1, 'warnings' => 0], 'can_manage' => false]);
