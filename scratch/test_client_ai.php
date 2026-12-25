@@ -665,8 +665,8 @@ namespace {
         $userMsg = array_values(array_filter($r['messages'] ?? [], function ($m) { return $m['role'] === 'user'; }))[0] ?? null;
         $im = $userMsg['data']['images'][0] ?? [];
         $lastUser = end($sent['messages']);
-        check($r['ok'] && ($im['w'] ?? 0) === 1568 && ($im['h'] ?? 0) === 784 && $Img::path($picChat->uuid, (string) ($im['id'] ?? '')) !== null
-            && ClientAi::usage(9)['images'] === 1, 'a screenshot is checked, made at most 1568 px wide, kept and counted');
+        check($r['ok'] && ($im['w'] ?? 0) === 1280 && ($im['h'] ?? 0) === 640 && $Img::path($picChat->uuid, (string) ($im['id'] ?? '')) !== null
+            && ClientAi::usage(9)['images'] === 1, 'a screenshot is checked, made at most 1280 px wide, kept and counted');
         check(is_array($lastUser['content']) && ($lastUser['content'][1]['type'] ?? '') === 'image_url' && strpos($lastUser['content'][1]['image_url']['url'], 'data:image/png;base64,') === 0,
             'the AI gets the picture with the message');
         check(is_file($Img::dir() . '/.htaccess') && strpos((string) file_get_contents($Img::dir() . '/.htaccess'), 'denied') !== false, 'the picture folder refuses web access');

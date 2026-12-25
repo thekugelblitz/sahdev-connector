@@ -26,6 +26,8 @@ class TicketDataExtractor
     private $maxAttachmentChars = 5000;
     private $maxAttachmentSize = 1048576; // 1 MB (extracted text threshold)
     private $maxImages = 3; // Max number of images to process
+    /** Characters of picture data (base64) already taken for this ticket's AI request (pictureUrl). */
+    private $pictureChars = 0;
 
     public function __construct(int $ticketId, int $adminId = null)
     {
@@ -746,16 +748,12 @@ class TicketDataExtractor
                 // Track missing files by appending info to context if we want, but instead let's just make sure path is right
                 if ($filePath && file_exists($filePath) && filesize($filePath) < 5242880) { // 5MB limit for images
                     $content = @file_get_contents($filePath);
-                    if ($content !== false) {
-                        $finfo = new \finfo(FILEINFO_MIME_TYPE);
-                        $mimeType = $finfo->buffer($content);
-                        if ($mimeType) {
-                            $base64 = base64_encode($content);
-                            $images[] = [
-                                'url' => "data:{$mimeType};base64,{$base64}",
-                                'source' => 'attachment: ' . $file
-                            ];
-                        }
+                    $url = $content !== false ? $this->pictureUrl($content) : null;
+                    if ($url !== null) {
+                        $images[] = [
+                            'url' => $url,
+                            'source' => 'attachment: ' . $file
+                        ];
                     }
                 }
             }
@@ -838,6 +836,7 @@ class TicketDataExtractor
         curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
         curl_setopt($ch, CURLOPT_FOLLOWLOCATION, false);
         curl_setopt($ch, CURLOPT_TIMEOUT, 10);
+        curl_setopt($ch, CURLOPT_MAXFILESIZE, 5242880); // as an attached picture: 5 MB
         curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, true);
         curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 2);
         // Pretend to be a browser to prevent 403 blocks from CDNs
@@ -848,12 +847,41 @@ class TicketDataExtractor
         $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
         curl_close($ch);
 
-        if ($content !== false && $httpCode === 200 && strpos($contentType, 'image/') !== false) {
-            $base64 = base64_encode($content);
-            return "data:{$contentType};base64,{$base64}";
+        if ($content !== false && $httpCode === 200 && strpos((string) $contentType, 'image/') !== false) {
+            return $this->pictureUrl((string) $content);
         }
-        
+
         return null;
+    }
+
+    /**
+     * 6.10.74: one picture as the AI gets it, a data: URL. It is checked by its bytes and drawn again smaller
+     * (ClientAiImages::redraw), so a request stays under what Sahdev Cloud takes (2 MB) and costs fewer AI tokens;
+     * a file that is not a PNG, JPEG, WebP or GIF picture is never sent, whatever its name says. Null when it is
+     * not a picture or this ticket's pictures already fill the request.
+     */
+    private function pictureUrl(string $content): ?string
+    {
+        if (ClientAiImages::available()) {
+            $drawn = ClientAiImages::redraw($content);
+            if ($drawn['error'] !== '') {
+                return null;
+            }
+            $url = 'data:image/' . ($drawn['ext'] === 'png' ? 'png' : 'jpeg') . ';base64,' . base64_encode($drawn['bytes']);
+        } else {
+            // No GD on this server: the picture goes as it is, when it is one and it fits.
+            $mime = class_exists('finfo') ? (string) (new \finfo(FILEINFO_MIME_TYPE))->buffer($content) : '';
+            if (!isset(ClientAiImages::TYPES[$mime])) {
+                return null;
+            }
+            $url = 'data:' . $mime . ';base64,' . base64_encode($content);
+        }
+        if ($this->pictureChars + strlen($url) > ClientAiImages::SEND_BUDGET) {
+            return null;
+        }
+        $this->pictureChars += strlen($url);
+
+        return $url;
     }
 
     private function resolveSafeAttachmentPath(string $baseDir, string $fileName): ?string
