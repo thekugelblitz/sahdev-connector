@@ -46,6 +46,8 @@ $shot = png(2000, 900);
 expect(CopilotImages::posted(null) === [] && CopilotImages::posted('') === [], 'No field means no pictures');
 expect(CopilotImages::posted('not json') === null && CopilotImages::posted('"text"') === null && CopilotImages::posted(['x']) === null, 'Anything that is not a JSON list is refused');
 expect(CopilotImages::posted(json_encode(['a' => $shot])) === [$shot], 'A list of data: URLs is taken');
+// 6.10.81: a real WHMCS escapes quotes in posted values; 6.10.80 refused every screenshot there.
+expect(CopilotImages::posted(htmlspecialchars(json_encode([$shot]), ENT_QUOTES)) === [$shot], 'A list WHMCS has escaped is taken too');
 
 // 2. A message with a screenshot: kept redrawn and small, sent to Cloud as a picture part of the staff message.
 Http::$responses = [reply('The page shows error 508.')];
