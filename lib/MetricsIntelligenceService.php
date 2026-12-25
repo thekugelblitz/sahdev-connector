@@ -316,17 +316,11 @@ class MetricsIntelligenceService
 
         $breakdown = [];
         try {
-            $gateways = Capsule::table('tblgatewaylog')
-                ->where('date', '>=', Carbon::now()->subDays(30)->toDateTimeString())
-                ->groupBy('gateway')
-                ->selectRaw("gateway, COUNT(*) as total, SUM(CASE WHEN result = 'Success' THEN 1 ELSE 0 END) as successes")
-                ->get();
-
-            foreach ($gateways as $gw) {
-                $total = (int) $gw->total;
-                $succ = (int) $gw->successes;
+            foreach (self::gatewayTally(Carbon::now()->subDays(30)->toDateTimeString()) as $name => $gw) {
+                $total = (int) $gw['total'];
+                $succ = (int) $gw['successes'];
                 $rate = $total > 0 ? round(($succ / $total) * 100, 1) : 0;
-                $breakdown[$gw->gateway] = [
+                $breakdown[$name] = [
                     'total'        => $total,
                     'successes'    => $succ,
                     'failures'     => $total - $succ,
@@ -434,6 +428,13 @@ class MetricsIntelligenceService
         try {
             $cloud = Cloud\CloudProvider::required((array) Capsule::table('tblsahdevcli_settings')->first());
             $detected = (array) ($cloud->anomalies($inputs)['anomalies'] ?? []);
+            if ($inputs['gateways'] !== null) {
+                try {
+                    self::closeGatewayWarnings($detected);
+                } catch (\Throwable $e) {
+                    // The warnings table could not be written: the old warning stays until the next check.
+                }
+            }
         } catch (\Throwable $e) {
             ModuleLogger::warning('Metrics.anomalies', 'Sahdev Cloud anomaly check failed: ' . $e->getMessage(), null);
             $detected = [];
@@ -471,12 +472,8 @@ class MetricsIntelligenceService
         $gateways = null;
         try {
             $gateways = [];
-            foreach (Capsule::table('tblgatewaylog')
-                ->where('date', '>=', Carbon::now()->subHours(48)->toDateTimeString())
-                ->groupBy('gateway')
-                ->selectRaw("gateway, COUNT(*) as total, SUM(CASE WHEN result = 'Success' THEN 1 ELSE 0 END) as successes")
-                ->get() as $rf) {
-                $gateways[] = ['gateway' => (string) $rf->gateway, 'total' => (int) $rf->total, 'successes' => (int) $rf->successes];
+            foreach (self::gatewayTally(Carbon::now()->subHours(48)->toDateTimeString()) as $name => $gw) {
+                $gateways[] = ['gateway' => (string) $name, 'total' => (int) $gw['total'], 'successes' => (int) $gw['successes']];
             }
         } catch (\Throwable $e) {
             $gateways = null;
@@ -513,17 +510,81 @@ class MetricsIntelligenceService
             ->toArray();
     }
 
+    /**
+     * What one gateway log line says, from the result text its gateway module wrote: 'worked', 'failed', or ''
+     * for a notice (a saved card, a subscription event) that is no payment attempt. Gateways word a payment
+     * differently ("Success", "Successful", "Subscription Payment: Credited"); counting only the exact word
+     * "Success" made every other gateway look 100% failed.
+     */
+    public static function gatewayResultKind(string $result): string
+    {
+        $r = strtolower($result);
+        if (strpos($r, 'storage') !== false) {
+            return '';
+        }
+        if (preg_match('/unsuccess|declin|fail|error|invalid|denied|reject|refus/', $r)) {
+            return 'failed';
+        }
+
+        return preg_match('/success|credited|captured|approved|\bpaid\b/', $r) ? 'worked' : '';
+    }
+
+    /**
+     * Payment attempts and how many worked, per gateway, from rows of (gateway, result, n). Notices are left out.
+     *
+     * @return array<string, array{total:int, successes:int}>
+     */
+    public static function gatewayTallyFrom($rows): array
+    {
+        $out = [];
+        foreach ($rows as $row) {
+            $row = (array) $row;
+            $kind = self::gatewayResultKind((string) ($row['result'] ?? ''));
+            if ($kind === '') {
+                continue;
+            }
+            $name = (string) ($row['gateway'] ?? '');
+            if (!isset($out[$name])) {
+                $out[$name] = ['total' => 0, 'successes' => 0];
+            }
+            $out[$name]['total'] += (int) ($row['n'] ?? 0);
+            $out[$name]['successes'] += $kind === 'worked' ? (int) ($row['n'] ?? 0) : 0;
+        }
+
+        return $out;
+    }
+
+    private static function gatewayTally(string $since): array
+    {
+        return self::gatewayTallyFrom(Capsule::table('tblgatewaylog')
+            ->where('date', '>=', $since)
+            ->groupBy('gateway', 'result')
+            ->selectRaw('gateway, result, COUNT(*) as n')
+            ->get());
+    }
+
+    /** A gateway warning that the latest check no longer finds is closed, so it leaves the page. */
+    public static function closeGatewayWarnings(array $detected): void
+    {
+        $still = [];
+        foreach ($detected as $item) {
+            if (($item['category'] ?? '') === 'gateways') {
+                $still[] = (string) ($item['title'] ?? '');
+            }
+        }
+        $query = Capsule::table('tblsahdevcli_metrics_anomalies')->where('category', 'gateways')->where('status', 'active');
+        if ($still) {
+            $query->whereNotIn('title', $still);
+        }
+        $query->update(['status' => 'resolved', 'resolved_at' => Carbon::now(), 'updated_at' => Carbon::now()]);
+    }
+
     private static function calculateGatewaySuccessRate(int $days = 30): array
     {
         try {
-            $total = Capsule::table('tblgatewaylog')
-                ->where('date', '>=', Carbon::now()->subDays($days)->toDateTimeString())
-                ->count();
-
-            $success = Capsule::table('tblgatewaylog')
-                ->where('date', '>=', Carbon::now()->subDays($days)->toDateTimeString())
-                ->where('result', 'Success')
-                ->count();
+            $tally = self::gatewayTally(Carbon::now()->subDays($days)->toDateTimeString());
+            $total = (int) array_sum(array_column($tally, 'total'));
+            $success = (int) array_sum(array_column($tally, 'successes'));
 
             $rate = $total > 0 ? round(($success / $total) * 100, 1) : 100.0;
 
