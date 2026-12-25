@@ -524,7 +524,7 @@ class MonitorRulesPage
     {
         $h = '';
         $fields = ['server_id' => $sid, 'check_key' => (string) $c->check_key];
-        if ($c->level !== 'none' && (int) $c->alerted !== 1) {
+        if ($c->level === 'warning' && (int) $c->alerted !== 1) {
             $h .= self::form('check_dismiss', $fields + ['how' => 'resolved'], $ctx, '<button type="submit" class="btn btn-default btn-xs" title="Close this warning. It comes back only if the check fails again after it was fine.">Resolved</button>')
                 . self::form('check_dismiss', $fields + ['how' => 'false_positive'], $ctx, '<button type="submit" class="btn btn-default btn-xs" title="Not a real problem: close it, and take its time off the status page\'s history.">False positive</button>');
         }

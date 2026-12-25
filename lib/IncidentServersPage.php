@@ -7,6 +7,7 @@ if (!defined('WHMCS')) {
 }
 
 use WHMCS\Database\Capsule;
+use Carbon\Carbon;
 
 require_once __DIR__ . '/MonitorRules.php';
 require_once __DIR__ . '/ServerCheckLog.php';
@@ -23,7 +24,9 @@ if (!class_exists(__NAMESPACE__ . '\DisplayText', false)) {
 class IncidentServersPage
 {
     const ROLES = ['auto' => 'Auto-detect', 'root' => 'Root server', 'reseller' => 'Reseller WHM', 'vps_node' => 'Virtualizor VPS node', 'plesk' => 'Plesk server', 'directadmin' => 'DirectAdmin'];
-    const ROLE_TAGS = ['root' => 'Root', 'reseller' => 'Reseller', 'vps_node' => 'VPS node', 'plesk' => 'Plesk', 'directadmin' => 'DirectAdmin'];
+    /** A last check older than this is shown as "Not checked since", never as OK. */
+    const STALE_HOURS = 2;
+    const ROLE_TAGS =['root' => 'Root', 'reseller' => 'Reseller', 'vps_node' => 'VPS node', 'plesk' => 'Plesk', 'directadmin' => 'DirectAdmin'];
 
     /**
      * One line per server for the Overview column: state (ok, warn, bad, off), a short word and the load.
@@ -62,6 +65,13 @@ class IncidentServersPage
                 $n = max($warnings, count($f['warnings']));
                 $state = 'warn';
                 $text = $n . ' warning' . ($n === 1 ? '' : 's');
+            } elseif ($f['unwatched'] !== '' && !$statusPage) {
+                // The server answers, but Sahdev could read nothing on it: never "OK".
+                $state = 'warn';
+                $text = 'Not watched';
+            } elseif ($f['stale'] && !$statusPage) {
+                $state = 'warn';
+                $text = 'Not checked since ' . $f['polled'];
             } else {
                 $state = 'ok';
                 $text = 'OK';
@@ -242,7 +252,7 @@ class IncidentServersPage
             foreach ($f['items'] as $it) {
                 $st = $it['status'];
                 $rows .= '<tr><td><strong>' . self::e($it['name']) . '</strong></td><td class="ic-mono">' . self::e($it['details']) . '</td><td>'
-                    . '<span class="ic-pill ' . ($st === 'critical' ? 'is-bad' : ($st === 'warning' ? 'is-warn' : 'is-ok')) . '">' . self::e($st === 'critical' ? 'Problem' : ($st === 'warning' ? 'Warning' : 'OK')) . '</span></td></tr>';
+                    . '<span class="ic-pill ' . ($st === 'critical' ? 'is-bad' : ($st === 'warning' ? 'is-warn' : ($st === 'off' ? '' : 'is-ok'))) . '">' . self::e($st === 'critical' ? 'Problem' : ($st === 'warning' ? 'Warning' : ($st === 'off' ? 'Not watched' : 'OK'))) . '</span></td></tr>';
             }
             $h .= '<details class="ic-more is-flat"><summary>Services and disks <span class="ic-meta ic-num">' . count($f['items']) . '</span></summary><div class="ic-more-body" style="max-height: 300px; overflow: auto;">'
                 . '<table class="table"><thead><tr><th>What</th><th>Now</th><th>State</th></tr></thead><tbody>' . $rows . '</tbody></table></div></details>';
@@ -305,6 +315,9 @@ class IncidentServersPage
             'load' => isset($s->server_load) && $s->server_load !== null ? (string) $s->server_load : '',
             'accounts' => is_array($accounts) ? count($accounts) : 0,
             'polled' => !empty($s->last_polled_at) ? substr((string) $s->last_polled_at, 0, 16) : 'Never',
+            // Checks that stopped running (cron stopped) must not leave an old "OK" on the page.
+            'stale' => !empty($s->last_polled_at) && Carbon::parse((string) $s->last_polled_at)->lessThan(Carbon::now()->subHours(self::STALE_HOURS)),
+            'unwatched' => (string) ($stats['unwatched'] ?? ''),
             'role_tag' => self::ROLE_TAGS[$role] ?? strtoupper((string) ($s->server_type ?: 'cPanel')),
             'outages' => array_values(array_map('strval', $outages)),
             'warnings' => array_values(array_map('strval', $warnings)),

@@ -13,6 +13,24 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.10.72', 'date' => '2026-12-25', 'title' => 'Server problems are not missed', 'changes' => [
+            ['fixed', 'A hosting server that was completely down was recorded as "login failed" and opened no incident. A server that does not answer now counts as down, and its incident opens after the minutes set in its rule.'],
+            ['fixed', 'A server whose saved login no longer works looked fine, although nothing on it was being checked. It now shows "Not watched" on the Servers tab, and after 30 minutes everyone with Incident access gets one alert that says so.'],
+            ['fixed', 'When a problem came back on an incident that was already recovering, or a second check failed on an open incident, nobody was alerted. Everyone with Incident access now gets an alert, on the phone too.'],
+            ['fixed', 'A disk that fell from its incident limit to its warning limit (for example from 98% to 97%) was reported as "back to normal". The incident now stays open until the check is really fine.'],
+            ['fixed', 'Closing a warning as Resolved or False positive also silenced the incident when the same check got worse later. Now only the warning is closed. A check that is about to open an incident can no longer be closed this way: change its rule if it is not a real problem.'],
+            ['fixed', 'VPS nodes never gave their disk, memory and processor figures. They are read now, so the disk and memory rules work on them. Test now says what was read.'],
+            ['fixed', 'An incident whose lead left got no more "Nobody is on it" reminders. Reminders, automatic closing and the status page also stopped when ticket-surge detection was switched off. Both work now.'],
+            ['fixed', 'An incident that closed by itself while its checks were not running stayed closed although the problem was still there. It opens again at the next check. An incident that could not be saved is tried again, and a failing service that was removed from the server no longer keeps its incident open for ever.'],
+            ['improved', 'Services the server itself does not monitor show as "Not watched", no longer as "down". A disk that runs out of file slots (inodes) counts as full. A server not checked for 2 hours shows "Not checked since", no longer "OK". One failed message to a phone no longer stops that phone\'s notifications.'],
+        ]],
+        ['version' => '6.10.71', 'date' => '2026-12-25', 'title' => 'Poll servers now works in the background', 'changes' => [
+            ['improved', '"Poll servers now" in the Incident Center no longer makes the whole page wait. The button counts along ("Checking 3 of 16"), you can keep reading the page, and when all servers are checked the page shows the new result by itself. If you are writing in a form on the page at that moment, your text stays and a line asks you to reload.'],
+        ]],
+        ['version' => '6.10.70', 'date' => '2026-12-25', 'title' => 'Full disks are noticed', 'changes' => [
+            ['fixed', 'Sahdev never saw how full a server\'s disks were, so a full disk raised no warning and no incident, although the monitoring rules for disks were in place. Disk space is now read on every check. With the standard rules, a disk at 85% full for 10 minutes gives a warning and at 95% an incident. Expect new warnings right after the update on servers whose disks are already nearly full. You find each disk under Operations & Automation > Server & Incident Watch > Servers.'],
+            ['improved', 'When a server gives no disk information, Test now says so, instead of counting disks as read.'],
+        ]],
         ['version' => '6.10.69', 'date' => '2026-12-25', 'title' => 'AI costs stay on your side', 'changes' => [
             ['fixed', 'On the AI assistant page, the data sent to a customer\'s browser after each message also held what their own answers had cost you. The page never showed it, but a technical person could find it. Now only the number of messages used is sent. Costs stay under Workspace > Customer AI Assistant > Usage this month.'],
         ]],

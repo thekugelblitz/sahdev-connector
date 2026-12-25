@@ -191,7 +191,9 @@ namespace {
     Carbon::setTestNow($t0->copy()->addMinutes(40));
     Engine::apply($server, $tel());
     $all = $incidents();
-    check(count($all) === 1 && $all[0]->status === 'Active' && $openedPushes() === 2, 'failing again within Monitoring reopens the same incident, without a second alert');
+    check(count($all) === 1 && $all[0]->status === 'Active' && $openedPushes() === 4
+        && Capsule::table('tblsahdevcli_staff_alerts')->where('kind', 'opened')->where('title', 'like', '% is back: %')->count() === 2,
+        'failing again within Monitoring reopens the same incident, and everyone with access hears that it is back');
     Capsule::table('tblsahdevcli_incidents')->where('id', $all[0]->id)->update(['status' => 'Resolved']);
     Carbon::setTestNow($t0->copy()->addMinutes(45));
     Engine::apply($server, $tel());
@@ -202,7 +204,7 @@ namespace {
     Engine::apply($server, $tel());
     Carbon::setTestNow($t0->copy()->addMinutes(65));
     Engine::apply($server, $tel());
-    check(count($incidents()) === 2 && $incidents()[1]->status === 'Active' && $openedPushes() === 4, 'a check that recovers and fails again opens a new incident');
+    check(count($incidents()) === 2 && $incidents()[1]->status === 'Active' && $openedPushes() === 6, 'a check that recovers and fails again opens a new incident');
 
     // 4. Staff forms: templates, rules, apply to servers, one server's choice.
     $res = Rules::handlePost(['monitor_action' => 'template_new', 'name' => 'Mail servers'], 'dhruval');
@@ -354,7 +356,10 @@ namespace {
             case 'listaccts': return [$ok(['acct' => [['user' => 'alice', 'domain' => 'a.example', 'diskused' => '10M', 'disklimit' => '100M']]]), 200, ''];
             case 'servicestatus': return [$ok(['service' => [['name' => 'mysql', 'installed' => 1, 'monitored' => 1, 'running' => 0], ['name' => 'httpd', 'installed' => 1, 'monitored' => 1, 'running' => 1]]]), 200, ''];
             case 'uapi_cpanel': return [$ok(['uapi' => ['status' => 1, 'data' => [['name' => 'CPU Count', 'type' => 'metric', 'value' => '8'], ['name' => 'Memory Used', 'type' => 'device', 'value' => '44.12%'], ['name' => 'Swap', 'type' => 'device', 'value' => '0.73%'], ['name' => 'httpd', 'type' => 'service', 'value' => 'up']]]]), 200, ''];
-            case 'get_disk_usage': return [$ok(['partition' => [['mount' => '/home', 'percentage' => '91%', 'total' => '1T', 'used' => '910G']]]), 200, ''];
+            // The real WHM answers: partitions come from getdiskusage (sizes in kilobytes); get_disk_usage is the
+            // per-account quota list, which the poll asked by mistake until 6.10.70 and so never saw a disk.
+            case 'getdiskusage': return [$ok(['partition' => [['mount' => '/home', 'percentage' => 91, 'total' => 1073741824, 'used' => 977105060]]]), 200, ''];
+            case 'get_disk_usage': return [$ok(['accounts' => [['user' => 'alice', 'blocks_used' => 10240, 'blocks_limit' => null]]]), 200, ''];
         }
         return [json_encode(['metadata' => ['result' => 0, 'reason' => "Unknown app (\"{$fn}\") requested for this version (1) of the API."]]), 200, ''];
     };
@@ -379,6 +384,7 @@ namespace {
     foreach ($cp['checks'] as $c) { $cpChecks[$c['key']] = $c; }
     check(($cpChecks['load']['value'] ?? null) === 1.2 && ($cpChecks['memory']['value'] ?? null) === 44.12 && ($cpChecks['swap']['value'] ?? null) === 0.73, 'load per CPU, memory and swap become checks: ' . json_encode([$cpChecks['load'] ?? null, $cpChecks['memory'] ?? null]));
     check(($cpChecks['service:mysql']['state'] ?? '') === 'problem' && ($cpChecks['disk:/home']['value'] ?? null) === 91.0, 'services and disks as before');
+    check(($cpChecks['disk:/home']['detail'] ?? '') === '91% (931.8G / 1T)', 'disk sizes from WHM kilobytes: ' . ($cpChecks['disk:/home']['detail'] ?? ''));
     check(SahdevCloud\Lib\ServerTelemetryService::serverInformation(json_encode(['data' => ['uapi' => ['data' => ['result' => ['data' => [['name' => 'CPU Count', 'value' => '4']]]]]]])) === ['cpu_count' => 4], 'a nested UAPI answer is read too');
 
     $html = Page::render(['action_url' => 'x', 'csrf' => '', 'can_manage' => true, 'servers' => $servers, 'test' => $test]);
@@ -668,6 +674,167 @@ namespace {
     $before = Capsule::table($L::TABLE)->count();
     check($L::prune() === 1 && Capsule::table($L::TABLE)->count() === $before - 1, 'history older than 90 days is dropped');
     check(!SahdevCloud\Lib\ModuleLogger::$warnings, 'no warnings logged in the 6.9.32 checks: ' . json_encode(SahdevCloud\Lib\ModuleLogger::$warnings));
+    // 20. Reliability: what a poll must never read as "fine", and what must always reach staff.
+    $STS = 'SahdevCloud\Lib\ServerTelemetryService';
+    $cpRow = function (int $id, int $port) { return (object) ['id' => $id, 'name' => 'cp' . $id, 'hostname' => '127.0.0.1', 'ipaddress' => '', 'type' => 'cpanel',
+        'username' => 'root', 'password' => 'pw', 'accesshash' => '', 'secure' => 'on', 'port' => (string) $port]; };
+    $listen = stream_socket_server('tcp://127.0.0.1:0', $en, $es);
+    $openPort = (int) substr(strrchr((string) stream_socket_get_name($listen, false), ':'), 1);
+    $tmp = stream_socket_server('tcp://127.0.0.1:0', $en, $es);
+    $closedPort = (int) substr(strrchr((string) stream_socket_get_name($tmp, false), ':'), 1);
+    fclose($tmp);
+
+    // The port probes are silenced with @ in the code; this harness turns even those into exceptions.
+    set_error_handler(function () { return true; });
+    // A server that does not answer is down, not "login failed": one call, the real error, state "problem".
+    $n = 0;
+    $STS::$curl = function () use (&$n) { $n++; return [false, 0, 'Failed to connect to 127.0.0.1: Connection refused']; };
+    $dead = $STS::collect($cpRow(50, $closedPort));
+    check($n === 1 && $dead['is_reachable'] === false && strpos((string) $dead['error'], 'Connection refused') !== false && ($dead['unwatched'] ?? '') === ''
+        && Engine::checks($dead)[0]['state'] === 'problem', 'a cPanel server that does not answer is down after one call: ' . json_encode([$n, $dead['error']]));
+
+    // WHM refuses every login while its port answers: the server is up and NOT watched (never "reachable, fine").
+    $STS::$curl = function () { return ['', 403, '']; };
+    $locked = $STS::collect($cpRow(51, $openPort));
+    check($locked['is_reachable'] === true && strpos((string) $locked['unwatched'], 'Authentication rejected') === 0 && Engine::checks($locked)[0]['state'] === 'unknown'
+        && strpos(implode(' ', $locked['notes']), 'Not watched: ') !== false, 'a refused WHM login reads as not watched: ' . json_encode($locked['unwatched'] ?? null));
+
+    // Real servicestatus rows: WHM leaves "running" out for a service it does not watch. Inodes and decimals count.
+    $STS::$curl = function ($url) use ($ok) {
+        $fn = preg_replace('~^.*/json-api/([a-z_]+).*$~', '$1', $url);
+        switch ($fn) {
+            case 'systemloadavg': return [$ok(['one' => '0.00', 'five' => '0.01', 'fifteen' => '0.05']), 200, ''];
+            case 'myprivs': return [$ok(['privileges' => [['all' => 1]]]), 200, ''];
+            case 'servicestatus': return [$ok(['service' => [
+                ['name' => 'clamd', 'display_name' => 'ClamAV', 'installed' => 1, 'enabled' => 0, 'monitored' => 0],
+                ['name' => 'mysql', 'installed' => 1, 'enabled' => 1, 'monitored' => 1, 'running' => 0],
+                ['name' => 'httpd', 'installed' => 1, 'enabled' => 1, 'monitored' => 1, 'running' => 1]]]), 200, ''];
+            case 'getdiskusage': return [$ok(['partition' => [
+                ['mount' => '/', 'percentage' => '97.5', 'total' => 1048576, 'used' => 1022361, 'inodes_ipercentage' => 12],
+                ['mount' => '/home', 'percentage' => 40, 'total' => 1048576, 'used' => 419430, 'inodes_ipercentage' => 99]]]), 200, ''];
+        }
+        return [$ok([]), 200, ''];
+    };
+    $real = $STS::collect($cpRow(52, $openPort));
+    $svc = array_column($real['services'], null, 'name');
+    $dsk = array_column($real['disks'], null, 'mount');
+    $states = array_column(Engine::checks($real), 'state', 'key');
+    check(($svc['clamd']['status'] ?? '') === 'off' && ($svc['clamd']['details'] ?? '') === 'not watched by WHM' && $states['service:clamd'] === 'off'
+        && $svc['mysql']['status'] === 'critical' && $states['service:mysql'] === 'problem' && $svc['httpd']['status'] === 'ok',
+        'a service WHM does not watch is "not watched", a watched one that stopped is down: ' . json_encode(array_column($real['services'], 'status', 'name')));
+    check($dsk['/']['percent'] === 98 && $dsk['/home']['percent'] === 99 && strpos($dsk['/home']['details'], 'inodes') !== false && ($real['stats']['load_one'] ?? null) === 0.0,
+        'decimals are rounded, a disk out of inodes counts as full, a load of 0 is kept: ' . json_encode([$dsk['/']['details'], $dsk['/home']['details']]));
+
+    // Virtualizor, as its admin API documents it: adminapikey / adminapipass, act=manageserver, VPS list under "vs".
+    $vUrls = [];
+    $STS::$curl = function ($url) use (&$vUrls) {
+        $vUrls[] = $url;
+        if (strpos($url, 'adminapikey=KEY1') === false || strpos($url, 'adminapipass=PASS1') === false) {
+            return ['<html><body>Login</body></html>', 200, ''];
+        }
+        if (strpos($url, 'act=manageserver') !== false) {
+            return [json_encode(['title' => 'Manage Server', 'usage' => ['cpu' => ['percent' => 4.45], 'ram' => ['used' => 808, 'limit' => 1989, 'swap' => 2000, 'swap_used' => 500, 'percent' => 40.62],
+                'disk' => ['/' => ['limit_gb' => 9.49, 'used_gb' => 9.15, 'percent' => 96.4], '/boot' => ['limit_gb' => 0.23, 'used_gb' => 0.05, 'percent' => 20.15]]]]), 200, ''];
+        }
+        return [json_encode(['vs' => ['1' => ['vpsid' => '1', 'hostname' => 'web01.example.com', 'ram' => '1024', 'space' => '20']], 'vs_count' => '1']), 200, ''];
+    };
+    $vRow = function (string $pass) { return (object) ['id' => 53, 'name' => 'node1', 'hostname' => '127.0.0.1', 'ipaddress' => '', 'type' => 'virtualizor', 'username' => 'KEY1', 'password' => $pass, 'accesshash' => '', 'port' => '']; };
+    $node = $STS::collect($vRow('PASS1'));
+    $nd = array_column($node['disks'], null, 'mount');
+    check($node['is_reachable'] === true && ($node['unwatched'] ?? 'x') === '' && $nd['/']['percent'] === 96 && $nd['/boot']['percent'] === 20 && $nd['/']['details'] === '96% (9.2G / 9.5G)'
+        && $node['stats']['memory_used_percent'] === 40.62 && $node['stats']['swap_used_percent'] === 25.0 && $node['stats']['cpu_percent'] === 4.45
+        && ($node['accounts']['vps_1']['domain'] ?? '') === 'web01.example.com' && !preg_grep('/:4082|act=server_stats/', $vUrls),
+        'a Virtualizor node gives its real disk, memory, CPU and VPS list: ' . json_encode([$node['disks'], $node['stats'], $node['sources']]));
+    check(strpos($STS::redact($vUrls[0]), 'PASS1') === false && strpos($STS::redact($vUrls[0]), 'KEY1') === false, 'the Virtualizor key and password never show in a call list');
+    $wrong = $STS::collect($vRow('WRONG'));
+    check($wrong['is_reachable'] === true && strpos((string) $wrong['unwatched'], 'not with API data') !== false && !$wrong['disks'] && Engine::checks($wrong)[0]['state'] === 'unknown',
+        'a Virtualizor panel that does not accept the key is up and not watched: ' . json_encode($wrong['unwatched'] ?? null));
+    $STS::$curl = null;
+    restore_error_handler();
+    fclose($listen);
+
+    // The engine. Disk limits of the default template here: warning from 90%, incident from 95%, each after 10 minutes.
+    $disk = function ($pct, array $over = []) { return $over + ['is_reachable' => true, 'error' => null, 'load' => '1.00', 'accounts' => [],
+        'services' => [['name' => 'httpd', 'status' => 'ok', 'details' => 'up']], 'disks' => [['mount' => '/', 'percent' => $pct, 'details' => $pct . '%']], 'stats' => []]; };
+    $incOf = function (int $sid) { return Capsule::table('tblsahdevcli_incidents')->where('cluster_key', 'server_' . $sid)->orderBy('id')->get()->all(); };
+    $rowOf = function (int $sid, string $key) { return Capsule::table(Rules::CHECKS)->where('server_id', $sid)->where('check_key', $key)->first(); };
+    $alertsOf = function (int $sid, string $like) { return Capsule::table('tblsahdevcli_staff_alerts')->where('server_id', $sid)->where('title', 'like', $like)->count(); };
+    $r0 = Carbon::parse('2026-12-10 09:00:00');
+    $at = function (int $min) use ($r0) { Carbon::setTestNow($r0->copy()->addMinutes($min)); };
+
+    // Not watched: staff hear it once after 30 minutes, and the Servers page never says OK.
+    $s60 = (object) ['id' => 60, 'name' => 'quiet60'];
+    $at(0); Engine::apply($s60, $disk(50));
+    foreach ([5, 20] as $m) { $at($m); Engine::apply($s60, ['is_reachable' => true, 'error' => null, 'unwatched' => 'Authentication rejected by WHM', 'services' => [], 'disks' => [], 'stats' => []]); }
+    check($alertsOf(60, 'Not watched: quiet60') === 0, 'a server that cannot be read is not reported before 30 minutes');
+    foreach ([40, 55, 70] as $m) { $at($m); Engine::apply($s60, ['is_reachable' => true, 'error' => null, 'unwatched' => 'Authentication rejected by WHM', 'services' => [], 'disks' => [], 'stats' => []]); }
+    check($alertsOf(60, 'Not watched: quiet60') === 2 && !$incOf(60), 'after 30 minutes everyone with access hears once that the server is not watched, and no incident opens');
+    $at(80); Engine::apply($s60, $disk(50));
+    check((int) $rowOf(60, 'reachable')->warned === 0, 'once it can be read again, a later silence is reported again');
+    $facts = SahdevCloud\Lib\IncidentServersPage::facts((object) ['is_monitored' => 1, 'is_reachable' => 1, 'server_stats_json' => json_encode(['unwatched' => 'x']), 'last_polled_at' => Carbon::now()->format('Y-m-d H:i:s')]);
+    $old = SahdevCloud\Lib\IncidentServersPage::facts((object) ['is_monitored' => 1, 'is_reachable' => 1, 'server_stats_json' => '{}', 'last_polled_at' => Carbon::now()->subHours(3)->format('Y-m-d H:i:s')]);
+    check($facts['unwatched'] === 'x' && $facts['stale'] === false && $old['stale'] === true, 'the page knows a server that is not watched and a check that stopped running');
+
+    // A closed warning does not silence the incident when the same check gets worse.
+    $s61 = (object) ['id' => 61, 'name' => 'grow61'];
+    $at(0); Engine::apply($s61, $disk(92));
+    $at(10); Engine::apply($s61, $disk(92));
+    Capsule::table(Rules::CHECKS)->where('server_id', 61)->where('check_key', 'disk:/')->update(['dismissed' => 'resolved', 'level' => 'none', 'level_since' => null, 'warned' => 0]);
+    $at(15); $o = Engine::apply($s61, $disk(92));
+    check($o['flagged_system_warnings'] === [], 'a closed warning stays closed while the check stays at its warning level');
+    $at(20); Engine::apply($s61, $disk(100));
+    $at(31); Engine::apply($s61, $disk(100));
+    check(count($incOf(61)) === 1 && $incOf(61)[0]->status === 'Active', 'the disk filling up after its warning was closed still opens the incident');
+
+    // An incident stays open while the check sits at its warning level; a further failing check reaches everyone.
+    $s62 = (object) ['id' => 62, 'name' => 'flap62'];
+    $at(0); Engine::apply($s62, $disk(97));
+    $at(10); Engine::apply($s62, $disk(97));
+    $at(15); $o = Engine::apply($s62, $disk(93));
+    check($incOf(62)[0]->status === 'Active' && (int) $rowOf(62, 'disk:/')->alerted === 1 && count($o['flagged_service_outages']) === 1,
+        'falling from the incident limit to the warning limit is not "back to normal"');
+    $at(16); Engine::apply($s62, $disk(93, ['services' => [['name' => 'mysql', 'status' => 'critical', 'details' => 'down', 'monitored' => true]]]));
+    $at(27); Engine::apply($s62, $disk(93, ['services' => [['name' => 'mysql', 'status' => 'critical', 'details' => 'down', 'monitored' => true]]]));
+    check(count($incOf(62)) === 1 && Capsule::table('tblsahdevcli_staff_alerts')->where('incident_id', $incOf(62)[0]->id)->where('kind', 'update')->where('title', 'like', '%another check failed')->count() === 2,
+        'a further check failing on an open incident reaches everyone with access');
+    $at(30); Engine::apply($s62, $disk(50, ['services' => [['name' => 'mysql', 'status' => 'ok', 'details' => 'up', 'monitored' => true]]]));
+    check($incOf(62)[0]->status === 'Monitoring', 'it moves to Monitoring once every check is fine');
+
+    // An incident that could not be written is tried again at the next poll.
+    $s63 = (object) ['id' => 63, 'name' => 'retry63'];
+    Capsule::schema()->rename('tblsahdevcli_incidents', 'tblsahdevcli_incidents_away');
+    $at(0); Engine::apply($s63, $disk(97));
+    $at(10); Engine::apply($s63, $disk(97));
+    $logged = count(SahdevCloud\Lib\ModuleLogger::$warnings);
+    Capsule::schema()->rename('tblsahdevcli_incidents_away', 'tblsahdevcli_incidents');
+    check((int) $rowOf(63, 'disk:/')->alerted === 0 && $logged > 0, 'an incident that could not be written is logged and not marked as reported');
+    SahdevCloud\Lib\ModuleLogger::$warnings = [];
+    $at(12); Engine::apply($s63, $disk(97));
+    check(count($incOf(63)) === 1, 'and the next poll opens it');
+
+    // An incident that closed by itself while its checks had stopped running opens again when they still fail.
+    Capsule::table('tblsahdevcli_incidents')->where('id', $incOf(63)[0]->id)->update(['last_ticket_at' => $r0->copy()->subDays(3)]);
+    SahdevCloud\Lib\IncidentCenterService::autoClose();
+    check($incOf(63)[0]->status === 'Resolved' && (int) $rowOf(63, 'disk:/')->alerted === 0, 'closing by itself forgets that the still-failing check was reported');
+    $at(14); Engine::apply($s63, $disk(97));
+    check(count($incOf(63)) === 2 && $incOf(63)[1]->status === 'Active', 'so the problem that is still there opens a new incident');
+
+    // An incident opened from tickets is not "back" while the failing check still waits for its minutes.
+    $s64 = (object) ['id' => 64, 'name' => 'wait64'];
+    Capsule::table('tblsahdevcli_incidents')->insert(['incident_num' => 'INC-W64', 'title' => 'wait64 down', 'severity' => 'High', 'status' => 'Active', 'source' => 'server_check',
+        'server_id' => 64, 'server_name' => 'wait64', 'cluster_key' => 'server_64', 'ticket_ids_json' => '[]', 'detected_at' => Carbon::now(), 'last_ticket_at' => Carbon::now(), 'created_at' => Carbon::now()]);
+    $at(16); Engine::apply($s64, ['is_reachable' => false, 'error' => 'Connection refused', 'services' => [], 'disks' => [], 'stats' => []]);
+    check($incOf(64)[0]->status === 'Active', 'an incident from tickets stays Active while the server check is still confirming the outage');
+
+    // A failing service the panel no longer lists ends after a day; before, its incident stayed open for ever.
+    $s65 = (object) ['id' => 65, 'name' => 'gone65'];
+    $down = $disk(50, ['services' => [['name' => 'httpd', 'status' => 'ok', 'details' => 'up'], ['name' => 'mysql', 'status' => 'critical', 'details' => 'down', 'monitored' => true]]]);
+    $at(0); Engine::apply($s65, $down);
+    $at(10); Engine::apply($s65, $down);
+    check(count($incOf(65)) === 1 && $incOf(65)[0]->status === 'Active', 'the failing service opened its incident');
+    $at(2 * 1440); Engine::apply($s65, $disk(50));
+    check((int) ($rowOf(65, 'service:mysql')->alerted ?? 0) === 0 && $incOf(65)[0]->status === 'Monitoring', 'a failing service the panel stopped listing ends after a day');
+    check(!SahdevCloud\Lib\ModuleLogger::$warnings, 'no warnings logged in the reliability checks: ' . json_encode(SahdevCloud\Lib\ModuleLogger::$warnings));
     Carbon::setTestNow();
-    echo "PASS: monitor engine ({$checks} checks: schema, default template, rule specificity, durations, unknown results, open, recover, reopen, push, staff forms, templates across servers, page, role templates, custom checks, target guard, key redaction, WHM refusals, Test now, WHM login order and ServerInformation, template from servers, test ticked and combine, warning alerts, vanished and ignored checks, closing warnings, status page hiding, check history and evidence)\n";
+    echo "PASS: monitor engine ({$checks} checks: schema, default template, rule specificity, durations, unknown results, open, recover, reopen, push, staff forms, templates across servers, page, role templates, custom checks, target guard, key redaction, WHM refusals, Test now, WHM login order and ServerInformation, template from servers, test ticked and combine, warning alerts, vanished and ignored checks, closing warnings, status page hiding, check history and evidence, reliability: dead and unreadable servers, real panel answers, alerts that must not be lost)\n";
 }

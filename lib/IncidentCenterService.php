@@ -629,10 +629,16 @@ class IncidentCenterService
             $h = self::closingHours();
             $now = Carbon::now();
             foreach (Capsule::table(self::TABLE)->whereIn('status', array_merge(self::OPEN, [self::POSSIBLE]))
-                ->where('last_ticket_at', '<', $now->copy()->subHours($h['close']))->get(['id', 'status']) as $inc) {
+                ->where('last_ticket_at', '<', $now->copy()->subHours($h['close']))->get() as $inc) {
                 Capsule::table(self::TABLE)->where('id', $inc->id)->update([
                     'status' => 'Resolved', 'resolved_at' => $now, 'closed_by' => self::SYSTEM_ACTOR, 'auto_closed' => 1, 'updated_at' => $now,
                 ]);
+                // A server incident that closed by itself while a check was still failing (the checks had stopped
+                // running) must be able to open again: its checks forget that they were already reported.
+                if (($inc->source ?? '') === 'server_check' && !empty($inc->server_id) && class_exists(__NAMESPACE__ . '\MonitorRules')
+                    && Capsule::schema()->hasTable(MonitorRules::CHECKS)) {
+                    Capsule::table(MonitorRules::CHECKS)->where('server_id', (int) $inc->server_id)->where('alerted', 1)->update(['alerted' => 0]);
+                }
                 self::log((int) $inc->id, 'status', self::SYSTEM_ACTOR, "{$inc->status} → Resolved. "
                     . ($inc->status === self::POSSIBLE ? 'Dismissed' : 'Closed') . " automatically: no new tickets for {$h['close']} hours.");
                 $done['resolved']++;

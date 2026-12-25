@@ -19899,6 +19899,26 @@
         "method:DraftRefine::untag": {
             "disposition": "connector",
             "reviewed": "Bug hunt 2026-12-24: private helper of a connector-only fix (hosting account changes on this WHMCS, or the refine request text). No Cloud call, no AI request."
+        },
+        "ajax_action:incident_poll_server": {
+            "disposition": "connector",
+            "reviewed": "Poll servers now in the background (6.10.71): the Incident Center button checks one server per request with this WHMCS's own server logins and draws the page again; local WHMCS data only, no Cloud call, no AI request."
+        },
+        "asset:ui/incident-poll.js": {
+            "disposition": "connector",
+            "reviewed": "Poll servers now in the background (6.10.71): the Incident Center button checks one server per request with this WHMCS's own server logins and draws the page again; local WHMCS data only, no Cloud call, no AI request."
+        },
+        "js_function:ui/incident-poll.js:notice": {
+            "disposition": "connector",
+            "reviewed": "Poll servers now in the background (6.10.71): the Incident Center button checks one server per request with this WHMCS's own server logins and draws the page again; local WHMCS data only, no Cloud call, no AI request."
+        },
+        "js_function:ui/incident-poll.js:redraw": {
+            "disposition": "connector",
+            "reviewed": "Poll servers now in the background (6.10.71): the Incident Center button checks one server per request with this WHMCS's own server logins and draws the page again; local WHMCS data only, no Cloud call, no AI request."
+        },
+        "js_function:ui/incident-poll.js:typing": {
+            "disposition": "connector",
+            "reviewed": "Poll servers now in the background (6.10.71): the Incident Center button checks one server per request with this WHMCS's own server logins and draws the page again; local WHMCS data only, no Cloud call, no AI request."
         }
     }
 }

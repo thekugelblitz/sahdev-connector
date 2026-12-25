@@ -171,6 +171,16 @@ namespace {
     check(Team::remind() === 0, 'once per period');
     Carbon::setTestNow($t0->copy()->addMinutes(32));
     check(Team::remind() === 1, 'again after the next period');
+    // An incident whose lead left stays "Investigating" with nobody on it: it is reminded too.
+    Capsule::table('tblsahdevcli_incidents')->where('id', $quiet)->update(['status' => 'Investigating']);
+    Carbon::setTestNow($t0->copy()->addMinutes(48));
+    check(Team::remind() === 1, 'an incident under investigation that nobody leads any more is reminded too');
+    Capsule::table('tblsahdevcli_incidents')->where('id', $quiet)->update(['status' => 'Active']);
+    $root = dirname(__DIR__);
+    check(strpos((string) file_get_contents($root . '/hooks.php'), '$settings->incident_detection_enabled !== 0') === false,
+        'the WHMCS cron runs reminders and auto-close even when ticket-surge detection is off');
+    check(strpos((string) file_get_contents($root . '/lib/FirebasePushService.php'), "['UNREGISTERED', 'NOT_FOUND']") !== false,
+        'a bad request (INVALID_ARGUMENT) does not switch a phone\'s pushes off');
     Team::setRemindMinutes(0);
     Carbon::setTestNow($t0->copy()->addMinutes(60));
     check(Team::remind() === 0, '0 turns reminders off');
@@ -369,7 +379,7 @@ namespace {
 
     // 9. The redesigned page (6.8.0): head, tabs, server column and Servers tab, bulk bar hidden until a row is ticked.
     $srvRow = function ($id, $name, $extra) { return (object) ($extra + ['server_id' => $id, 'server_name' => $name, 'hostname' => strtolower($name) . '.example.net', 'ipaddress' => '', 'server_type' => 'cpanel',
-        'server_role' => 'root', 'is_monitored' => 1, 'server_load' => '0.50', 'is_reachable' => 1, 'reachability_error' => null, 'accounts_data_json' => '[1,1]', 'server_stats_json' => '{}', 'last_polled_at' => '2026-12-04 10:00:00']); };
+        'server_role' => 'root', 'is_monitored' => 1, 'server_load' => '0.50', 'is_reachable' => 1, 'reachability_error' => null, 'accounts_data_json' => '[1,1]', 'server_stats_json' => '{}', 'last_polled_at' => date('Y-m-d H:i:s')]); };
     $srvRows = [$srvRow(21, 'Kaiser', ['server_stats_json' => json_encode(['flagged_system_warnings' => ['Disk /backup 96%']])]), $srvRow(22, 'db08', []),
         $srvRow(23, 'web<b>09</b>', ['is_reachable' => 0, 'reachability_error' => 'timed out']), $srvRow(24, 'old10', ['is_monitored' => 0])];
     $sum = SahdevCloud\Lib\IncidentServersPage::summary($srvRows);
@@ -385,6 +395,9 @@ namespace {
     $head = Page::head(['action_url' => 'x', 'csrf' => '', 'counts' => $c9, 'can_manage' => true, 'can_settings' => true]);
     check(strpos($head, 'need a person') !== false && strpos($head, 'name="trigger_server_poll"') !== false && strpos($head, 'name="trigger_cluster_eval"') !== false && strpos($head, 'settings=1#sdvServerSettings') !== false, 'the head says what needs a person and keeps the actions');
     check(strpos(Page::head(['action_url' => 'x', 'csrf' => '', 'counts' => ['no_lead' => 0, 'possible' => 0, 'open' => 0, 'warnings' => 0], 'can_manage' => false]), 'All clear.') !== false, 'all clear says so');
+    // 6.10.71: the poll button carries the watched servers for the background poll; without them it posts as before.
+    check(strpos($head, 'data-sdv-poll') === false && strpos(Page::head(['action_url' => 'x', 'csrf' => '', 'counts' => $c9, 'can_manage' => false, 'poll_ids' => [3, '7', 0]]), 'name="trigger_server_poll" value="1" class="ic-btn is-primary is-sm" data-sdv-poll="3,7" data-sdv-token=""') !== false, 'the poll button lists the watched servers');
+    check(strpos(Page::assets(), "fd.append('action', 'incident_poll_server')") !== false && strpos(file_get_contents(__DIR__ . '/../ajax.php'), "\$action === 'incident_poll_server'") !== false, 'the background poll script ships with the page and its action exists');
     // 6.8.4: recovering incidents nobody joined are not "someone is on each".
     $h2 = Page::head(['action_url' => 'x', 'csrf' => '', 'counts' => ['no_lead' => 0, 'possible' => 0, 'open' => 2, 'recovering' => 2, 'warnings' => 1], 'can_manage' => false]);
     $h3 = Page::head(['action_url' => 'x', 'csrf' => '', 'counts' => ['no_lead' => 0, 'possible' => 0, 'open' => 3, 'recovering' => 1, 'warnings' => 0], 'can_manage' => false]);
@@ -407,7 +420,7 @@ namespace {
         $t->integer('response_ms')->nullable(); $t->string('location_name', 80)->nullable(); $t->decimal('location_lat', 7, 4)->nullable(); $t->decimal('location_lng', 7, 4)->nullable();
         $t->string('location_changed_at', 20)->nullable(); });
     foreach ([10 => 'Down10', 11 => 'Paused11', 12 => 'New12', 13 => 'Gone13'] as $sid => $nm) { Capsule::table('tblservers')->insert(['id' => $sid, 'name' => $nm, 'disabled' => $sid === 13 ? 1 : 0]); }
-    $polled = ['is_monitored' => 1, 'is_reachable' => 1, 'server_stats_json' => '{}', 'last_polled_at' => '2026-12-04 10:00:00'];
+    $polled = ['is_monitored' => 1, 'is_reachable' => 1, 'server_stats_json' => '{}', 'last_polled_at' => date('Y-m-d H:i:s')];
     foreach ([7 => ['response_ms' => 120], 8 => [], 9 => [], 10 => ['is_reachable' => 0], 11 => ['is_monitored' => 0], 13 => []] as $sid => $over) {
         Capsule::table('tblsahdevcli_server_telemetry')->insert(['server_id' => $sid] + $over + $polled);
     }
