@@ -212,6 +212,10 @@ class IncidentServersPage
         } elseif ($f['reachable'] === null) {
             $pill = '<span class="ic-pill">Not checked yet</span>';
             $tone = '';
+        } elseif ($f['unwatched'] !== '') {
+            // The server answers, but Sahdev could read nothing on it: never "Online, all fine".
+            $pill = '<span class="ic-pill is-warn">Not watched</span>';
+            $tone = ' is-warn';
         } else {
             $pill = '<span class="ic-pill is-ok">Online</span>';
             $tone = $f['warnings'] ? ' is-warn' : '';
@@ -236,8 +240,14 @@ class IncidentServersPage
         if ($f['reachable'] === false && !empty($s->reachability_error)) {
             $h .= '<div class="ic-issues is-bad">' . self::e($s->reachability_error) . '</div>';
         }
-        if (!$f['outages'] && !$f['warnings'] && $f['items'] && $f['reachable']) {
-            $h .= '<div class="ic-ok-line"><span class="ic-dot is-ok" aria-hidden="true"></span> All ' . count($f['items']) . ' services and disks are fine.</div>';
+        if ($f['reachable'] && $f['unwatched'] !== '') {
+            $h .= '<div class="ic-issues is-warn">' . self::e('Not watched: ' . $f['unwatched']) . '</div>';
+        } elseif (!$f['outages'] && !$f['warnings'] && $f['items'] && $f['reachable']) {
+            // Rows keep the panel's own marks; the rules decide what alerts. Never "all fine" above a row marked Problem.
+            $marked = count(array_filter($f['items'], function ($it) { return in_array($it['status'], ['critical', 'warning'], true); }));
+            $h .= '<div class="ic-ok-line"><span class="ic-dot is-ok" aria-hidden="true"></span> ' . ($marked
+                ? 'No rule is failing. ' . $marked . ' of ' . count($f['items']) . ' rows below are marked, but your rules ignore or allow them, or staff closed the warning.'
+                : 'All ' . count($f['items']) . ' services and disks are fine.') . '</div>';
         }
         $h .= '</div>';
         if ($f['notices']) {

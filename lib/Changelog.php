@@ -13,7 +13,7 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
-        ['version' => '6.10.73', 'date' => '2026-12-26', 'title' => 'Many small corrections', 'changes' => [
+        ['version' => '6.10.75', 'date' => '2026-12-26', 'title' => 'Many small corrections', 'changes' => [
             ['fixed', 'Fix chat: when the same fix was shown in an older and a newer answer, Apply or Skip could mark the wrong card. The older copy now says "Shown again further down". A message of yours that got no answer is no longer forgotten, and after a failed step the chat no longer stays on "still working".'],
             ['fixed', 'Autopilot: on a busy helpdesk, many open tickets that Autopilot always skips could keep it from reaching a newer ticket it should answer. When sending a draft fails, the draft note is put back.'],
             ['fixed', 'Hosting account looks: when a subdomain shares the site\'s folder, the PHP version of the right site is shown and changed. When a site has two certificates, the one in use is reported. A client with more than 50 hosting accounts no longer gets "none of the accounts has this site".'],
@@ -24,6 +24,11 @@ final class Changelog
             ['fixed', 'Billing trace: a credit line that only mentions a number like "#12" (an order or a ticket) is no longer taken as the refund of invoice 12.'],
             ['fixed', 'Role permissions: the page said "saved" even when saving had failed. It now shows the error.'],
             ['improved', 'Settings shared with Sahdev Cloud: one setting that is too long no longer holds back the others saved with it, and a runbook with a space in its name is no longer removed.'],
+        ]],
+        ['version' => '6.10.73', 'date' => '2026-12-26', 'title' => 'The Servers tab says when a server is not watched', 'changes' => [
+            ['fixed', 'On the Servers tab, the card of a server that Sahdev cannot read still said "Online" and "all services and disks are fine". It now says "Not watched" and gives the reason, as the Overview already did.'],
+            ['fixed', 'A server card said "all services and disks are fine" above rows marked Problem or Warning. When your rules ignore or allow those rows, or staff closed the warning, the card now says that no rule is failing and how many rows are marked.'],
+            ['fixed', 'When a VPS node panel refused the saved login, the reason shown was only that it gave no answer. It now says that the panel did not accept the login and what to check.'],
         ]],
         ['version' => '6.10.72', 'date' => '2026-12-25', 'title' => 'Server problems are not missed', 'changes' => [
             ['fixed', 'A hosting server that was completely down was recorded as "login failed" and opened no incident. A server that does not answer now counts as down, and its incident opens after the minutes set in its rule.'],
