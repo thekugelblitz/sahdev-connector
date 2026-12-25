@@ -4144,6 +4144,7 @@ class AdminController
                     'action_url' => $actionUrl,
                     'csrf' => $csrfToken,
                     'counts' => $incidentTabCounts,
+                    'unwatched' => \SahdevCloud\Lib\IncidentServersPage::unwatchedCount($servers->all()),
                     'can_manage' => $canManageIncidents,
                     'can_settings' => $canManageSettings,
                     'poll_ids' => $servers->filter(function ($s) { return !isset($s->is_monitored) || (int) $s->is_monitored === 1; })->pluck('server_id')->all(),
@@ -4171,6 +4172,7 @@ class AdminController
                         'resolved' => $resolvedIncidents->all(),
                         'preview' => $incidentPreview,
                         // The Overview shows the servers beside the incidents (6.8.0).
+                        'unwatched' => \SahdevCloud\Lib\IncidentServersPage::unwatchedCount($servers->all()),
                         'servers_summary' => (!$incidentDetail && $incidentTab === 'overview') ? \SahdevCloud\Lib\IncidentServersPage::summary($servers->all()) : null,
                     ]); ?>
                 <?php endif; ?>
