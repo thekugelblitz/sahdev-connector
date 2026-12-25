@@ -13,6 +13,9 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.10.69', 'date' => '2026-12-25', 'title' => 'AI costs stay on your side', 'changes' => [
+            ['fixed', 'On the AI assistant page, the data sent to a customer\'s browser after each message also held what their own answers had cost you. The page never showed it, but a technical person could find it. Now only the number of messages used is sent. Costs stay under Workspace > Customer AI Assistant > Usage this month.'],
+        ]],
         ['version' => '6.10.68', 'date' => '2026-12-25', 'title' => 'Domain extras with their price', 'changes' => [
             ['fixed', 'When a client asks what a domain costs, Sahdev could say the price includes DNS management, email forwarding or ID protection, although your price list only says these extras are offered. Sahdev now gets the price you set for each extra and says "free" only when that price is 0.'],
         ]],

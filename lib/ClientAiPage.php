@@ -211,9 +211,8 @@ final class ClientAiPage
                 case 'poll':
                     return $chat ? self::state($chat, (int) ($post['after'] ?? 0)) : ['ok' => false, 'message' => 'Choose a chat.', '_code' => 400];
                 case 'sync': // 6.10.62: all an open page shows; one short line while it is what the page already has
-                    $used = ClientAi::usage($clientId);
                     $r = ($chat ? self::state($chat, 0) : ['ok' => true]) + ['chats' => ClientAi::chats($clientId, !empty($post['archived'])), 'projects' => ClientAi::projects($clientId),
-                        'usage' => ['day' => $used['day'], 'month' => $used['month']], 'accepted' => AutoResolve::pageAccepted($who) !== null];
+                        'usage' => self::used($clientId), 'accepted' => AutoResolve::pageAccepted($who) !== null];
                     $rev = md5((string) json_encode($r, JSON_PARTIAL_OUTPUT_ON_ERROR));
 
                     return $rev === (string) ($post['rev'] ?? '') ? ['ok' => true, 'rev' => $rev] : $r + ['rev' => $rev];
@@ -355,7 +354,7 @@ final class ClientAiPage
             };
             $fresh = ClientAi::chat((string) $chat->uuid, $clientId);
 
-            return ['ok' => true, 'chat' => ClientAi::chatShape($fresh)] + self::state($fresh, $after) + ['usage' => ClientAi::usage($clientId)];
+            return ['ok' => true, 'chat' => ClientAi::chatShape($fresh)] + self::state($fresh, $after) + ['usage' => self::used($clientId)];
         }
         // The answer takes a while: let the page's polls through (PHP keeps the session locked otherwise) and finish
         // the answer even when the browser stops waiting.
@@ -375,7 +374,7 @@ final class ClientAiPage
         }
         $fresh = ClientAi::chat((string) $chat->uuid, $clientId);
 
-        return ['ok' => true, 'chat' => ClientAi::chatShape($fresh)] + self::state($fresh, $after) + ['usage' => ClientAi::usage($clientId)];
+        return ['ok' => true, 'chat' => ClientAi::chatShape($fresh)] + self::state($fresh, $after) + ['usage' => self::used($clientId)];
     }
 
     /** New messages of a chat and whether the assistant is still working. */
@@ -389,6 +388,14 @@ final class ClientAiPage
             'busy_what' => $busy ? (string) $chat->busy_what : '', 'draft' => $busy ? (string) ($chat->draft ?? '') : '']
             // 6.10.4: a finished answer may have saved project notes.
             + (!$busy && (int) ($chat->project_id ?? 0) > 0 ? ['projects' => ClientAi::projects((int) $chat->client_id)] : []);
+    }
+
+    /** 6.10.69: what the page may know of the client's use: messages only, never tokens or what the answers cost. */
+    private static function used(int $clientId): array
+    {
+        $u = ClientAi::usage($clientId);
+
+        return ['day' => $u['day'], 'month' => $u['month']];
     }
 
     /** 6.10.1: open status page incidents on this client's servers, for the banner above the chat. */
