@@ -19,7 +19,7 @@ final class ClientAiImages
     const TYPES = ['image/png' => 'png', 'image/jpeg' => 'jpg', 'image/webp' => 'webp', 'image/gif' => 'gif'];
     const PER_MESSAGE = 3;
     const BYTES = 4194304;
-    const SIDE = 1568;
+    const SIDE = 1280;
     /** Pictures bigger than this many pixels are refused before they are opened (a tiny file can unpack huge). */
     const PIXELS = 40000000;
     /** A redrawn PNG larger than this is kept as JPEG. */
@@ -97,55 +97,68 @@ final class ClientAiImages
             if (strlen($bytes) > self::BYTES) {
                 return $no('A picture is too big: at most 4 MB each.');
             }
-            $type = (string) (new \finfo(FILEINFO_MIME_TYPE))->buffer($bytes);
-            $size = @getimagesizefromstring($bytes);
-            if (!isset(self::TYPES[$type]) || !$size || ($size['mime'] ?? '') !== $type) {
-                return $no('Only pictures can be added (PNG, JPEG, WebP or GIF).');
+            $drawn = self::redraw($bytes);
+            if ($drawn['error'] !== '') {
+                return $no($drawn['error']);
             }
-            [$w, $h] = [(int) $size[0], (int) $size[1]];
-            if ($w < 1 || $h < 1 || $w * $h > self::PIXELS) {
-                return $no('A picture is too large to open. Send a smaller screenshot.');
-            }
-            $img = @imagecreatefromstring($bytes);
-            if (!$img) {
-                return $no('A picture could not be opened. Try another one.');
-            }
-            $scale = min(1, self::SIDE / max($w, $h));
-            [$nw, $nh] = [max(1, (int) round($w * $scale)), max(1, (int) round($h * $scale))];
-            $out = imagecreatetruecolor($nw, $nh);
-            // PNG and GIF keep transparency; the rest become JPEG on white.
-            $png = in_array($type, ['image/png', 'image/gif'], true);
-            if ($png) {
-                imagealphablending($out, false);
-                imagesavealpha($out, true);
-                imagefill($out, 0, 0, imagecolorallocatealpha($out, 0, 0, 0, 127));
-            } else {
-                imagefill($out, 0, 0, imagecolorallocate($out, 255, 255, 255));
-            }
-            imagecopyresampled($out, $img, 0, 0, 0, 0, $nw, $nh, $w, $h);
-            imagedestroy($img);
             $dir = self::dir() . DIRECTORY_SEPARATOR . $chatUuid;
-            if (!is_dir($dir) && !@mkdir($dir, 0700, true)) {
-                imagedestroy($out);
-
-                return $no('The picture could not be saved. Please try again later.');
-            }
             $id = bin2hex(random_bytes(12));
-            $file = $png ? self::encode($out, 'png') : '';
-            // A large PNG goes as JPEG: the AI requests stay small (Sahdev Cloud takes 2 MB a request).
-            $ext = $file !== '' && strlen($file) <= self::KEEP_BYTES ? 'png' : 'jpg';
-            if ($ext === 'jpg') {
-                $file = self::encode($out, 'jpg');
-            }
-            imagedestroy($out);
-            $ok = $file !== '' && @file_put_contents($dir . DIRECTORY_SEPARATOR . $id . '.' . $ext, $file) !== false;
+            $ok = (is_dir($dir) || @mkdir($dir, 0700, true))
+                && @file_put_contents($dir . DIRECTORY_SEPARATOR . $id . '.' . $drawn['ext'], $drawn['bytes']) !== false;
             if (!$ok) {
                 return $no('The picture could not be saved. Please try again later.');
             }
-            $made[] = ['id' => $id, 'type' => $ext, 'w' => $nw, 'h' => $nh];
+            $made[] = ['id' => $id, 'type' => $drawn['ext'], 'w' => $drawn['w'], 'h' => $drawn['h']];
         }
 
         return ['ok' => true, 'error' => '', 'images' => $made];
+    }
+
+    /**
+     * One picture, checked by its bytes and drawn again with GD at most SIDE pixels on the longest side (see the
+     * class note). Also used for a ticket's pictures (TicketDataExtractor), so every picture the AI gets is small.
+     *
+     * @return array error ('' when fine), bytes, ext (png or jpg), w, h
+     */
+    public static function redraw(string $bytes): array
+    {
+        $no = function (string $why) { return ['error' => $why, 'bytes' => '', 'ext' => '', 'w' => 0, 'h' => 0]; };
+        $type = (string) (new \finfo(FILEINFO_MIME_TYPE))->buffer($bytes);
+        $size = @getimagesizefromstring($bytes);
+        if (!isset(self::TYPES[$type]) || !$size || ($size['mime'] ?? '') !== $type) {
+            return $no('Only pictures can be added (PNG, JPEG, WebP or GIF).');
+        }
+        [$w, $h] = [(int) $size[0], (int) $size[1]];
+        if ($w < 1 || $h < 1 || $w * $h > self::PIXELS) {
+            return $no('A picture is too large to open. Send a smaller screenshot.');
+        }
+        $img = @imagecreatefromstring($bytes);
+        if (!$img) {
+            return $no('A picture could not be opened. Try another one.');
+        }
+        $scale = min(1, self::SIDE / max($w, $h));
+        [$nw, $nh] = [max(1, (int) round($w * $scale)), max(1, (int) round($h * $scale))];
+        $out = imagecreatetruecolor($nw, $nh);
+        // PNG and GIF keep transparency; the rest become JPEG on white.
+        $png = in_array($type, ['image/png', 'image/gif'], true);
+        if ($png) {
+            imagealphablending($out, false);
+            imagesavealpha($out, true);
+            imagefill($out, 0, 0, imagecolorallocatealpha($out, 0, 0, 0, 127));
+        } else {
+            imagefill($out, 0, 0, imagecolorallocate($out, 255, 255, 255));
+        }
+        imagecopyresampled($out, $img, 0, 0, 0, 0, $nw, $nh, $w, $h);
+        imagedestroy($img);
+        $file = $png ? self::encode($out, 'png') : '';
+        // A large PNG goes as JPEG: the AI requests stay small (Sahdev Cloud takes 2 MB a request).
+        $ext = $file !== '' && strlen($file) <= self::KEEP_BYTES ? 'png' : 'jpg';
+        if ($ext === 'jpg') {
+            $file = self::encode($out, 'jpg');
+        }
+        imagedestroy($out);
+
+        return $file === '' ? $no('The picture could not be saved. Please try again later.') : ['error' => '', 'bytes' => $file, 'ext' => $ext, 'w' => $nw, 'h' => $nh];
     }
 
     /** A GD picture as PNG or JPEG bytes ('' when GD fails). */
