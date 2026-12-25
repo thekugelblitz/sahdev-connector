@@ -539,7 +539,7 @@ class ProductDomainCatalogService
         try {
             $tlds = Capsule::table('tbldomainpricing')
                 ->orderBy('order', 'asc')
-                ->get(['id', 'extension', 'dns', 'email', 'idprotection']);
+                ->get(); // every column: WHMCS names these dnsmanagement and emailforwarding, and a wrong name emptied the whole list
 
             $results = [];
             $tldIds = [];
@@ -549,9 +549,9 @@ class ProductDomainCatalogService
                 $results[$tid] = [
                     'id'           => $tid,
                     'extension'    => (string) $t->extension,
-                    'dns'          => (bool) $t->dns,
-                    'email'        => (bool) $t->email,
-                    'idprotection' => (bool) $t->idprotection,
+                    'dns'          => !empty($t->dnsmanagement),
+                    'email'        => !empty($t->emailforwarding),
+                    'idprotection' => !empty($t->idprotection),
                     'price'        => 0.0,
                 ];
             }
