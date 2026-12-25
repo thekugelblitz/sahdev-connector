@@ -176,7 +176,7 @@
         (payload.result_cards || []).forEach(card => records(parent, card, options));
         (payload.action_cards || []).forEach(card => action(parent, card, options));
     }
-    // 6.10.79: screenshots for a Copilot message, by the attach button, paste or drop. The page only makes them
+    // 6.10.80: screenshots for a Copilot message, by the attach button, paste or drop. The page only makes them
     // smaller; the server checks every picture again and draws it anew (lib/CopilotImages.php).
     const PIC_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'], PIC_MAX = 3, PIC_SIDE = 1280;
     /** o: button (attach), input (the textarea), tray (previews), drop (element that takes dropped files), note(text). */

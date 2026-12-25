@@ -3950,7 +3950,7 @@ function sahdevcloud_render_admin_copilot_drawer(array $vars = []): string
 
     sendBtn.addEventListener('click', sendMessage);
 
-    // 6.10.79: screenshots by the button, paste or drop (ui/copilot.js); the server checks and redraws each one.
+    // 6.10.80: screenshots by the button, paste or drop (ui/copilot.js); the server checks and redraws each one.
     var picNote = document.getElementById('sdv-copilot-pic-note');
     var pics = SahdevCloudCopilot.pictures({
         button: document.getElementById('sdv-copilot-attach'), input: inputEl, tray: document.getElementById('sdv-copilot-tray'), drop: drawer,

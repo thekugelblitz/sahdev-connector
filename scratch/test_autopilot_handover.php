@@ -548,10 +548,11 @@ namespace {
     SahdevCloud\Lib\TicketAgent::$abuse = '';
     $text = function ($id) { return implode("\n", Capsule::table('tblticketreplies')->where('tid', $id)->pluck('message')->all()); };
     $notes = function ($id) { return implode("\n", Capsule::table('tblticketnotes')->where('ticketid', $id)->pluck('message')->all()); };
-    $again = function ($id, $n) { // the client writes again
+    $again = function ($id, $n, $analyzed = true) { // the client writes again, and the insights job reads the message before Autopilot runs
         $at = DAY . ' 11:0' . $n . ':00';
         Capsule::table('tblticketreplies')->insert(['tid' => $id, 'admin' => '', 'userid' => 1, 'message' => 'Still not working', 'date' => $at]);
         Capsule::table('tbltickets')->where('id', $id)->update(['status' => 'Customer-Reply', 'lastreply' => $at]);
+        if ($analyzed) { Capsule::table('tblsahdevcli_sentiment')->where('ticket_id', $id)->update(['ticket_last_reply_at' => $at]); }
     };
     $solved = Capsule::table('tblticketstatuses')->where('title', 'AI Answered')->get();
     check(count($solved) === 1 && (int) $solved[0]->showawaiting === 0 && (int) $solved[0]->showactive === 1 && (int) $solved[0]->autoclose === 1, 'AI Answered is created once, like Answered');
@@ -582,6 +583,22 @@ namespace {
     foreach ([1, 2, 3] as $n) { $p->runForceTicket($id, true); }
     check(CloudProvider::$tickets[0] === [$id, ''] && (int) Capsule::table('tblsahdevcli_autopilot_log')->where('ticket_id', $id)->sum('counted') === 0, 'a run by staff is not counted');
     CloudProvider::$answer['handover'] = false;
+    // A staff test that ended in "hand to staff" does not take the ticket from Autopilot.
+    $before = count($log($id));
+    $again($id, 1);
+    $run(0);
+    $l = $log($id);
+    check(count($l) === $before + 1 && strpos((string) end($l), 'replied') === 0, 'a later customer message is still answered after staff tests: ' . json_encode($l));
+    // Scores of an older message wait for the next analysis, and no AI is asked meanwhile.
+    $asked = count(CloudProvider::$tickets);
+    $again($id, 2, false);
+    $run(0);
+    $l = $log($id);
+    check(end($l) === 'skipped:waiting_analysis' && count(CloudProvider::$tickets) === $asked, 'old scores wait: ' . json_encode($l));
+    Capsule::table('tblsahdevcli_sentiment')->where('ticket_id', $id)->update(['ticket_last_reply_at' => DAY . ' 11:02:00']);
+    $run(0);
+    $l = $log($id);
+    check(strpos((string) end($l), 'replied') === 0, 'after the analysis Autopilot goes on: ' . json_encode($l));
     $close();
 
     // 6.10.61: the client needs nothing more: one short answer, no look at the account, not an attempt.

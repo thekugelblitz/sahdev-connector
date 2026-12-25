@@ -336,7 +336,7 @@ namespace {
     $world['alice']['Stats::get_site_errors'] = $lines;
     $out = $ask();
     $log = $evidence($out, 'account_site_errors');
-    expect($has($log, [' server time [INFO] Index file is not available in [/home/alice/public_html/] (3 times)', '21 lines about other sites of the same account were left out', '1 older lines left out.'])
+    expect($has($log, [' server time [INFO] Index file is not available in [/home/alice/public_html/] (3 times)', '21 lines about other sites of the same account were left out', '1 older lines left out, the newest from ' . date('Y-m-d H:i', $now - 6 * 86400) . ' server time.'])
         && !$has($log, ['other.example.org']) && !$has($log, ['old-missing']) && strpos(json_encode($out), '203.0.113.') === false && strpos($log, 'an earlier line') < strpos($log, 'Index file'),
         'LiteSpeed lines: this site only, repeats folded, newest last, old ones out, no visitor address: ' . $log);
     expect($has($why($out), ['has no start page', '(its own log says so too)']), 'The web server\'s own line confirms the missing start page');

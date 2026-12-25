@@ -251,7 +251,7 @@ class ChatService
         $session = self::getOrCreateAdminSession($adminId, $sessionUuid);
         $sessionId = (int) $session['id'];
 
-        // 6.10.79: screenshots (data: URLs from the page) are checked, drawn again and kept before anything is recorded.
+        // 6.10.80: screenshots (data: URLs from the page) are checked, drawn again and kept before anything is recorded.
         $pics = CopilotImages::accept($adminId, (string) $session['session_uuid'], $images);
         if (!$pics['ok']) {
             if (!Capsule::table('tblsahdevcli_chat_messages')->where('session_id', $sessionId)->exists()) {
@@ -1364,7 +1364,7 @@ class ChatService
 
         $rowsArr = $rows->values()->all();
         $total = count($rowsArr);
-        // 6.10.79: a staff member's screenshots go along with their newest Copilot messages (text and picture parts).
+        // 6.10.80: a staff member's screenshots go along with their newest Copilot messages (text and picture parts).
         $pictures = $accessFingerprint !== null ? CopilotImages::forModel((string) $session->session_uuid, $rowsArr) : [];
 
         foreach ($rowsArr as $idx => $r) {

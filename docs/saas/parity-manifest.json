@@ -16232,6 +16232,10 @@
             "disposition": "connector",
             "reviewed": "6.10.59: the AI assistant page follows the ticket auto-resolve rules (terms, attempts, money per chat, misuse). Decided and stored in WHMCS; the answers, settings and maximums come from Cloud."
         },
+        "method:AutopilotProcessor::scoresAreOld": {
+            "disposition": "connector",
+            "reviewed": "6.10.79: Autopilot waits when the client wrote after the message the insights scores were made for; local read of ticket replies"
+        },
         "method:AutopilotProcessor::seemsSettled": {
             "disposition": "connector",
             "reviewed": "6.10.61: short answer when nothing is open; the verdict and the wording come from Sahdev Cloud (autopilot/draft, route settled)"
@@ -17815,51 +17819,51 @@
         },
         "ajax_action:copilot_image": {
             "disposition": "connector",
-            "reviewed": "6.10.79: screenshots staff give Ops Copilot (the drawer and the Copilot page): checked, drawn again and kept by ClientAiImages, sent to Sahdev Cloud as picture parts of the staff message (agent/copilot/step), shown only to the staff member whose thread it is; no local AI call"
+            "reviewed": "6.10.80: screenshots staff give Ops Copilot (the drawer and the Copilot page): checked, drawn again and kept by ClientAiImages, sent to Sahdev Cloud as picture parts of the staff message (agent/copilot/step), shown only to the staff member whose thread it is; no local AI call"
         },
         "column:tblsahdevcli_chat_messages.images_json": {
             "disposition": "connector",
-            "reviewed": "6.10.79: screenshots staff give Ops Copilot (the drawer and the Copilot page): checked, drawn again and kept by ClientAiImages, sent to Sahdev Cloud as picture parts of the staff message (agent/copilot/step), shown only to the staff member whose thread it is; no local AI call"
+            "reviewed": "6.10.80: screenshots staff give Ops Copilot (the drawer and the Copilot page): checked, drawn again and kept by ClientAiImages, sent to Sahdev Cloud as picture parts of the staff message (agent/copilot/step), shown only to the staff member whose thread it is; no local AI call"
         },
         "file:lib/CopilotImages.php": {
             "disposition": "connector",
-            "reviewed": "6.10.79: screenshots staff give Ops Copilot (the drawer and the Copilot page): checked, drawn again and kept by ClientAiImages, sent to Sahdev Cloud as picture parts of the staff message (agent/copilot/step), shown only to the staff member whose thread it is; no local AI call"
+            "reviewed": "6.10.80: screenshots staff give Ops Copilot (the drawer and the Copilot page): checked, drawn again and kept by ClientAiImages, sent to Sahdev Cloud as picture parts of the staff message (agent/copilot/step), shown only to the staff member whose thread it is; no local AI call"
         },
         "js_function:ui/copilot.js:pictures": {
             "disposition": "connector",
-            "reviewed": "6.10.79: screenshots staff give Ops Copilot (the drawer and the Copilot page): checked, drawn again and kept by ClientAiImages, sent to Sahdev Cloud as picture parts of the staff message (agent/copilot/step), shown only to the staff member whose thread it is; no local AI call"
+            "reviewed": "6.10.80: screenshots staff give Ops Copilot (the drawer and the Copilot page): checked, drawn again and kept by ClientAiImages, sent to Sahdev Cloud as picture parts of the staff message (agent/copilot/step), shown only to the staff member whose thread it is; no local AI call"
         },
         "js_function:ui/copilot.js:thumbs": {
             "disposition": "connector",
-            "reviewed": "6.10.79: screenshots staff give Ops Copilot (the drawer and the Copilot page): checked, drawn again and kept by ClientAiImages, sent to Sahdev Cloud as picture parts of the staff message (agent/copilot/step), shown only to the staff member whose thread it is; no local AI call"
+            "reviewed": "6.10.80: screenshots staff give Ops Copilot (the drawer and the Copilot page): checked, drawn again and kept by ClientAiImages, sent to Sahdev Cloud as picture parts of the staff message (agent/copilot/step), shown only to the staff member whose thread it is; no local AI call"
         },
         "method:CopilotImages::accept": {
             "disposition": "connector",
-            "reviewed": "6.10.79: screenshots staff give Ops Copilot (the drawer and the Copilot page): checked, drawn again and kept by ClientAiImages, sent to Sahdev Cloud as picture parts of the staff message (agent/copilot/step), shown only to the staff member whose thread it is; no local AI call"
+            "reviewed": "6.10.80: screenshots staff give Ops Copilot (the drawer and the Copilot page): checked, drawn again and kept by ClientAiImages, sent to Sahdev Cloud as picture parts of the staff message (agent/copilot/step), shown only to the staff member whose thread it is; no local AI call"
         },
         "method:CopilotImages::forModel": {
             "disposition": "connector",
-            "reviewed": "6.10.79: screenshots staff give Ops Copilot (the drawer and the Copilot page): checked, drawn again and kept by ClientAiImages, sent to Sahdev Cloud as picture parts of the staff message (agent/copilot/step), shown only to the staff member whose thread it is; no local AI call"
+            "reviewed": "6.10.80: screenshots staff give Ops Copilot (the drawer and the Copilot page): checked, drawn again and kept by ClientAiImages, sent to Sahdev Cloud as picture parts of the staff message (agent/copilot/step), shown only to the staff member whose thread it is; no local AI call"
         },
         "method:CopilotImages::key": {
             "disposition": "connector",
-            "reviewed": "6.10.79: screenshots staff give Ops Copilot (the drawer and the Copilot page): checked, drawn again and kept by ClientAiImages, sent to Sahdev Cloud as picture parts of the staff message (agent/copilot/step), shown only to the staff member whose thread it is; no local AI call"
+            "reviewed": "6.10.80: screenshots staff give Ops Copilot (the drawer and the Copilot page): checked, drawn again and kept by ClientAiImages, sent to Sahdev Cloud as picture parts of the staff message (agent/copilot/step), shown only to the staff member whose thread it is; no local AI call"
         },
         "method:CopilotImages::posted": {
             "disposition": "connector",
-            "reviewed": "6.10.79: screenshots staff give Ops Copilot (the drawer and the Copilot page): checked, drawn again and kept by ClientAiImages, sent to Sahdev Cloud as picture parts of the staff message (agent/copilot/step), shown only to the staff member whose thread it is; no local AI call"
+            "reviewed": "6.10.80: screenshots staff give Ops Copilot (the drawer and the Copilot page): checked, drawn again and kept by ClientAiImages, sent to Sahdev Cloud as picture parts of the staff message (agent/copilot/step), shown only to the staff member whose thread it is; no local AI call"
         },
         "method:CopilotImages::remove": {
             "disposition": "connector",
-            "reviewed": "6.10.79: screenshots staff give Ops Copilot (the drawer and the Copilot page): checked, drawn again and kept by ClientAiImages, sent to Sahdev Cloud as picture parts of the staff message (agent/copilot/step), shown only to the staff member whose thread it is; no local AI call"
+            "reviewed": "6.10.80: screenshots staff give Ops Copilot (the drawer and the Copilot page): checked, drawn again and kept by ClientAiImages, sent to Sahdev Cloud as picture parts of the staff message (agent/copilot/step), shown only to the staff member whose thread it is; no local AI call"
         },
         "method:CopilotImages::serve": {
             "disposition": "connector",
-            "reviewed": "6.10.79: screenshots staff give Ops Copilot (the drawer and the Copilot page): checked, drawn again and kept by ClientAiImages, sent to Sahdev Cloud as picture parts of the staff message (agent/copilot/step), shown only to the staff member whose thread it is; no local AI call"
+            "reviewed": "6.10.80: screenshots staff give Ops Copilot (the drawer and the Copilot page): checked, drawn again and kept by ClientAiImages, sent to Sahdev Cloud as picture parts of the staff message (agent/copilot/step), shown only to the staff member whose thread it is; no local AI call"
         },
         "method:CopilotImages::usedToday": {
             "disposition": "connector",
-            "reviewed": "6.10.79: screenshots staff give Ops Copilot (the drawer and the Copilot page): checked, drawn again and kept by ClientAiImages, sent to Sahdev Cloud as picture parts of the staff message (agent/copilot/step), shown only to the staff member whose thread it is; no local AI call"
+            "reviewed": "6.10.80: screenshots staff give Ops Copilot (the drawer and the Copilot page): checked, drawn again and kept by ClientAiImages, sent to Sahdev Cloud as picture parts of the staff message (agent/copilot/step), shown only to the staff member whose thread it is; no local AI call"
         },
         "file:lib/ClientAiImages.php": {
             "disposition": "connector",

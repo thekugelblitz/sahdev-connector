@@ -400,6 +400,13 @@ class AutopilotProcessor
             return 'skipped';
         }
 
+        // The limits below must judge the client's newest message. Scores of an older one wait for the next analysis
+        // (a run that a staff member started is theirs to judge).
+        if (!$this->byStaff && $this->scoresAreOld($ticketId, $sentiment)) {
+            $this->logAttempt($ticketId, 'skipped', 'waiting_analysis', null, $ticket->lastreply);
+            return 'skipped';
+        }
+
         // 5. Urgency threshold check (hard rule)
         $urgency      = strtolower($sentiment->urgency ?? 'medium');
         $maxUrgency   = strtolower($this->settings['autopilot_max_urgency'] ?? 'high');
@@ -1097,9 +1104,18 @@ class AutopilotProcessor
         return in_array($route, ['guide', 'human'], true) && (string) $row->ticket_last_reply_at === (string) $lastreply ? $route : null;
     }
 
+    /** The client wrote after the message the insights scores were made for. */
+    private function scoresAreOld(int $ticketId, $sentiment): bool
+    {
+        return Capsule::table('tblticketreplies')->where('tid', $ticketId)
+            ->where(function ($q) { $q->whereNull('admin')->orWhere('admin', ''); })
+            ->where('date', '>', (string) ($sentiment->ticket_last_reply_at ?? ''))->exists();
+    }
+
     private function isHandedOver(int $ticketId): bool
     {
-        $q = Capsule::table('tblsahdevcli_autopilot_log')->where('ticket_id', $ticketId)->whereIn('skip_reason', ['handover', 'limit_reached']);
+        // A run that staff started (counted 0) is a test, not one of the ticket's attempts: it hands nothing over.
+        $q = Capsule::table('tblsahdevcli_autopilot_log')->where('ticket_id', $ticketId)->whereIn('skip_reason', ['handover', 'limit_reached'])->where('counted', 1);
         $again = AutoResolve::reopenedAt($ticketId); // staff gave the ticket back
 
         return ($again === '' ? $q : $q->where('created_at', '>', $again))->exists();

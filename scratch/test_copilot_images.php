@@ -1,6 +1,6 @@
 <?php
 /**
- * Offline regression: screenshots staff give Ops Copilot (lib/CopilotImages.php, 6.10.79).
+ * Offline regression: screenshots staff give Ops Copilot (lib/CopilotImages.php, 6.10.80).
  * - Only real PNG, JPEG, WebP and GIF pictures are taken, at most 3 a message and CopilotImages::PER_DAY a day per
  *   staff member; each is drawn again and kept outside the web root. A refused message records nothing.
  * - The pictures go to Sahdev Cloud as picture parts of the staff member's own message, the newest only.

@@ -2209,7 +2209,7 @@ try {
         $pageContextRaw = $_POST['page_context'] ?? [];
         $pageContext = is_array($pageContextRaw) ? $pageContextRaw : (json_decode((string) $pageContextRaw, true) ?: []);
 
-        // 6.10.79: screenshots, a JSON list of data: URLs. Only from the POST body (this action is POST + CSRF).
+        // 6.10.80: screenshots, a JSON list of data: URLs. Only from the POST body (this action is POST + CSRF).
         $images = \SahdevCloud\Lib\CopilotImages::posted($_POST['images'] ?? null);
         if ($images === null) {
             header('HTTP/1.1 400 Bad Request');

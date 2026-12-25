@@ -10,7 +10,7 @@ use Carbon\Carbon;
 use WHMCS\Database\Capsule;
 
 /**
- * 6.10.79: screenshots staff give Ops Copilot (the drawer and the Copilot page). The checks, the redraw and the
+ * 6.10.80: screenshots staff give Ops Copilot (the drawer and the Copilot page). The checks, the redraw and the
  * folder are ClientAiImages' (pictures only, checked by their bytes, drawn again, kept outside the web root). A
  * picture is shown only to the staff member whose Copilot thread it is, and is deleted with the thread.
  */

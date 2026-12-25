@@ -4784,7 +4784,7 @@ class AdminController
                     const data = JSON.parse(el.dataset.copilotMessage);
                     if (el.dataset.copilotRole === 'user') {
                         el.textContent = data.reply; el.style.whiteSpace = 'pre-wrap';
-                        // 6.10.79: this staff member's own screenshots, served by copilot_image.
+                        // 6.10.80: this staff member's own screenshots, served by copilot_image.
                         SahdevCloudCopilot.thumbs(el, (data.images || []).map(id => 'addonmodules.php?module=sahdevcloud&sahdev_act=ajax_handler&action=copilot_image&session_uuid=' + encodeURIComponent(copilotSessionUuid) + '&i=' + encodeURIComponent(id)));
                     }
                     else SahdevCloudCopilot.message(el, data, copilotOptions);
