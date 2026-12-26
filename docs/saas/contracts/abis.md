@@ -7,7 +7,7 @@ stored only on the tenant's server. Cloud stores none of them. A copy of this fi
 repo at `docs/saas/contracts/abis.md`.
 
 It is its own add-on, `abis`, and has nothing to do with Business reports (`business_reports`,
-[business.md](business.md)). Connector 6.10.89 and later; the WHMCS page is Workspace > Intelligence Suite
+[business.md](business.md)). Connector 6.10.90 and later; the WHMCS page is Workspace > Intelligence Suite
 (`ajax.php`, action `abis`). There is no portal page and no console action in this version.
 
 Transport and signing are those of every connector call (see [README.md](README.md)). Changes are

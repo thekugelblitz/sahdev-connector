@@ -13,6 +13,16 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.10.90', 'date' => '2026-12-26', 'title' => 'Advance Business Intelligence Suite', 'changes' => [
+            ['new', 'A new add-on, the Advance Business Intelligence Suite: a one-way copy of your WHMCS in a warehouse on your own server that Sahdev can study without touching WHMCS. It is separate from Business reports. The page is Workspace > Intelligence Suite and appears in the menu once your workspace has the add-on. The add-on is not on sale yet.'],
+            ['new', 'Size check, free: it counts your clients, services, invoices and tickets and shows what the AI reading of your tickets would cost for the last 12 months, the last 3 years or everything. Nothing is copied and nothing is sent anywhere.'],
+            ['new', 'Three ways to give the warehouse a home: Sahdev creates a database, you create one and name it, or it keeps its own tables inside the WHMCS database. The copy runs in the background, picks up changes by itself and never writes to WHMCS. Passwords, card details, keys and the text of emails are never copied.'],
+            ['new', 'Dashboards: recurring revenue, money in, services started and ended, unpaid invoices by age, tickets by month, department and hour, and what tickets are about. Every figure is counted from the copy, none comes from AI.'],
+            ['new', 'Tickets read by AI: one short note per ticket with the problem, the cause and the fix. Nothing is read until someone with Manage Settings approves an amount, and reading stops at that amount.'],
+            ['new', 'Ask anything: type a question such as "Which 10 clients paid us the most in the last 12 months?" or "How did we fix email delivery problems?". For number questions the AI sees only the names of tables and columns, never a record, and the answer is counted on your server. "How this was worked out" shows the query.'],
+            ['new', 'Content drafts: a knowledge base article, a predefined reply or a blog post, written from how your team solved tickets on a topic. Nothing is saved in WHMCS; you copy the text. What-if: a price rise, fewer services ending, more tickets, as plain arithmetic.'],
+            ['new', '"Remove this client from the warehouse" for a client who asked to be forgotten, and "Remove the whole warehouse". Neither changes WHMCS.'],
+        ]],
         ['version' => '6.10.88', 'date' => '2026-12-26', 'title' => 'Pictures in the website live chat', 'changes' => [
             ['new', 'Visitors can send a picture in the website live chat: a screenshot of an error or a photo. A new "Add a picture" button sits beside the text box in every chat style; pictures can also be pasted or dropped. Up to 3 pictures go with one message. A message can be a picture alone.'],
             ['new', 'The AI assistant in the live chat reads the picture and answers from what it shows. A picture is never taken as an instruction, only as something to look at.'],
