@@ -190,6 +190,10 @@ namespace {
     expect(W::run('My website is not working','tickets',201,1,'a',['background'=>['hello'],'service_domain'=>'example.com'])['target']['host']==='example.com','A ticket uses its linked service');
     expect(W::run('My website is not working','tickets',202,1,'a',['background'=>['hello']])['status']==='clarification','Without any address the customer is asked');
     expect(W::run('Another website is not working','tickets',203,1,'a',['background'=>['shop.test'],'service_domain'=>'example.com'])['status']==='clarification','"Another website" does not reuse a known address');
+    expect(W::run('My website shows this error','tickets',207,1,'a',['background'=>['hello'],'pictures'=>true])===[],'A ticket message with a picture is not asked for the address');
+    expect(W::run('My website shows this error','tickets',208,1,'a',['background'=>['hello'],'service_domain'=>'example.com','pictures'=>true])['target']['host']==='example.com','A ticket with a picture still checks a known address');
+    expect(W::carriesPicture('123456_error.PNG','') && W::carriesPicture('1_log.txt|2_shot.jpeg','') && W::carriesPicture('','see https://img.test/a/shot.webp?x=1 please'),'A picture attachment or picture link is recognised');
+    expect(!W::carriesPicture('','My website is not working') && !W::carriesPicture('1_log.txt|2_png.zip','read png.example.com/notes'),'Other files and plain text are not pictures');
     expect(W::run('My website is down, I tried a different browser','tickets',206,1,'a',['background'=>['shop.test']])['target']['host']==='shop.test','A different browser is not a different website');
     $r=W::run('one.test and two.test are down','tickets',204,1,'a');
     expect($r['target']['host']==='one.test' && $r['also_mentioned_not_checked']===['two.test'] && strpos(W::promptBlock($r),'two.test')!==false,'The AI knows which address was not checked');

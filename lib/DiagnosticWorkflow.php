@@ -251,7 +251,7 @@ class DiagnosticWorkflow
     /**
      * $options: method (a METHODS key staff picked for this run), automatic (Autopilot: nobody picks), signals (priority, urgency, customer_replies), fresh,
      * background (tickets: the customer's earlier messages newest first, then the subject), service_domain (the service the ticket is linked to),
-     * pictures (live chat: the message carries a picture, so a missing address is not asked for).
+     * pictures (the newest customer message carries a picture, so a missing address is not asked for).
      */
     public static function run(string $text, string $channel, int $scopeId, int $clientId, string $turn, array $options = []): array
     {
@@ -576,6 +576,13 @@ class DiagnosticWorkflow
         $expired = Capsule::table($table)->where('expires_at', '<', date('Y-m-d H:i:s', time() - 86400))->limit(20)->pluck('record_key')->toArray();
         if ($expired) Capsule::table($table)->whereIn('record_key', $expired)->delete();
     }
+    /** True when a ticket message carries a picture the reply AI is given: an image attachment ("a.png|b.pdf") or a link to an image in the text. */
+    public static function carriesPicture(string $attachments, string $text): bool
+    {
+        return preg_match('/\.(?:png|jpe?g|gif|webp)\s*(?:\||$)/i', trim($attachments)) === 1
+            || preg_match('/https?:\/\/[^\s"\'<>]+?\.(?:png|jpe?g|gif|webp)\b/i', $text) === 1;
+    }
+
     public static function promptBlock(array $evidence): string
     {
         unset($evidence['method_line']);

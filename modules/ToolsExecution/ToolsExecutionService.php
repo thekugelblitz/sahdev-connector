@@ -272,6 +272,8 @@ class ToolsExecutionService
             $turn = $message ? 'reply:' . $message->id : 'ticket:' . $ticketId;
             if ($force) $turn .= ':manual:' . microtime(true);
             $options += self::ticketBackground($ticketId, $ticket, $message) + ['signals' => self::ticketSignals($ticketId, $ticket), 'fresh' => $force && empty($options['automatic'])];
+            // The reply AI reads the ticket's pictures; this workflow cannot, so it must not ask for an address the picture may show.
+            if (\SahdevCloud\Lib\DiagnosticWorkflow::carriesPicture((string) (($message ?: $ticket)->attachment ?? ''), $text)) $options['pictures'] = true;
             $evidence = \SahdevCloud\Lib\DiagnosticWorkflow::run(strip_tags($text), 'tickets', $ticketId, (int) $ticket->userid, $turn, $options);
             self::$methodLine = (string) ($evidence['method_line'] ?? '');
             return $evidence;
