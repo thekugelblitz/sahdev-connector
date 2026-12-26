@@ -187,6 +187,7 @@ async function open(browser, permission, answer, topbar = 'surat', cfg = config)
         // Seen live (6.10.83): nothing open, but one server cannot be read. Neither the badge nor the popover says "All clear".
         const quiet = telemetry({ can_manage: true, counts: {}, needs_you: [], incidents: [], warnings: [], alerts: [] });
         quiet.summary = Object.assign({}, quiet.summary, { total_warnings: 0, unwatched_servers: 1 });
+        quiet.servers = [{ server_id: 9, server_name: 'Arjun', server_host: 'arjun.example.net', server_load: 'N/A', is_monitored: true, is_reachable: true, service_outages: [], system_warnings: [], unwatched: 'login <b>refused</b>' }, servers[2]];
         const blind = await open(browser, 'granted', quiet);
         await blind.p.waitForFunction(() => document.getElementById('sahdevNavDot').getAttribute('data-state') === 'warn');
         assert.equal(await blind.p.textContent('#sahdevWidgetSummary'), '1 server not watched', 'the badge names the server that is not watched');
@@ -194,6 +195,13 @@ async function open(browser, permission, answer, topbar = 'surat', cfg = config)
         await blind.p.waitForSelector('.sdv-hi-clear.is-warn');
         const blindText = await blind.p.textContent('.sdv-hi-clear');
         assert.ok(/1 server is not watched/.test(blindText) && !/All clear/.test(blindText), 'the popover does not say All clear: ' + blindText);
+        // The list under it (seen live, 6.10.85): that server had a green dot and no word, a paused one read "Not watched".
+        const blindRows = await blind.p.evaluate(() => Array.from(document.querySelectorAll('.sdv-hw-srv')).map(r => ({
+            text: r.textContent, state: r.querySelector('.sdv-hw-dot').getAttribute('data-state'), label: r.querySelector('.sdv-hw-dot').getAttribute('title'), html: r.innerHTML })));
+        const arjun = blindRows.find(r => /Arjun/.test(r.text)), spare = blindRows.find(r => /Spare/.test(r.text));
+        assert.ok(arjun && arjun.state === 'warn' && arjun.label === 'Not watched' && /Not watched/.test(arjun.text) && /login <b>refused<\/b>/.test(arjun.text) && !/<b>refused/.test(arjun.html),
+            'the row of a server that is not watched says so, with the reason as text: ' + JSON.stringify(arjun));
+        assert.ok(spare && spare.state === 'off' && spare.label === 'Paused' && /Paused/.test(spare.text) && !/Not watched/.test(spare.text), 'a paused server reads Paused: ' + JSON.stringify(spare));
         assert.deepEqual(blind.errors, []);
         await blind.p.close();
         quiet.summary.unwatched_servers = 0;
