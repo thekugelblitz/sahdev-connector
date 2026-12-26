@@ -1,0 +1,30 @@
+/* Advance Business Intelligence Suite (lib/AbisPage.php). The page wears the Business page's styles (business.css, .sdbi);
+   this file adds only what is new here. */
+.sdab .sdab-title { font-size: 21px; font-weight: 600; letter-spacing: -0.02em; color: var(--b-text) !important; }
+.sdab .sdab-stack { display: grid; gap: 16px; }
+.sdab .sdab-ways { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; margin-top: 12px; }
+.sdab .sdab-way { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border: 1px solid var(--b-line); border-radius: 12px; background: var(--b-nested); }
+.sdab .sdab-way h4 { margin: 0; font-size: 14px; font-weight: 600; color: var(--b-text) !important; }
+.sdab .sdab-way p { color: var(--b-soft); font-size: 13px; }
+.sdab .sdab-way .sdbi-input { flex: 0 0 auto; width: 100%; }
+.sdab .sdab-way .sdbi-btn { align-self: flex-start; margin-top: auto; }
+.sdab .sdab-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.sdab .sdab-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px 18px; margin: 10px 0; }
+.sdab .sdab-facts div { min-width: 0; }
+.sdab .sdab-facts b { display: block; font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.sdab .sdab-facts span { color: var(--b-muted); font-size: 12px; }
+/* A bar beside a number: the number carries the value, the bar only the comparison. */
+.sdab td.sdab-barcell { width: 34%; min-width: 90px; }
+.sdab .sdab-mark { display: block; height: 8px; min-width: 2px; border-radius: 4px; background: var(--b-series); }
+.sdab .sdab-ask { display: flex; gap: 8px; }
+.sdab .sdab-ask .sdbi-input { flex: 1 1 auto; min-height: 40px; font-size: 14px; }
+.sdab .sdab-q { font-weight: 600; color: var(--b-text); }
+.sdab .sdab-answer p { max-width: 82ch; color: var(--b-text); font-size: 14.5px; line-height: 1.55; }
+.sdab .sdab-answer p + p { margin-top: 8px; }
+.sdab details.sdab-how { margin-top: 10px; color: var(--b-muted); font-size: 12px; }
+.sdab details.sdab-how summary { cursor: pointer; }
+.sdab details.sdab-how pre { margin: 8px 0 0; padding: 10px 12px; border: 1px solid var(--b-line); border-radius: 8px; background: var(--b-nested) !important; color: var(--b-soft) !important; font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.sdab textarea.sdab-draft { width: 100%; min-height: 320px; padding: 12px 14px; border: 1px solid var(--b-line) !important; border-radius: 10px; background: var(--b-surface) !important; color: var(--b-text) !important; font: inherit; font-size: 13.5px; line-height: 1.55; resize: vertical; }
+.sdab .sdab-danger { color: var(--b-bad) !important; }
+.sdab label.sdab-check { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 400; cursor: pointer; }
+.sdab label.sdab-check input { margin: 0; }
