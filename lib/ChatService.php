@@ -701,6 +701,8 @@ class ChatService
         // with pictures is never a duplicate of another: two of them may carry the same text.
         $pics = ChatImages::accept($session, $images, false, $clientId);
         if (!$pics['ok']) {
+            // Staff can see every refusal in the module log: a file dressed up as a picture is refused here too.
+            ModuleLogger::warning('client_chat_security', "Live chat picture refused in session {$sessionId} (client: " . ((int) $clientId ?: 'guest') . '): ' . $pics['error']);
             return ['success' => false, 'error' => $pics['error']];
         }
         $recentDuplicate = $pics['images'] ? null : Capsule::table('tblsahdevcli_chat_messages')
