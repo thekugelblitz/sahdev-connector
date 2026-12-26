@@ -13,6 +13,10 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.10.97', 'date' => '2026-12-26', 'title' => 'A refused login on a cPanel/WHM server is not repeated every few minutes', 'changes' => [
+            ['fixed', 'When a cPanel/WHM server refused the login saved for it, Sahdev sent that login again at every check. A server that counts failed logins can then block your WHMCS. Sahdev now waits 6 hours before it asks again, and asks at once when you change the login saved for that server. Test now still asks at once.'],
+            ['improved', 'During the wait the server stays "Not watched" with the reason and the time of the next try. A server that stops answering still counts as down and raises its alert.'],
+        ]],
         ['version' => '6.10.96', 'date' => '2026-12-26', 'title' => 'Pictures in the staff phone app', 'changes' => [
             ['new', 'With staff app 2.2.44, staff can send pictures from the phone: to the visitor in the live chat, with a ticket reply or private note, and to Copilot. Take a photo or pick up to 3 from the gallery.'],
             ['new', 'The staff app also shows the pictures attached to a ticket. Tap one to open it large.'],
