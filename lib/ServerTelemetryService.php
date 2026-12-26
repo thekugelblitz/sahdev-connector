@@ -22,6 +22,8 @@ class ServerTelemetryService
     private const HTTP_TIMEOUT_SEC = 7;
     /** A panel that refused the saved login is asked again this late: repeated refusals make a panel lock its API for this address. */
     const LOGIN_RETRY_HOURS = 6;
+    /** callWhmApi's answer when WHM refused every saved login (HTTP 401 or 403 each time). */
+    private const WHM_REJECTED = 'Authentication rejected by WHM (Check API token / password)';
     /** Set by pollSingleServer while a refused login is not asked again: the reason to show. Empty otherwise, and in "Test now". */
     private static $heldLogin = '';
 
@@ -239,7 +241,7 @@ class ServerTelemetryService
         $nowTs = Carbon::now()->getTimestamp();
         $holdUntil = (int) ($was['at'] ?? 0) + self::LOGIN_RETRY_HOURS * 3600;
         $hold = !empty($was['why']) && ($was['fp'] ?? '') === $fp && $nowTs < $holdUntil;
-        self::$heldLogin = $hold ? $was['why'] . ' Sahdev asks the panel again at ' . Carbon::createFromTimestamp($holdUntil)->format('H:i')
+        self::$heldLogin = $hold ? rtrim((string) $was['why'], '. ') . '. Sahdev asks the panel again at ' . Carbon::createFromTimestamp($holdUntil)->format('H:i')
             . ', or at once when the login saved for this server changes: a panel locks its API when a refused login is repeated. Test now asks at once.' : '';
 
         $started = microtime(true);
@@ -584,13 +586,17 @@ class ServerTelemetryService
         };
 
         // 1. Fetch systemloadavg (Primary liveness & load averages)
-        $loadRes = self::callWhmApi($baseUrl, 'systemloadavg?api.version=1', $user, $token, $pass);
+        // 6.10.95: a login WHM refused is not sent again at every poll (pollSingleServer holds the reason): each poll
+        // tried every saved login, and a server that counts failed logins blocks the WHMCS address for all of WHMCS.
+        $held = self::$heldLogin;
+        $loadRes = $held !== '' ? ['ok' => false, 'data' => '', 'error' => $held] : self::callWhmApi($baseUrl, 'systemloadavg?api.version=1', $user, $token, $pass);
         $note('Load', $loadRes);
+        $rejected = $held === '' && (string) $loadRes['error'] === self::WHM_REJECTED;
 
         // The login's level: root (all privileges) or a reseller, and whether it may view server status.
         $access = strtolower($user) === 'root' ? 'root' : '';
         // A server that gave no answer at all is not asked four more times (each would wait for its own timeout).
-        $dead = !$loadRes['ok'] && !preg_match('/HTTP error/', (string) $loadRes['error']);
+        $dead = $held !== '' || (!$loadRes['ok'] && !preg_match('/HTTP error/', (string) $loadRes['error']));
         $none = ['ok' => false, 'data' => '', 'error' => (string) $loadRes['error']];
         $privRes = $dead ? $none : self::callWhmApi($baseUrl, 'myprivs?api.version=1', $user, $token, $pass);
         if ($privRes['ok']) {
@@ -806,7 +812,7 @@ class ServerTelemetryService
                 fclose($fp);
                 $reachable = true;
                 $unwatched = (string) ($lastError ?: 'WHM gave no answer');
-                $notes[] = 'Not watched: ' . $unwatched . '. The server answers on port ' . $port . ', but Sahdev cannot read anything on it.';
+                $notes[] = 'Not watched: ' . rtrim($unwatched, '.') . '. The server answers on port ' . $port . ', but Sahdev cannot read anything on it.';
                 $lastError = null;
             }
         }
@@ -819,6 +825,8 @@ class ServerTelemetryService
             'load' => $loadStr,
             'is_reachable' => $reachable,
             'unwatched' => $unwatched,
+            // WHM refused every saved login just now: pollSingleServer does not ask again for LOGIN_RETRY_HOURS.
+            'login_refused' => ($rejected && $unwatched !== '') ? $unwatched : '',
             'error' => !$reachable ? ($lastError ?: "Failed to connect to {$host} on port {$port}") : null,
             'accounts' => $accounts,
             'stats' => $stats,
@@ -1206,7 +1214,7 @@ class ServerTelemetryService
         return [
             'ok' => false,
             'data' => '',
-            'error' => 'Authentication rejected by WHM (Check API token / password)',
+            'error' => self::WHM_REJECTED,
         ];
     }
 

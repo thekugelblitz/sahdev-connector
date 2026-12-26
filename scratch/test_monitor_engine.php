@@ -786,6 +786,40 @@ namespace {
     $kept = json_decode((string) Capsule::table('tblsahdevcli_server_telemetry')->where('server_id', 53)->value('server_stats_json'), true);
     check(($fine['unwatched'] ?? 'x') === '' && empty($kept['login_refused']), 'a login that works again clears the wait');
     Carbon::setTestNow($t0);
+    // 6.10.95: the same wait for cPanel/WHM. Each poll tried every saved login; a server that counts failed logins blocks WHMCS.
+    $asked = 0;
+    $STS::$curl = function () use (&$asked) { $asked++; return ['', 403, '']; };
+    $wRow = function (string $pw, int $port) use ($cpRow) { $r = $cpRow(54, $port); $r->password = $pw; return $r; };
+    $w1 = $STS::pollSingleServer($wRow('wrong', $openPort));
+    $first = $asked;
+    Carbon::setTestNow($t0->copy()->addMinutes(15));
+    $w2 = $STS::pollSingleServer($wRow('wrong', $openPort));
+    check($first > 0 && $asked === $first && $w2['is_reachable'] === true && strpos((string) $w2['unwatched'], 'Authentication rejected by WHM (Check API token / password). Sahdev asks the panel again at') === 0
+        && Engine::checks($w2)[0]['state'] === 'unknown' && strpos((string) $w1['unwatched'], 'Sahdev asks') === false,
+        'a login WHM refused is not sent again at the next poll: ' . json_encode([$first, $asked, $w2['unwatched'] ?? null]));
+    $wNotes = (array) (json_decode((string) Capsule::table('tblsahdevcli_server_telemetry')->where('server_id', 54)->value('server_stats_json'), true)['notes'] ?? []);
+    check(strpos(implode(' ', $wNotes), 'asks at once. The server answers on port') !== false && strpos(implode(' ', $wNotes), '..') === false, 'the note reads as sentences: ' . json_encode($wNotes));
+    // The port closed while the login waits: the server is down, and that is said (the wait never hides an outage).
+    $wDown = $STS::pollSingleServer($wRow('wrong', $closedPort));
+    check($asked > $first && $wDown['is_reachable'] === false, 'a changed port is asked at once, and a server that is down reads as down');
+    $STS::pollSingleServer($wRow('wrong', $openPort));
+    $mid = $asked;
+    $STS::pollSingleServer($wRow('wrong', $openPort));
+    $STS::collect($wRow('wrong', $closedPort));
+    check($asked > $mid, 'collect (Test now) asks at once, with no wait');
+    $mid = $asked;
+    $STS::pollSingleServer($wRow('other', $openPort));
+    check($asked > $mid, 'a changed WHM login is tried at once');
+    $mid = $asked;
+    Carbon::setTestNow($t0->copy()->addMinutes(15 + $STS::LOGIN_RETRY_HOURS * 60 + 1));
+    $STS::pollSingleServer($wRow('other', $openPort));
+    check($asked > $mid, 'the refused WHM login is tried again after the wait');
+    $STS::$curl = function ($url) use ($ok) { return [$ok(strpos($url, 'systemloadavg') !== false ? ['one' => '0.10', 'five' => '0.10', 'fifteen' => '0.10'] : []), 200, '']; };
+    Carbon::setTestNow($t0->copy()->addHours(2 * $STS::LOGIN_RETRY_HOURS + 1));
+    $wFine = $STS::pollSingleServer($wRow('other', $openPort));
+    $kept = json_decode((string) Capsule::table('tblsahdevcli_server_telemetry')->where('server_id', 54)->value('server_stats_json'), true);
+    check(($wFine['unwatched'] ?? 'x') === '' && empty($kept['login_refused']), 'a WHM login that works again clears the wait');
+    Carbon::setTestNow($t0);
     $vPanel = null;
     $STS::$curl = null;
     restore_error_handler();

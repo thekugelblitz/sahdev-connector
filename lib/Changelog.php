@@ -13,6 +13,10 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.10.95', 'date' => '2026-12-26', 'title' => 'A refused login on a cPanel/WHM server is not repeated every few minutes', 'changes' => [
+            ['fixed', 'When a cPanel/WHM server refused the login saved for it, Sahdev sent that login again at every check. A server that counts failed logins can then block your WHMCS. Sahdev now waits 6 hours before it asks again, and asks at once when you change the login saved for that server. Test now still asks at once.'],
+            ['improved', 'During the wait the server stays "Not watched" with the reason and the time of the next try. A server that stops answering still counts as down and raises its alert.'],
+        ]],
         ['version' => '6.10.93', 'date' => '2026-12-26', 'title' => 'Advance Business Intelligence Suite', 'changes' => [
             ['new', 'A new add-on, the Advance Business Intelligence Suite: a one-way copy of your WHMCS in a warehouse on your own server that Sahdev can study without touching WHMCS. It is separate from Business reports. The page is Workspace > Intelligence Suite and appears in the menu once your workspace has the add-on. The add-on is not on sale yet.'],
             ['new', 'Size check, free: it counts your clients, services, invoices and tickets and shows what the AI reading of your tickets would cost for the last 12 months, the last 3 years or everything. Nothing is copied and nothing is sent anywhere.'],
