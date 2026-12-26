@@ -13,6 +13,9 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.10.101', 'date' => '2026-12-26', 'title' => 'The web server\'s error log gets more time to answer', 'changes' => [
+            ['fixed', 'When Sahdev looks inside a customer\'s hosting account, it also asks the server for the website\'s recent error lines. On some servers that one question got no answer in time, so the error lines were missing from the result. Sahdev now asks for fewer lines, and on the staff pages (Try it on Diagnostic Tools, Site Fixes and the fix chat) it waits longer for the answer. A ticket\'s automatic look keeps its short time limit.'],
+        ]],
         ['version' => '6.10.99', 'date' => '2026-12-26', 'title' => 'Faster looks inside a hosting account', 'changes' => [
             ['fixed', 'When Sahdev looks inside a customer\'s hosting account, it sends several reads to the server in one request to save time. On an account where one of those reads fails (for example a hosting package without a PHP version chooser), the whole answer was thrown away and every read was sent again, one by one. Sahdev now keeps the reads that did answer.'],
             ['improved', 'Try it on the Diagnostic Tools page now shows what the server said when it marks that combined request as failed, and how many reads it still returned.'],
