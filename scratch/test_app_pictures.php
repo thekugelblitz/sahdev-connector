@@ -1,6 +1,6 @@
 <?php
 /**
- * Offline regression: pictures from and to the staff phone app (6.10.91).
+ * Offline regression: pictures from and to the staff phone app (6.10.92).
  * - Tickets: only pictures are listed, one is read only through its own ticket, and pictures staff add reach
  *   AddTicketReply and AddTicketNote drawn again. A file WHMCS left out is reported.
  * - Live chat: mobile_send takes pictures with the console's rules.

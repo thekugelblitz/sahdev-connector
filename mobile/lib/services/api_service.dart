@@ -440,7 +440,7 @@ class ApiService {
   }) =>
       _picture(baseUrl, token, 'mobile_chat_image', 'session_id=$sessionId', id);
 
-  /// One picture attached to a ticket, reply or note (connector 6.10.91+). Null when it cannot be read.
+  /// One picture attached to a ticket, reply or note (connector 6.10.92+). Null when it cannot be read.
   Future<Uint8List?> getTicketImage({required String baseUrl, required String token, required int ticketId, required String id}) =>
       _picture(baseUrl, token, 'mobile_ticket_image', 'ticket_id=$ticketId', id);
 
@@ -468,7 +468,7 @@ class ApiService {
     required String token,
     required int sessionId,
     required String message,
-    List<Uint8List> images = const [], // connector 6.10.91+
+    List<Uint8List> images = const [], // connector 6.10.92+
   }) async {
     try {
       final response = await _postWithFallback(
@@ -875,7 +875,7 @@ class ApiService {
     bool isNote = false,
     String? status,
     int? basedOnReplyId, // a reply queued offline: the connector saves it as a note if the ticket moved on
-    List<Uint8List> images = const [], // connector 6.10.91+
+    List<Uint8List> images = const [], // connector 6.10.92+
   }) async {
     try {
       final body = <String, String>{
