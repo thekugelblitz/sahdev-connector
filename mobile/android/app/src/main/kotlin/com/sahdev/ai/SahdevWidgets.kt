@@ -94,16 +94,17 @@ class IncidentWidget : SahdevWidget(R.layout.widget_incident) {
         val state = if (ready(data)) text(data, "inc_state", "none") else "none"
         val active = state == "active"
         views.setInt(R.id.root, "setBackgroundResource", if (active) R.drawable.widget_bg_alert else R.drawable.widget_bg)
-        val tone = ContextCompat.getColor(context, if (active) R.color.sdv_w_bad else if (state == "clear") R.color.sdv_w_ok else R.color.sdv_w_fg)
+        // "watch": no incident, but a server cannot be read (app 2.2.43).
+        val tone = ContextCompat.getColor(context, if (active) R.color.sdv_w_bad else if (state == "clear") R.color.sdv_w_ok else if (state == "watch") R.color.sdv_w_warn else R.color.sdv_w_fg)
         views.setTextColor(R.id.title, tone)
         views.setTextColor(R.id.label, if (active) tone else ContextCompat.getColor(context, R.color.sdv_w_mute))
         views.setTextViewText(R.id.label, if (active) "Incident open" else "Incidents")
         views.setTextViewText(R.id.title, when (state) {
-            "active", "clear" -> text(data, "inc_title")
+            "active", "clear", "watch" -> text(data, "inc_title")
             else -> if (ready(data)) "Not available" else "–"
         })
         views.setTextViewText(R.id.detail, when (state) {
-            "active", "clear" -> text(data, "inc_detail", "")
+            "active", "clear", "watch" -> text(data, "inc_detail", "")
             else -> if (ready(data)) "Needs Sahdev Incident access." else ""
         })
         views.setTextViewText(R.id.updated, footer(data))

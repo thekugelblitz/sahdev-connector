@@ -69,6 +69,8 @@ class IncidentFeed
                 'possible' => count(array_filter($rows, function ($r) { return $r['status'] === IncidentCenterService::POSSIBLE; })),
                 'warnings' => count($warnings),
                 'alerts' => count($alerts),
+                // 6.10.88: servers that answer but cannot be read, so the app does not say "All clear" over them.
+                'unwatched' => $can ? IncidentServersPage::unwatchedNow() : 0,
             ],
             'needs_you' => $needs,
             'incidents' => $rows,

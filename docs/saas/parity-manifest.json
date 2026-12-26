@@ -14610,6 +14610,10 @@
             "disposition": "connector",
             "reviewed": "6.10.85: counts watched servers that answer but gave Sahdev nothing to read, from local server telemetry, so the WHMCS Incident Center headline does not say All clear over them; local page data, no AI and nothing for Sahdev Cloud."
         },
+        "method:IncidentServersPage::unwatchedNow": {
+            "disposition": "connector",
+            "reviewed": "6.10.88: the same count read straight from local server telemetry for the staff app's incident feed and home-screen card, so the app does not say All clear over a server it cannot read; local data, no AI and nothing for Sahdev Cloud."
+        },
         "ajax_action:mobile_client_service_options": {
             "disposition": "connector",
             "reviewed": "staff app new ticket related service = WHMCS Open New Ticket: the client's services and domains (S<id>/D<id>) to pick from, passed to OpenTicket serviceid/domainid; read only; no AI call"

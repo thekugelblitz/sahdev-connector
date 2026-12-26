@@ -95,6 +95,23 @@ class IncidentServersPage
         }));
     }
 
+    /** The same count for callers without the server rows: the staff app's incident feed and home-screen card. */
+    public static function unwatchedNow(): int
+    {
+        try {
+            $rows = Capsule::table('tblservers as s')->join('tblsahdevcli_server_telemetry as st', 's.id', '=', 'st.server_id')
+                ->where('s.disabled', 0)->where('st.is_reachable', 1)->select('st.is_monitored', 'st.server_stats_json')->get()->all();
+        } catch (\Throwable $e) {
+            return 0;
+        }
+
+        return count(array_filter($rows, function ($s) {
+            $stats = (array) json_decode((string) ($s->server_stats_json ?? ''), true);
+
+            return (!isset($s->is_monitored) || (int) $s->is_monitored === 1) && !empty($stats['unwatched']);
+        }));
+    }
+
     /** The Overview's server column. */
     public static function column(array $rows, string $actionUrl): string
     {

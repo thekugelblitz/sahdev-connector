@@ -13,6 +13,9 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.10.88', 'date' => '2026-12-26', 'title' => 'The staff app no longer says "All clear" over a server that is not watched', 'changes' => [
+            ['fixed', 'The staff app said "All clear" while Sahdev could not read one of your servers. With app 2.2.43, the incident card (widget) on the home screen of the phone turns yellow and says how many servers are not watched, and the Incidents screen says the same and points you to its Servers tab.'],
+        ]],
         ['version' => '6.10.87', 'date' => '2026-12-26', 'title' => 'The Sahdev badge window names a server that is not watched', 'changes' => [
             ['fixed', 'In the window of the Sahdev badge in the top bar, a server Sahdev could not read had a green dot and no word. Its row now has a yellow dot, says "Not watched" and gives the reason, as the Servers tab does.'],
             ['improved', 'In the same list, a server you switched off for monitoring now reads "Paused", the word the Incident Center uses. It read "Not watched" before.'],

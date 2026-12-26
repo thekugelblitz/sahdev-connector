@@ -3,6 +3,10 @@
 Each new `version:` in pubspec.yaml gets a section here first (newest on top). When it reaches main, the build
 publishes it as release `app-v<version>` with this text, and Sahdev Cloud offers it to every phone.
 
+## 2.2.43
+
+- Fixed: the incident card (widget) on your home screen and the Incidents screen said "All clear" while Sahdev could not read one of your servers. The card now turns yellow and says how many servers are not watched; the Incidents screen says the same and points you to its Servers tab. Needs connector 6.10.88.
+
 ## 2.2.41
 
 - New: a "Business" screen in the More menu: your income, what changed, and the money and clients to act on, with charts and tables made for a phone. Needs connector 6.10.30 and the "View Business reports" permission; most tabs need the "Business reports" add-on.
