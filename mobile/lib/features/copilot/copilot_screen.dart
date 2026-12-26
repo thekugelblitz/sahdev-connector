@@ -94,7 +94,7 @@ class _CopilotScreenState extends State<CopilotScreen> {
     CopilotVoiceSettings.load(_prefs!, _voice);
     final uuid = _prefs!.getString(CopilotScreen.keyActive) ?? '';
     await _open(uuid);
-    // The connector says whether it takes screenshots (6.10.92+); an older one would drop them without a word.
+    // The connector says whether it takes screenshots (6.10.94+); an older one would drop them without a word.
     if (!mounted) return;
     final res = await CopilotApi.sessions(context);
     if (mounted && res.data?['can_send_images'] == true) setState(() => _canPicture = true);

@@ -24,7 +24,7 @@ class CopilotApi {
         if (pictures.isNotEmpty) 'images': PictureDraft.encode(pictures),
       });
 
-  /// One screenshot of the staff member's own conversation (connector 6.10.92+). Null when it cannot be read.
+  /// One screenshot of the staff member's own conversation (connector 6.10.94+). Null when it cannot be read.
   static Future<Uint8List?> picture(BuildContext context, String uuid, String id) async {
     final res = await OpsClient.call(context, 'mobile_copilot_image', params: {'session_uuid': uuid, 'i': id});
     final data = res.data?['data'];

@@ -518,6 +518,17 @@ class AdminController
                 'url'   => $base . '&action=business',
                 'desc'  => 'Revenue in every currency, why it changed & money to act on'
             ];
+            // In the menu only while the workspace has the add-on: it is not on sale yet. The page itself opens by its
+            // address without it, with the free size check.
+            require_once dirname(__DIR__) . '/lib/Abis.php';
+            if (\SahdevCloud\Lib\Abis::unlocked()) {
+                $categories['analytics_logs']['tools']['abis'] = [
+                    'label' => 'Intelligence Suite',
+                    'icon'  => 'fas fa-database',
+                    'url'   => $base . '&action=abis',
+                    'desc'  => 'A warehouse copy of WHMCS: dashboards, ask anything, content drafts & what-ifs'
+                ];
+            }
         }
         if ($hasAnalyticsPerm) {
             $categories['analytics_logs']['tools']['analytics'] = [
@@ -7154,6 +7165,18 @@ class AdminController
         }
 
         return $this->getNavigationMarkup('business') . \SahdevCloud\Lib\BiPage::render($adminId);
+    }
+
+    /** Advance Business Intelligence Suite (lib/AbisPage.php): the warehouse copy of WHMCS and what is built on it. */
+    public function abis(): string
+    {
+        require_once dirname(__DIR__) . '/lib/AbisPage.php';
+        $adminId = (int) \SahdevCloud\Lib\PermissionService::resolveCurrentAdminId();
+        if (!\SahdevCloud\Lib\AbisPage::mayUse($adminId)) {
+            return $this->getNavigationMarkup('abis') . '<div class="alert alert-danger" style="margin:20px;"><i class="fas fa-lock"></i> Access Denied: your admin role needs the View Business reports permission.</div>';
+        }
+
+        return $this->getNavigationMarkup('abis') . \SahdevCloud\Lib\AbisPage::render($adminId);
     }
 
     /** The address of the page Business replaced (6.10.24): bookmarks and old links still open the numbers. */

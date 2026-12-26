@@ -172,9 +172,6 @@ namespace {
     }
 
     require_once __DIR__ . '/../lib/MobileAccess.php';
-    require_once __DIR__ . '/../lib/ChatImages.php';
-    require_once __DIR__ . '/../lib/ClientAiImages.php';
-    require_once __DIR__ . '/../lib/TicketPictures.php';
     require_once __DIR__ . '/../lib/MobileApiService.php';
     $api = \SahdevCloud\Lib\MobileApiService::class;
     $keys = function (array $r) { $k = array_keys($r); sort($k); return $k; };

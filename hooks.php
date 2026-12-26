@@ -2857,6 +2857,15 @@ function sahdevcloud_execute_background_cron(bool $verbose = false): array
             $results['errors'][] = 'Business reports error: ' . $bie->getMessage();
         }
 
+        // 5.3 Advance Business Intelligence Suite: a part of the one-way copy into the warehouse, then tickets for the AI
+        // to read within the approved amount. It reads WHMCS and writes only the warehouse; without the add-on it does nothing.
+        try {
+            require_once $moduleDir . '/lib/Abis.php';
+            $results['abis'] = \SahdevCloud\Lib\Abis::cron();
+        } catch (\Throwable $abe) {
+            $results['errors'][] = 'Intelligence Suite error: ' . $abe->getMessage();
+        }
+
         // Record successful cron heartbeat
         try {
             \WHMCS\Database\Capsule::table('tblsahdevcli_settings')->where('id', 1)->update([
