@@ -16004,6 +16004,10 @@
             "disposition": "connector",
             "reviewed": "6.9.36: several reads from the read list in one request (Batch::strict); a change can never ride in it. No AI call."
         },
+        "method:AccountGateway::logSeconds": {
+            "disposition": "connector",
+            "reviewed": "2026-12-26: how long the web server's error log read may take when the caller has time to spare. No AI call."
+        },
         "method:AccountOps::prefetch": {
             "disposition": "connector",
             "reviewed": "6.9.36: sends the quick reads of the looks in one request before the first of them. No AI call."

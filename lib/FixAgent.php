@@ -327,7 +327,7 @@ class FixAgent
                 $log = AccountFixes::tail($acct, $dir, 'error_log', $stop, $failed);
                 $log = $log !== '' ? 'Newest lines of ' . $dir . "/error_log:\n" . implode("\n", array_slice(explode("\n", $log), -40))
                     : ($failed ? implode('; ', $failed) : 'No ' . $dir . '/error_log changed in the last day.');
-                $r = AccountGateway::uapi($acct, 'Stats', 'get_site_errors', ['domain' => $site['domain'], 'log' => 'error', 'maxlines' => AccountOps::ERROR_LINES], $stop);
+                $r = AccountGateway::uapi($acct, 'Stats', 'get_site_errors', ['domain' => $site['domain'], 'log' => 'error', 'maxlines' => AccountOps::ERROR_LINES], $stop, AccountGateway::logSeconds($stop));
                 $mine = $r['ok'] ? AccountOps::ofSite($r['data'], array_filter([$site['domain'], (string) ($site['found']['domain']['servername'] ?? '')]))[0] : [];
                 $web = [];
                 foreach (array_slice($mine, 0, 25) as $e) {

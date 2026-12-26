@@ -45,6 +45,12 @@ class AccountGateway
     /** Seconds several reads sent together may take (Batch::strict). A ticket's looks give less when they have less. */
     const BATCH_TIMEOUT = 6;
 
+    /**
+     * Seconds the web server's error log read may take when the caller has that long (logSeconds()). Seen live: it
+     * answered in a second on one day and not within 5 on another, on the same server and account.
+     */
+    const LOG_TIMEOUT = 12;
+
     /** What cPanel said about the last batch it marked as failed, and how many of its reads were still used ('' when it said nothing). For "Try it". */
     public static $batchSaid = '';
 
@@ -731,13 +737,20 @@ class AccountGateway
      *         the key; "denied": WHM answered and refused this call; "cpanel": the function ran and said no (for
      *         example the domain is not on this account); "refused": not on the read list, nothing was sent.
      */
-    public static function uapi(array $acct, string $module, string $func, array $params = [], float $stop = 0): array
+    public static function logSeconds(float $stop): int
+    {
+        // Only a caller with time to spare (a staff page, never a ticket's eight seconds), and three seconds stay for what follows.
+        return $stop - microtime(true) > self::LOG_TIMEOUT + 3 ? self::LOG_TIMEOUT : 0;
+    }
+
+    /** @param int $seconds the most this read may take; 0: CALL_TIMEOUT */
+    public static function uapi(array $acct, string $module, string $func, array $params = [], float $stop = 0, int $seconds = 0): array
     {
         if (!in_array($module . '::' . $func, self::READ_ONLY, true)) {
             return ['ok' => false, 'data' => null, 'error' => 'Not an allowed account read: ' . $module . '::' . $func, 'stage' => 'refused'];
         }
 
-        return self::send($acct, $module, $func, $params, $stop, false);
+        return self::send($acct, $module, $func, $params, $stop, false, $seconds);
     }
 
     /**

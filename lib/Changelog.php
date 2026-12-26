@@ -13,6 +13,9 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.10.101', 'date' => '2026-12-26', 'title' => 'The web server\'s error log gets more time to answer', 'changes' => [
+            ['fixed', 'When Sahdev looks inside a customer\'s hosting account, it also asks the server for the website\'s recent error lines. On some servers that one question got no answer in time, so the error lines were missing from the result. Sahdev now asks for fewer lines, and on the staff pages (Try it on Diagnostic Tools, Site Fixes and the fix chat) it waits longer for the answer. A ticket\'s automatic look keeps its short time limit.'],
+        ]],
         ['version' => '6.10.100', 'date' => '2026-12-26', 'title' => 'Autopilot looks at the picture before it checks the account', 'changes' => [
             ['fixed', 'When a ticket carried a screenshot, Autopilot\'s look into the customer\'s account could not see it. With no website named in the text, it picked one of the customer\'s websites by itself and could report an error that had nothing to do with the ticket; its staff note said it could not see the screenshot. The look now gets the same pictures as the reply, up to 3, and starts at the address or the error they show.'],
             ['improved', 'When the AI model used for the look cannot read pictures, Sahdev Cloud uses the workspace\'s "Reading pictures" model for it. With no such model, the look is told that pictures exist and does not guess what they show.'],

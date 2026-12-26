@@ -151,6 +151,7 @@ namespace {
             return [json_encode(['metadata' => ['result' => 1, 'reason' => 'OK'], 'data' => ['user' => null]]), 200, ''];
         }
         $fn = $q['cpanel_module'] . '::' . $q['cpanel_function'];
+        $world['allowed'][$fn] = S::$giveUpAt - microtime(true); // seconds this request may take
         $ok = static function ($uapi) { return [json_encode(['metadata' => ['result' => 1, 'reason' => 'OK'], 'data' => ['uapi' => $uapi]]), 200, '']; };
         if ($fn === 'Batch::strict') {
             // As cPanel does it: one request, the reads in order, and it stops at the first that fails.
@@ -213,7 +214,14 @@ namespace {
     $out = Ops::bundle('www.Example.com', 1, 'web', microtime(true) + 20);
     expect($tools($out) === ['account_findings', 'account_domain', 'account_site_answer', 'account_htaccess', 'account_php_error_log', 'account_site_errors', 'account_php', 'account_node_apps', 'account_node_log', 'account_quota'], 'The looks of a website question, in order, the quick file reads before the error log: ' . json_encode($tools($out)));
     $asked = array_values(array_filter($calls, static function ($c) { return $c[1] === 'Stats::get_site_errors'; }));
-    expect(count($asked) === 1 && strpos($asked[0][2], 'maxlines=300') !== false, 'The error log is asked for cPanel\'s own number of lines, which a busy server answers in time');
+    expect(count($asked) === 1 && strpos($asked[0][2], 'maxlines=100') !== false, 'The error log is asked for 100 lines: the looks show ten of the last day');
+    // Seen live: the error log read got no answer in 5 seconds. A ticket cannot wait longer; a staff page with 25 seconds can.
+    Ops::bundle('example.com', 1, 'web', microtime(true) + Ops::BUDGET_SECONDS);
+    expect($world['allowed']['Stats::get_site_errors'] <= 5.01, 'In a ticket\'s looks the error log read gets the usual 5 seconds at most: ' . round($world['allowed']['Stats::get_site_errors'], 1));
+    Ops::bundle('example.com', 1, 'web', microtime(true) + 25);
+    expect($world['allowed']['Stats::get_site_errors'] > 11 && $world['allowed']['Stats::get_site_errors'] <= 12.01 && $world['allowed']['DomainInfo::single_domain_data'] <= 5.01,
+        'With 25 seconds the error log read may take 12; every other read keeps 5: ' . json_encode(array_map(static function ($v) { return round($v, 1); }, $world['allowed'])));
+    expect(G::logSeconds(microtime(true) + 14) === 0 && G::logSeconds(microtime(true) + 16) === 12 && G::logSeconds(0) === 0, 'The longer wait needs 15 seconds left, so three stay for what follows');
     expect(!in_array('Fileman::list_files', $functions(), true) && strpos($evidence($out, 'account_site_answer'), 'a page (200)') !== false && strpos($evidence($out, 'account_site_answer'), 'points to this account') !== false,
         'A site that answers is asked once and its folder is not listed: ' . $evidence($out, 'account_site_answer'));
     expect($out['failed'] === [], 'Nothing is left unread, the hidden .htaccess included: ' . json_encode($out['failed']));

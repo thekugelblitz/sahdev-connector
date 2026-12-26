@@ -1417,7 +1417,8 @@ class ServerTelemetryService
         curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
         $limit = $body !== null ? self::CHANGE_TIMEOUT_SEC : self::HTTP_TIMEOUT_SEC;
         $left = self::$giveUpAt !== null ? max(1, (int) ceil(self::$giveUpAt - microtime(true))) : $limit;
-        curl_setopt($ch, CURLOPT_TIMEOUT, min($limit, $left));
+        // A caller that set its own give-up time has chosen the limit (the error log read may wait longer than the usual cap).
+        curl_setopt($ch, CURLOPT_TIMEOUT, self::$giveUpAt !== null ? $left : $limit);
         curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, min(3, $left));
         if ($body !== null) {
             curl_setopt($ch, CURLOPT_POST, true);
