@@ -34,7 +34,7 @@ function sahdevcloud_config()
         // Default language
         'language' => 'english',
         // Version number
-        'version' => '6.10.84',
+        'version' => '6.10.85',
         'fields' => [
             // Settings are handled in a custom admin UI built in sahdevcloud_output,
             // but we can define standard WHMCS module settings here if we want them rendered automatically.
@@ -310,6 +310,7 @@ function sahdevcloud_activate()
                     $table->text('client_chat_welcome_message')->nullable();
                     $table->boolean('client_chat_require_prechat')->default(0);
                     $table->boolean('client_chat_require_auth')->default(0);
+                    $table->string('client_chat_images', 16)->default('clients');
                     $table->integer('client_chat_proactive_delay')->default(15);
                     $table->text('client_chat_proactive_message')->nullable();
                     $table->boolean('client_chat_kb_enabled')->default(1);
@@ -1361,7 +1362,7 @@ function sahdevcloud_clientarea($vars)
         'client_chat_get_history', 'client_chat_load_session', 'client_chat_new_session',
         'client_chat_poll', 'client_chat_feedback', 'visitor_heartbeat',
         'client_chat_kb_search', 'client_chat_typing', 'client_chat_summon',
-        'client_chat_rate_message'
+        'client_chat_rate_message', 'client_chat_image'
     ];
 
     $isMobileAction = (strpos($action, 'mobile_') === 0)

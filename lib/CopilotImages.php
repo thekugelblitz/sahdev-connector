@@ -88,11 +88,11 @@ final class CopilotImages
      * @param array $rows the thread's message rows, oldest first
      * @return array message id => list of data: URLs
      */
-    public static function forModel(string $sessionUuid, array $rows): array
+    public static function forModel(string $sessionUuid, array $rows, ?string $key = null): array
     {
         $out = [];
         $budget = self::SEND_BUDGET;
-        $key = self::key($sessionUuid);
+        $key = $key ?? self::key($sessionUuid); // 6.10.85: live chat keeps its pictures in its own folder (ChatImages)
         foreach (array_slice(array_reverse($rows), 0, self::NEWEST_MESSAGES) as $r) {
             if (($r->sender_type ?? '') !== 'user' || empty($r->images_json)) {
                 continue;

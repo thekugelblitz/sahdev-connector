@@ -13,6 +13,14 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.10.85', 'date' => '2026-12-26', 'title' => 'Pictures in the website live chat', 'changes' => [
+            ['new', 'Visitors can send a picture in the website live chat: a screenshot of an error or a photo. A new "Add a picture" button sits beside the text box in every chat style; pictures can also be pasted or dropped. Up to 3 pictures go with one message. A message can be a picture alone.'],
+            ['new', 'The AI assistant in the live chat reads the picture and answers from what it shows. A picture is never taken as an instruction, only as something to look at.'],
+            ['new', 'Staff see the pictures in the Live Chat console and in the saved chat, and can send a picture back to the visitor with "Add a picture" under the reply box.'],
+            ['new', 'A new setting on Sahdev Cloud, Live chat settings > "Who may send a picture": signed-in customers only (the start value), every visitor, or off. Off also stops staff from sending pictures.'],
+            ['improved', 'Every picture is checked to be a real picture, drawn again and made smaller before anyone sees it. A visitor sees only the pictures of their own chat, and a deleted message no longer shows its picture. There is a limit per chat and per day.'],
+            ['improved', 'The staff phone app shows "Picture attached." for such a message for now; open the Live Chat console to see the picture.'],
+        ]],
         ['version' => '6.10.84', 'date' => '2026-12-26', 'title' => 'Log times in Sahdev Cloud are right', 'changes' => [
             ['fixed', 'Logs that your WHMCS sends to Sahdev Cloud carried a time without a time zone, so the portal showed them shifted by your distance from world time (5.5 hours late for India). Each time now goes out with your time zone. Logs sent before this update keep their old, shifted time.'],
         ]],

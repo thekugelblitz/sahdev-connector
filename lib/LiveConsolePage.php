@@ -92,10 +92,12 @@ class LiveConsolePage
             <button type="button" class="btn btn-primary btn-sm sdv-lc-jump" id="sdv-lc-jump" hidden>New messages</button>
             <form class="sdv-lc-composer" id="sdv-lc-composer" hidden>
                 <div class="sdv-lc-popup" id="sdv-lc-popup" role="listbox" aria-label="Canned responses" hidden></div>
+                <div id="sdv-lc-pics" hidden></div>
                 <label class="sr-only" for="sdv-lc-input">Reply as <?php echo self::esc($adminName); ?></label>
                 <textarea id="sdv-lc-input" class="form-control" rows="3" maxlength="20000" placeholder="Reply as <?php echo self::esc($adminName); ?>. Type / for canned responses." aria-controls="sdv-lc-popup"></textarea>
                 <div class="sdv-lc-row">
                     <button type="button" class="btn btn-default btn-sm" id="sdv-lc-canned"><i class="fas fa-bolt" aria-hidden="true"></i> Canned responses</button>
+                    <?php if (ChatImages::staffMay()) { // 6.10.85: a picture for the visitor ?><button type="button" class="btn btn-default btn-sm" id="sdv-lc-attach"><i class="fas fa-image" aria-hidden="true"></i> Add a picture</button><?php } ?>
                     <button type="button" class="btn btn-default btn-sm" id="sdv-lc-suggest"><i class="fas fa-magic" aria-hidden="true"></i> <span>Draft with AI</span></button>
                     <span class="sdv-lc-hint" id="sdv-lc-hint"></span>
                     <button type="submit" class="btn btn-primary" id="sdv-lc-send">Send</button>
@@ -171,6 +173,7 @@ class LiveConsolePage
 </div>
 <?php echo AdminTheme::notifyAssets(); ?>
 <script>window.sahdevDraftAdmin=<?php echo (int) $adminId; ?>;<?php echo file_get_contents($ui . 'draft-keeper.js'); ?></script>
+<script><?php echo file_get_contents($ui . 'chat-pictures.js'); ?></script>
 <script><?php echo file_get_contents($ui . 'live-console.js'); ?></script>
         <?php
 

@@ -4123,8 +4123,16 @@ function sahdevcloud_render_client_livechat_widget(array $vars): string
             ? htmlspecialchars(trim($settings->client_chat_logo), ENT_QUOTES, 'UTF-8')
             : '';
         $kbEnabled = isset($settings->client_chat_kb_enabled) ? (bool)$settings->client_chat_kb_enabled : true;
+        // 6.10.85: "Add a picture", only where the visitor may send one (ChatImages::visitorMay; the server checks again
+        // on every message). shortcut: on another website (embed) the button shows only for "every visitor", because a
+        // browser rarely sends the WHMCS sign-in there; show it to signed-in customers too when embeds can prove them.
+        $attachHtml = \SahdevCloud\Lib\ChatImages::visitorMay(empty($vars['is_embed']) ? $clientId : 0)
+            ? '<button type="button" id="sdv-cl-attach" title="Add a picture" aria-label="Add a picture"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="pointer-events:none;"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="M21 16l-5-5-8 9"/></svg></button>'
+            : '';
+        // Shows pictures in messages too (staff may send one to any visitor), so it is always part of the widget.
+        $picsJs = (string) @file_get_contents(__DIR__ . '/ui/chat-pictures.js');
         $maxMsgChars = isset($settings->client_chat_max_msg_chars) ? (int)$settings->client_chat_max_msg_chars : 1000;
-        $maxSessionChars = isset($settings->client_chat_max_session_chars) ? (int)$settings->client_chat_max_session_chars : 30000;
+        $maxSessionChars =isset($settings->client_chat_max_session_chars) ? (int)$settings->client_chat_max_session_chars : 30000;
         $csatEnabled = !isset($settings->client_chat_csat_enabled) || !empty($settings->client_chat_csat_enabled);
         $soundEnabled = !isset($settings->client_chat_sound_enabled) || !empty($settings->client_chat_sound_enabled);
         $poweredByShow = !isset($settings->client_chat_powered_by_show) || !empty($settings->client_chat_powered_by_show);
@@ -5703,6 +5711,27 @@ DISC;
     flex-shrink: 0 !important;
 }
 #sdv-cl-send:hover { opacity: 0.92; transform: scale(1.05); }
+/* 6.10.85: "Add a picture". The script gives it the text box's own colours, so it reads well in every style. */
+#sdv-cl-attach {
+    width: 38px !important;
+    height: 38px !important;
+    min-width: 38px !important;
+    min-height: 38px !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    border: 1px solid #cbd5e1;
+    border-radius: 50% !important;
+    background: #ffffff;
+    color: #1e293b;
+    box-shadow: none !important;
+    cursor: pointer !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    flex-shrink: 0 !important;
+}
+#sdv-cl-attach:hover { opacity: 0.85; }
+#sdv-cl-attach:focus-visible { outline: 2px solid var(--sdv-brand, #0d6efd) !important; outline-offset: 2px; }
 .sdv-cl-branding {
     font-size: 10px;
     color: #94a3b8;
@@ -9233,7 +9262,9 @@ DISC;
                 <button type="button" class="sdv-cl-readonly-dl" onclick="window.sdvcExportTranscript&&window.sdvcExportTranscript();"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none;"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>Download</button>
                 <button type="button" class="sdv-cl-readonly-new" onclick="window.sdvcStartNewChat&&window.sdvcStartNewChat();"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none;"><path d="M12 5v14M5 12h14"/></svg>Start new chat</button>
             </div>
+            <div id="sdv-cl-pics" hidden style="display:none;"></div>
             <div class="sdv-cl-input-row">
+                {$attachHtml}
                 <input type="text" id="sdv-cl-input" placeholder="Type your question here..." autocomplete="off" {$maxMsgAttr} onkeydown="if(event.key==='Enter'){event.preventDefault();window.sdvcSendMessage&&window.sdvcSendMessage();}" />
                 <button type="button" id="sdv-cl-send" title="Send message" aria-label="Send message" onmousedown="event.preventDefault();" onclick="window.sdvcSendMessage&&window.sdvcSendMessage();">
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" style="pointer-events:none;"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
@@ -11426,6 +11457,41 @@ DISC;
         }
     }
 
+    // 6.10.85: pictures in the chat (ui/chat-pictures.js). The server decides who may send one and checks each.
+    {$picsJs}
+    var sdvPicker = null;
+    function sdvLoadPicture(id, done) {
+        // By POST: the visitor token must not travel in an address. The answer is the picture itself.
+        var form = new FormData();
+        form.append('action', 'client_chat_image');
+        form.append('visitor_token', visitorToken);
+        form.append('session_uuid', sessionUuid || '');
+        form.append('i', id);
+        fetch(uniqueEndpoints[0], { method: 'POST', body: form, credentials: 'include' }).then(function(r) {
+            return r.ok && /^image\//.test(r.headers.get('Content-Type') || '') ? r.blob() : null;
+        }).then(function(blob) {
+            done(blob ? URL.createObjectURL(blob) : null);
+        }).catch(function() { done(null); });
+    }
+    function sdvShowPictures(list) {
+        if (!window.SahdevChatPictures) return;
+        (list || []).forEach(function(m) {
+            if (!m || !m.images || !m.images.length || m.is_deleted) return;
+            window.SahdevChatPictures.show(document.getElementById('sdv-msg-' + m.id), m.images, sdvLoadPicture);
+        });
+    }
+    function sdvSetupPictures() {
+        var btn = document.getElementById('sdv-cl-attach'), box = document.getElementById('sdv-cl-input'), tray = document.getElementById('sdv-cl-pics');
+        if (!btn || !box || !tray || sdvPicker || !window.SahdevChatPictures) return;
+        sdvPicker = window.SahdevChatPictures.picker({ button: btn, input: box, tray: tray, drop: document.getElementById('sdv-client-chat-window') || tray });
+        try {
+            var cs = window.getComputedStyle(box);
+            btn.style.background = cs.backgroundColor;
+            btn.style.color = cs.color;
+            btn.style.borderColor = cs.borderTopColor;
+        } catch (e) {}
+    }
+
     function renderSingleMessage(m) {
         if (!m) return;
         var textContent = (typeof m.message_text === 'string') ? m.message_text.trim() : '';
@@ -11609,6 +11675,7 @@ DISC;
     window.sdvcInitChat = function() {
         if (isInitialized) return;
         isInitialized = true;
+        sdvSetupPictures();
 
         var savedUuid = sdvSafeGet(activeSessionKey, '');
         var form = new FormData();
@@ -11655,6 +11722,7 @@ DISC;
                         data.messages.forEach(function(m) {
                             renderSingleMessage(m);
                         });
+                        sdvShowPictures(data.messages);
                     }
                 }
 
@@ -11718,10 +11786,13 @@ DISC;
         var sendBtn = document.getElementById('sdv-cl-send');
         if (!inputEl) return;
         var text = (inputEl.value || '').trim();
+        // 6.10.85: a message may be pictures only; the server stores the same words for it.
+        var hasPics = !!(sdvPicker && sdvPicker.count());
+        if (!text && hasPics) text = 'Picture attached.';
         if (!text) return;
 
         var now = Date.now();
-        if (text === lastSentMessageText && (now - lastSentMessageTime) < 1200) {
+        if (!hasPics && text === lastSentMessageText && (now - lastSentMessageTime) < 1200) {
             return;
         }
 
@@ -11749,6 +11820,8 @@ DISC;
         var clientDisplayName = sdvGetClientDisplayName();
         var userHtml = sdvFormatMsgWithBadge('user', textToSend, clientDisplayName, false);
         var userMsgEl = appendClMsg('user', userHtml, true, null, null, Date.now(), clientDisplayName);
+        var pics = hasPics ? sdvPicker.take() : [];
+        if (pics.length && userMsgEl) window.SahdevChatPictures.show(userMsgEl, pics, sdvLoadPicture);
         inputEl.value = '';
         sdvUpdateCharCounter();
         window.sdvcCloseAllActiveMsgs && window.sdvcCloseAllActiveMsgs();
@@ -11787,9 +11860,16 @@ DISC;
         form.append('visitor_token', visitorToken);
         if (sessionUuid) form.append('session_uuid', sessionUuid);
         form.append('message', textToSend);
+        if (pics.length) form.append('images', JSON.stringify(pics));
 
         postAjaxWithFallback(form, function(err, data) {
             isSendingMessage = false;
+            // Not sent: the pictures go back under the text box with the reason, and leave the unsent bubble.
+            if (pics.length && (err || !(data.status === 'success' || data.success))) {
+                sdvPicker.back(pics, err ? 'The pictures were not sent. Please try again.' : (data.error || data.message || 'The pictures were not sent.'));
+                var unsent = userMsgEl && userMsgEl.querySelector('.sdv-chat-pics');
+                if (unsent) unsent.parentNode.removeChild(unsent);
+            }
             if (sendBtn) sendBtn.style.opacity = '1';
             try { inputEl.focus(); } catch(e) {}
 
@@ -12022,6 +12102,7 @@ DISC;
                 var shouldScroll = false;
                 var shouldPlayChime = false;
                 sdvLastChatActivity = Date.now();
+                setTimeout(function() { sdvShowPictures(res.messages); }, 0); // after these messages are drawn
                 res.messages.forEach(function(m) {
                     if (m.id > highestMsgId) highestMsgId = m.id;
                     var exists = document.getElementById('sdv-msg-' + m.id);
@@ -12352,6 +12433,7 @@ DISC;
                     data.messages.forEach(function(m) {
                         renderSingleMessage(m);
                     });
+                    sdvShowPictures(data.messages);
                 } else {
                     appendClMsg('bot', 'No messages recorded in this conversation yet.', false);
                 }

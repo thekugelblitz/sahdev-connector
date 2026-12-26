@@ -495,20 +495,20 @@ class ChatService
     /**
      * Handle incoming visitor message in Client Live Chat.
      */
-    public static function handleClientMessage(string $visitorToken, string $messageText, ?int $clientId = null, ?string $sessionUuid = null, string $requestId = ''): array
+    public static function handleClientMessage(string $visitorToken, string $messageText, ?int $clientId = null, ?string $sessionUuid = null, string $requestId = '', array $images = []): array
     {
         $key = 'chat-turn:' . hash('sha256', ($sessionUuid ?: $visitorToken) . ':' . (int) $clientId);
         if (!DiagnosticLock::acquire($key)) return ['success' => false, 'error' => 'A reply is already being prepared. Please wait before retrying.'];
         try {
             $turnKey = preg_match('/^[a-zA-Z0-9_-]{16,80}$/D', $requestId) ? hash('sha256', $key . ':' . $visitorToken . ':' . $requestId) : '';
-            $bodyHash = hash('sha256', $messageText);
+            $bodyHash = hash('sha256', $messageText . ($images ? json_encode($images) : ''));
             if ($turnKey !== '') {
                 try {
                     $saved = DiagnosticWorkflow::getTurn($turnKey);
                     if ($saved) return ($saved['body_hash'] ?? '') === $bodyHash ? $saved['response'] : ['success'=>false,'error'=>'Message identifier was already used for different text.'];
                 } catch (\Throwable $e) { /* Older installations retain message-level deduplication. */ }
             }
-            $response = self::processClientMessage($visitorToken, $messageText, $clientId, $sessionUuid);
+            $response = self::processClientMessage($visitorToken, $messageText, $clientId, $sessionUuid, $images);
             if ($turnKey !== '' && !empty($response['success'])) {
                 try { DiagnosticWorkflow::saveTurn($turnKey, ['body_hash'=>$bodyHash,'response'=>$response]); } catch (\Throwable $e) { ModuleLogger::warning('client_chat', 'Unable to persist message replay record.'); }
             }
@@ -517,7 +517,7 @@ class ChatService
         finally { DiagnosticLock::release($key); }
     }
 
-    private static function processClientMessage(string $visitorToken, string $messageText, ?int $clientId = null, ?string $sessionUuid = null): array
+    private static function processClientMessage(string $visitorToken, string $messageText, ?int $clientId = null, ?string $sessionUuid = null, array $images = []): array
     {
         self::ensureUtf8mb4Connection();
 
@@ -697,7 +697,13 @@ class ChatService
 
         // 1. Record visitor message (with idempotency guard against rapid duplicate submissions)
         $cleanStorageText = self::safeStorageText($messageText);
-        $recentDuplicate = Capsule::table('tblsahdevcli_chat_messages')
+        // 6.10.85: the visitor's pictures are checked, drawn again and kept before the message is recorded. A message
+        // with pictures is never a duplicate of another: two of them may carry the same text.
+        $pics = ChatImages::accept($session, $images, false, $clientId);
+        if (!$pics['ok']) {
+            return ['success' => false, 'error' => $pics['error']];
+        }
+        $recentDuplicate = $pics['images'] ? null : Capsule::table('tblsahdevcli_chat_messages')
             ->where('session_id', $sessionId)
             ->where('sender_type', 'user')
             ->where('message_text', $cleanStorageText)
@@ -717,7 +723,7 @@ class ChatService
                 'sender_name'  => $senderName,
                 'message_text' => $cleanStorageText,
                 'created_at'   => Carbon::now(),
-            ]);
+            ] + ($pics['images'] ? ['images_json' => json_encode($pics['images'])] : []));
         }
 
         Capsule::table('tblsahdevcli_chat_sessions')->where('id', $sessionId)->update([
@@ -1365,7 +1371,8 @@ class ChatService
         $rowsArr = $rows->values()->all();
         $total = count($rowsArr);
         // 6.10.80: a staff member's screenshots go along with their newest Copilot messages (text and picture parts).
-        $pictures = $accessFingerprint !== null ? CopilotImages::forModel((string) $session->session_uuid, $rowsArr) : [];
+        // 6.10.85: in a live chat the visitor's pictures go along the same way (staff pictures stay text for the AI).
+        $pictures = $accessFingerprint !== null ? CopilotImages::forModel((string) $session->session_uuid, $rowsArr) : ChatImages::forModel((string) $session->session_uuid, $rowsArr);
 
         foreach ($rowsArr as $idx => $r) {
             $role = ($r->sender_type === 'user') ? 'user' : 'assistant';
@@ -1375,11 +1382,11 @@ class ChatService
             if (empty($decodedText)) {
                 continue;
             }
-            if ($role === 'user' && $accessFingerprint !== null && !empty($r->images_json)) {
+            if ($role === 'user' && !empty($r->images_json)) {
                 $parts = [];
                 foreach ($pictures[(int) $r->id] ?? [] as $url) $parts[] = ['type' => 'image_url', 'image_url' => ['url' => $url]];
                 $left = count((array) json_decode((string) $r->images_json, true)) - count($parts);
-                if ($left > 0) $decodedText .= "\n[" . $left . ' screenshot(s) were attached here, not sent again.]';
+                if ($left > 0) $decodedText .= "\n[" . $left . ($accessFingerprint !== null ? ' screenshot(s)' : ' picture(s)') . ' were attached here, not sent again.]';
                 if ($parts) {
                     $out[] = ['role' => 'user', 'content' => array_merge([['type' => 'text', 'text' => $decodedText]], $parts)];
                     continue;
@@ -2402,6 +2409,7 @@ class ChatService
                 'sender_name'  => $senderName,
                 'sender_photo' => ChatAgentProfile::httpsUrl($m->sender_photo ?? ''),
                 'message_text' => $msgText,
+                'images'       => ChatImages::ids($m),
                 'action_card'  => !empty($m->action_card_json) ? json_decode($m->action_card_json, true) : null,
                 'rating'       => isset($m->rating) ? (int) $m->rating : null,
                 'is_edited'    => !empty($m->is_edited),
@@ -3265,7 +3273,7 @@ class ChatService
     /**
      * Send a live staff message from an admin operator with shortcut auto-expansion and multi-agent support.
      */
-    public static function recordStaffMessage(string $sessionUuid, int $adminId, string $messageText, ?string $actorName = null, ?string $joinAs = null, ?string $actorAvatar = null): array
+    public static function recordStaffMessage(string $sessionUuid, int $adminId, string $messageText, ?string $actorName = null, ?string $joinAs = null, ?string $actorAvatar = null, array $images = []): array
     {
         try {
             $session = Capsule::table('tblsahdevcli_chat_sessions')->where('session_uuid', $sessionUuid)->first();
@@ -3286,7 +3294,12 @@ class ChatService
             $cleanText = self::expandCannedShortcut($cleanText);
 
             $storageText = self::safeStorageText($cleanText);
-            $recentStaffDuplicate = Capsule::table('tblsahdevcli_chat_messages')
+            // 6.10.85: pictures staff send to the visitor, checked and drawn again like the visitor's.
+            $pics = ChatImages::accept($session, $images, true);
+            if (!$pics['ok']) {
+                return ['success' => false, 'error' => $pics['error']];
+            }
+            $recentStaffDuplicate = $pics['images'] ? null : Capsule::table('tblsahdevcli_chat_messages')
                 ->where('session_id', $session->id)
                 ->where('sender_type', 'staff')
                 ->where('message_text', $storageText)
@@ -3304,7 +3317,7 @@ class ChatService
                     'sender_name'  => $adminName,
                     'message_text' => $storageText,
                     'created_at'   => Carbon::now(),
-                ], $who['photo']));
+                ] + ($pics['images'] ? ['images_json' => json_encode($pics['images'])] : []), $who['photo']));
                 BotLinks::pushChat($session, $cleanText, $adminName);
             }
 
@@ -3953,6 +3966,7 @@ class ChatService
                         'sender_id'   => $senderId,
                         'sender_name' => $senderName,
                         'text'        => self::safeDisplayText((string)$m->message_text),
+                        'images'      => ChatImages::ids($m),
                         'created_at'  => Carbon::parse($m->created_at)->format('g:i A'),
                         'raw_created_at' => $m->created_at,
                         'is_edited'   => !empty($m->is_edited),
