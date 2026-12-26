@@ -31,10 +31,11 @@ class AccountOps
     const EVIDENCE_CHARS = 3000;
 
     /**
-     * Error lines asked of the panel: cPanel's own number. 500 was tried so that the account's other sites would not
-     * crowd this one out; on a live LiteSpeed server that read then took over 5 seconds and got no answer.
+     * Error lines asked of the panel. 500 got no answer in 5 seconds on a live LiteSpeed server, 300 (cPanel's own
+     * number) answered that day and got none later, when the site had few fresh errors. The looks show ten distinct
+     * lines of the last day, so 100 is enough. Not proven live: that fewer lines make the read quicker.
      */
-    const ERROR_LINES = 300;
+    const ERROR_LINES = 100;
 
     /**
      * Looks per diagnostic category: the time budget may end the list early. The quick file reads come before the
@@ -209,7 +210,7 @@ class AccountOps
      * One read; null when it failed, was refused, or there is no time left. One read without an answer is a slow
      * function, not a dead server (seen live: the error log read, while every other read answered); the second ends the looks.
      */
-    private static function read(array &$ctx, string $module, string $func, array $params = [])
+    private static function read(array &$ctx, string $module, string $func, array $params = [], int $seconds = 0)
     {
         if (!isset($ctx['pre'])) self::prefetch($ctx);
         $key = $module . '::' . $func . '|' . json_encode($params);
@@ -221,7 +222,7 @@ class AccountOps
 
             return null;
         } else {
-            $r = AccountGateway::uapi($ctx['acct'], $module, $func, $params, $ctx['stop']);
+            $r = AccountGateway::uapi($ctx['acct'], $module, $func, $params, $ctx['stop'], $seconds);
         }
         $ctx['calls']++;
         if (!$r['ok']) {
@@ -413,7 +414,7 @@ class AccountOps
 
     private static function siteErrors(array &$ctx): void
     {
-        $data = self::read($ctx, 'Stats', 'get_site_errors', ['domain' => $ctx['host'], 'log' => 'error', 'maxlines' => self::ERROR_LINES]);
+        $data = self::read($ctx, 'Stats', 'get_site_errors', ['domain' => $ctx['host'], 'log' => 'error', 'maxlines' => self::ERROR_LINES], AccountGateway::logSeconds($ctx['stop']));
         if (!is_array($data)) return;
         list($entries, $others) = self::ofSite($data, [$ctx['host'], $ctx['vhost']]);
         $rows = [];

@@ -321,8 +321,8 @@ class AccountFixes
         }
         $stop = microtime(true) + self::SURVEY_SECONDS;
         $failed = [];
-        $read = static function (string $module, string $func, array $params = []) use ($acct, $stop, &$failed) {
-            $r = AccountGateway::uapi($acct, $module, $func, $params, $stop);
+        $read = static function (string $module, string $func, array $params = [], int $seconds = 0) use ($acct, $stop, &$failed) {
+            $r = AccountGateway::uapi($acct, $module, $func, $params, $stop, $seconds);
             if (!$r['ok']) {
                 $failed[] = $module . '::' . $func . ': ' . $r['error'];
             }
@@ -408,7 +408,7 @@ class AccountFixes
         }
         if ($for === '') {
             // Only this site's lines: an error of another site of the account must not become an offer here.
-            $lines = AccountOps::ofSite($read('Stats', 'get_site_errors', ['domain' => $host, 'log' => 'error', 'maxlines' => AccountOps::ERROR_LINES]), [$host, (string) ($d['servername'] ?? '')]);
+            $lines = AccountOps::ofSite($read('Stats', 'get_site_errors', ['domain' => $host, 'log' => 'error', 'maxlines' => AccountOps::ERROR_LINES], AccountGateway::logSeconds($stop)), [$host, (string) ($d['servername'] ?? '')]);
             // 6.9.60: the site's own error_log too (PHP writes there on many servers), newest first like the web server's lines.
             $log = $docroot !== '' && strpos($docroot . '/', $home . '/') === 0 ? self::tail($acct, $docroot, 'error_log', $stop, $failed) : '';
             $recent = array_reverse(array_values(array_filter(preg_split('/\r?\n/', $log), 'strlen')));
