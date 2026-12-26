@@ -136,6 +136,7 @@ $fix = [
     'firebase_gateway_url' => ['label' => 'Push relay gateway URL (optional)'],
     'firebase_notify_system_alerts' => ['label' => 'Critical system notices'],
     'temperature' => ['step' => 0.05, 'min' => 0, 'max' => 1],
+    'max_messages' => ['help' => 'How many of a ticket\'s messages the AI reads: the first message plus the newest replies. Default: 10.', 'min' => 1, 'max' => 100],
     'primary_provider_id' => ['label' => 'Support ticket AI provider'],
     'copilot_primary_provider_id' => ['label' => 'Admin Ops Copilot provider', 'help' => 'None uses the ticket AI provider.'],
     'fallback_provider_id' => ['label' => 'Ticket fallback provider'],

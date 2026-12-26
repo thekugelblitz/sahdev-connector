@@ -38,7 +38,8 @@ class TicketDataExtractor
         try {
             $settings = Capsule::table('tblsahdevcli_settings')->select('max_messages', 'max_attachment_chars', 'max_images')->first();
             if ($settings) {
-                $this->maxMessages = (int) ($settings->max_messages ?? 10);
+                // At least 1 (the ticket's first message): 0 or less made the reply query below unlimited.
+                $this->maxMessages = max(1, (int) ($settings->max_messages ?? 10));
                 $this->maxAttachmentChars = (int) ($settings->max_attachment_chars ?? 5000);
                 $this->maxImages = (int) ($settings->max_images ?? 3);
             }
