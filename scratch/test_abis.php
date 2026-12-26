@@ -230,7 +230,19 @@ namespace {
         'a comma join' => 'SELECT * FROM tickets, clients',
         'an open quote' => "SELECT * FROM tickets WHERE title = 'x",
         'no SELECT' => 'SHOW TABLES',
+        'the text of tickets' => 'SELECT t.message FROM tickets t',
+        'the text of replies, in a condition' => "SELECT COUNT(*) AS n FROM replies r WHERE r.message LIKE '%password%'",
+        'staff notes on tickets' => 'SELECT COUNT(*) AS n FROM notes n',
+        'the activity log' => 'SELECT a.description FROM activity a',
+        'a function that changes the session' => 'SELECT LAST_INSERT_ID(5) FROM tickets t',
+        'a function that tells about the server' => 'SELECT UUID_SHORT() FROM tickets t',
+        'a function that waits' => "SELECT WAIT_FOR_EXECUTED_GTID_SET('x', 3600) FROM tickets t",
+        'a join by another word' => 'SELECT * FROM tickets t STRAIGHT_JOIN clients c ON c.id = t.userid',
+        'a query that feeds itself' => 'WITH RECURSIVE n AS (SELECT 1 AS i UNION ALL SELECT i + 1 FROM n) SELECT COUNT(*) FROM n',
     ];
+    check(AbisGuard::check("SELECT SUBSTR(t.date, 1, 7) AS month, COUNT(*) AS tickets, ROUND(AVG(IF(t.status = 'Closed', 1, 0)) * 100) AS closed_percent FROM tickets t WHERE t.status IN ('Open', 'Closed') AND EXISTS (SELECT 1 FROM clients c WHERE c.id = t.userid) GROUP BY SUBSTR(t.date, 1, 7)")['ok'], 'the usual functions and keywords pass');
+    check(strpos(AbisAsk::schema(), 'message') === false && strpos(AbisAsk::schema(), 'notes(') === false && strpos(AbisAsk::schema(), 'tickets(id') !== false, 'the AI is not offered the text of tickets or the staff notes');
+    check(!in_array('username', AbisCopy::columns('services'), true), 'the login name of a hosting account is not copied');
     foreach ($bad as $label => $sql) {
         check(!AbisGuard::check($sql)['ok'], 'refused: ' . $label);
     }
@@ -373,6 +385,23 @@ namespace {
         $q = AbisGuard::check('SELECT COUNT(*) AS n FROM tickets');
         check($q['ok'] && strpos($q['sql'], '`' . $own . '`.`tickets`') !== false && AbisGuard::run($q['sql'])['rows'][0][0] === 3, 'a checked query reads the other database');
         check(!AbisGuard::check('SELECT * FROM ' . $other . '.clients')['ok'] && !AbisGuard::check('SELECT * FROM tickets t JOIN clients c ON c.id = t.userid JOIN ' . $other . '.clients x ON x.id = c.id')['ok'], 'a query cannot name a table in another database');
+        $with = AbisGuard::check('WITH m AS (SELECT t.userid FROM tickets t) SELECT COUNT(*) AS n FROM m');
+        check($with['ok'] && AbisGuard::run($with['sql'])['rows'][0][0] === 3, 'a query that starts with WITH runs under the time limit too');
+        $slow = AbisGuard::check('WITH a AS (SELECT t.id FROM tickets t UNION ALL SELECT r.id FROM replies r UNION ALL SELECT c.id FROM clients c UNION ALL SELECT i.id FROM invoices i) SELECT COUNT(*) AS n FROM a JOIN a b JOIN a c JOIN a d JOIN a e JOIN a f JOIN a g JOIN a h JOIN a i JOIN a j JOIN a k');
+        $began = microtime(true);
+        try {
+            AbisGuard::run($slow['sql']);
+            $stopped = false;
+        } catch (\Throwable $e) {
+            $stopped = true;
+        }
+        check($slow['ok'] && $stopped && microtime(true) - $began < AbisGuard::SECONDS + 6, 'a query that would run for hours is stopped by the server at the time limit');
+        check(AbisGuard::check('SELECT COUNT(*) AS n FROM tickets t WHERE t.status = "Closed"')['ok'], 'double quotes are a text on a server in the usual mode');
+        $mode = (string) $db->selectOne('SELECT @@SESSION.sql_mode AS m')->m;
+        $db->statement("SET SESSION sql_mode = CONCAT(@@SESSION.sql_mode, ',ANSI_QUOTES')");
+        check(!AbisGuard::check('SELECT * FROM ("tbladmins")')['ok'] && !AbisGuard::check('SELECT * FROM ("mysql"."user")')['ok'] && !AbisGuard::check('SELECT COUNT(*) AS n FROM tickets t WHERE t.status = "Closed"')['ok']
+            && AbisGuard::check("SELECT COUNT(*) AS n FROM tickets t WHERE t.status = 'Closed'")['ok'], 'on a server that reads double quotes as a name, a query with double quotes is refused');
+        $db->statement('SET SESSION sql_mode = ?', [$mode]);
         try {
             $db->statement('START TRANSACTION READ ONLY');
             $db->statement('DELETE FROM `' . $own . '`.`tickets`');

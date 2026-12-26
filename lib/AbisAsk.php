@@ -32,6 +32,8 @@ final class AbisAsk
     /** What the column names do not say. Sent with the table list. */
     const NOTES = [
         'Dates are text like 2026-03-31 or 2026-03-31 14:05:00. For a month use SUBSTR(col, 1, 7). Do not use EXTRACT or DATE_FORMAT.',
+        'Write text values in single quotes. Use only common functions: COUNT, SUM, AVG, MIN, MAX, ROUND, COALESCE, IF, CONCAT, SUBSTR, DATE, DATEDIFF, DATE_SUB, NOW.',
+        'The text of tickets and replies is not in these tables. A question about what tickets say is answered from cards, not by a query.',
         'clients.status: Active, Inactive, Closed. clients.currency = currencies.id.',
         'services.domainstatus: Pending, Active, Suspended, Terminated, Cancelled, Fraud, Completed. services.packageid = products.id. services.userid = clients.id.',
         'services.amount is the recurring amount per services.billingcycle (Monthly, Quarterly, Semi-Annually, Annually, Biennially, Triennially, One Time, Free Account).',
@@ -57,7 +59,7 @@ final class AbisAsk
     {
         $lines = [];
         foreach (array_keys(AbisGuard::tables()) as $name) {
-            $columns = $name === 'cards' ? ['id', 'day', 'did', 'topic', 'problem', 'cause', 'fix', 'mood', 'solved', 'state'] : AbisCopy::columns($name);
+            $columns = $name === 'cards' ? ['id', 'day', 'did', 'topic', 'problem', 'cause', 'fix', 'mood', 'solved', 'state'] : array_values(array_diff(AbisCopy::columns($name), AbisGuard::HIDDEN_COLUMNS));
             $lines[] = $name . '(' . implode(', ', $columns) . ')';
         }
 

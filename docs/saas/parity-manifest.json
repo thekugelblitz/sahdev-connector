@@ -20763,6 +20763,10 @@
         "table:tblsahdevcli_abis_kv": {
             "disposition": "connector",
             "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). Shared core: the control table tblsahdevcli_abis_kv, settings, where the warehouse lives, the add-on switch and the cron entry."
+        },
+        "method:AbisGuard::ansiQuotes": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). The guard on AI-written queries: one SELECT on warehouse tables only, no WHMCS table, no other database, row and time limits, run in a read-only transaction."
         }
     }
 }
