@@ -302,6 +302,7 @@ namespace {
     check($rows[$incId]['lead_name'] === 'Asha R' && !$rows[$incId]['can_join'] && $rows[$fresh]['can_join'] && !$rows[$poss]['can_join'], 'rows say who leads and when "I\'m on it" fits: ' . json_encode($rows[$incId]));
     check($rows[$poss]['label'] === 'Needs review' && $rows[$incId]['color'] === Page::TONES[$rows[$incId]['label']][0] && strpos($rows[$incId]['link'], 'incident=' . $incId) !== false, 'rows carry the label, its colour and the link');
     check($s['counts']['possible'] === 1 && $s['counts']['needs_you'] === count($s['needs_you']) && $s['counts']['warnings'] >= 1, 'counts match the lists: ' . json_encode($s['counts']));
+    check(($s['counts']['unwatched'] ?? null) === 0, 'the feed carries the not-watched count for the app (0 here: no server gave nothing to read)');
     $mem = array_values(array_filter($s['warnings'], function ($w) { return $w['check'] === 'Memory'; }));
     check($mem && $mem[0]['value'] === '96%' && $mem[0]['server_id'] === 9 && $mem[0]['level'] === 'warning', 'warnings list the check, its reading and level: ' . json_encode($s['warnings']));
     $none = Feed::summary(4);

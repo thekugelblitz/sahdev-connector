@@ -13,6 +13,9 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.10.89', 'date' => '2026-12-26', 'title' => 'The staff app no longer says "All clear" over a server that is not watched', 'changes' => [
+            ['fixed', 'The staff app said "All clear" while Sahdev could not read one of your servers. With app 2.2.43, the incident card (widget) on the home screen of the phone turns yellow and says how many servers are not watched, and the Incidents screen says the same and points you to its Servers tab.'],
+        ]],
         ['version' => '6.10.88', 'date' => '2026-12-26', 'title' => 'Pictures in the website live chat', 'changes' => [
             ['new', 'Visitors can send a picture in the website live chat: a screenshot of an error or a photo. A new "Add a picture" button sits beside the text box in every chat style; pictures can also be pasted or dropped. Up to 3 pictures go with one message. A message can be a picture alone.'],
             ['new', 'The AI assistant in the live chat reads the picture and answers from what it shows. A picture is never taken as an instruction, only as something to look at.'],

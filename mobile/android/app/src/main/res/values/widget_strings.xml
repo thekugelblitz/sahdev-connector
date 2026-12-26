@@ -3,7 +3,7 @@
     <string name="widget_queue_label">Sahdev tickets</string>
     <string name="widget_queue_desc">Open tickets, yours, and how long the oldest has waited.</string>
     <string name="widget_incident_label">Sahdev incident</string>
-    <string name="widget_incident_desc">Red while an incident is open, All clear otherwise.</string>
+    <string name="widget_incident_desc">Red while an incident is open, yellow while a server is not watched, All clear otherwise.</string>
     <string name="widget_duty_label">Sahdev on duty</string>
     <string name="widget_duty_desc">Switch between on duty and away.</string>
     <string name="widget_chats_label">Sahdev live chats</string>

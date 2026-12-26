@@ -7,6 +7,7 @@
     <color name="sdv_w_mute">#67615A</color>
     <color name="sdv_w_brand">#E2551B</color>
     <color name="sdv_w_ok">#1F7A3E</color>
+    <color name="sdv_w_warn">#9A5A06</color>
     <color name="sdv_w_bad">#C2362B</color>
     <color name="sdv_w_bad_bg">#FBE4E1</color>
     <color name="sdv_w_chip">#F7F1E7</color>
