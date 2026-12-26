@@ -63,7 +63,7 @@ namespace {
     }
 
     $root = dirname(__DIR__);
-    foreach (['MobileAccess', 'MobileApiService', 'MobilePresence', 'DisplayText', 'IncidentCenterService', 'IncidentFeed', 'MobileWidgetSummary'] as $file) {
+    foreach (['MobileAccess', 'MobileApiService', 'MobilePresence', 'DisplayText', 'IncidentCenterService', 'IncidentServersPage', 'IncidentFeed', 'MobileWidgetSummary'] as $file) {
         $src = preg_replace('/^\s*require_once [^\n]*\n/m', '', file_get_contents($root . "/lib/{$file}.php"));
         eval('?>' . $src);
     }
@@ -152,6 +152,18 @@ namespace {
     check(($r['incidents']['active']['title'] ?? '') === 'Mail queue stuck on node 3', 'the active incident title');
     check(($r['incidents']['active']['status'] ?? '') === 'Investigating', 'its status');
     check(strtotime((string) ($r['incidents']['active']['since'] ?? '')) > 0, 'its start time');
+    check(($r['incidents']['unwatched'] ?? null) === 0, 'no server tables: zero servers not watched, no error');
+    $s->create('tblservers', function ($t) { $t->increments('id'); $t->string('name'); $t->integer('disabled')->default(0); });
+    $s->create('tblsahdevcli_server_telemetry', function ($t) {
+        $t->increments('id'); $t->integer('server_id'); $t->integer('is_monitored')->default(1); $t->integer('is_reachable')->nullable(); $t->text('server_stats_json')->nullable();
+    });
+    $blind = json_encode(['unwatched' => 'login refused']);
+    // [name, disabled, monitored, reachable, stats]: only the first is watched, answers and gave nothing to read.
+    foreach ([['blind', 0, 1, 1, $blind], ['fine', 0, 1, 1, json_encode(['cpu_count' => 4])], ['paused', 0, 0, 1, $blind], ['down', 0, 1, 0, $blind], ['removed', 1, 1, 1, $blind]] as [$name, $off, $mon, $up, $stats]) {
+        $id = Capsule::table('tblservers')->insertGetId(['name' => $name, 'disabled' => $off]);
+        Capsule::table('tblsahdevcli_server_telemetry')->insert(['server_id' => $id, 'is_monitored' => $mon, 'is_reachable' => $up, 'server_stats_json' => $stats]);
+    }
+    check((W::forAdmin(2)['incidents']['unwatched'] ?? null) === 1, 'one server not watched: paused, down and disabled servers are not counted');
 
     echo "[4/6] Presence...\n";
     check(($r['presence']['on_duty'] ?? null) === true, 'on duty with no away row');

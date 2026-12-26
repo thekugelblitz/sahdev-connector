@@ -13,6 +13,17 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.10.89', 'date' => '2026-12-26', 'title' => 'The staff app no longer says "All clear" over a server that is not watched', 'changes' => [
+            ['fixed', 'The staff app said "All clear" while Sahdev could not read one of your servers. With app 2.2.43, the incident card (widget) on the home screen of the phone turns yellow and says how many servers are not watched, and the Incidents screen says the same and points you to its Servers tab.'],
+        ]],
+        ['version' => '6.10.88', 'date' => '2026-12-26', 'title' => 'Pictures in the website live chat', 'changes' => [
+            ['new', 'Visitors can send a picture in the website live chat: a screenshot of an error or a photo. A new "Add a picture" button sits beside the text box in every chat style; pictures can also be pasted or dropped. Up to 3 pictures go with one message. A message can be a picture alone.'],
+            ['new', 'The AI assistant in the live chat reads the picture and answers from what it shows. A picture is never taken as an instruction, only as something to look at.'],
+            ['new', 'Staff see the pictures in the Live Chat console and in the saved chat, and can send a picture back to the visitor with "Add a picture" under the reply box.'],
+            ['new', 'A new setting on Sahdev Cloud, Live chat settings > "Who may send a picture": signed-in customers only (the start value), every visitor, or off. Off also stops staff from sending pictures.'],
+            ['improved', 'Every picture is checked to be a real picture, drawn again and made smaller before anyone sees it. A visitor sees only the pictures of their own chat, and a deleted message no longer shows its picture. There is a limit per chat and per day.'],
+            ['new', 'The staff phone app shows these pictures in the conversation from app version 2.2.42; tap one to open it large. Sending a picture from the phone is not there yet: use the Live Chat console.'],
+        ]],
         ['version' => '6.10.87', 'date' => '2026-12-26', 'title' => 'The Sahdev badge window names a server that is not watched', 'changes' => [
             ['fixed', 'In the window of the Sahdev badge in the top bar, a server Sahdev could not read had a green dot and no word. Its row now has a yellow dot, says "Not watched" and gives the reason, as the Servers tab does.'],
             ['improved', 'In the same list, a server you switched off for monitoring now reads "Paused", the word the Incident Center uses. It read "Not watched" before.'],

@@ -70,6 +70,8 @@ $fix = [
     'client_chat_admin_id' => ['label' => 'Admin account for ticket conversion (WHMCS admin ID)', 'help' => 'The WHMCS admin that opens tickets when a visitor converts a chat.', 'control' => 'number'],
     'client_chat_department_id' => ['label' => 'Default escalation department (WHMCS department ID)', 'help' => '0 auto-detects the general or technical support department.', 'control' => 'number'],
     'client_chat_require_auth' => ['label' => 'Require client login to chat'],
+    'client_chat_images' => ['label' => 'Pictures in the chat', 'help' => 'Who may attach a picture (a screenshot or a photo). Pictures are checked, redrawn and shrunk before staff or the AI see them. Off also stops staff from sending pictures.',
+        'control' => 'select', 'options' => $opts(['clients' => 'Signed-in customers only (recommended)', 'everyone' => 'Every visitor', 'off' => 'Off'])],
     'client_chat_history_enabled' => ['label' => 'Past chats tab'],
     // 6.10.10: ClientChatStyles::links()
     'client_chat_links' => ['label' => 'Help & links buttons', 'control' => 'textarea', 'help' => 'One button a line: type|label|address. Type is faq, help or link; the address starts with https://, mailto: or tel:. At most 8, e.g. faq|Billing questions|https://www.example.com/faq. Every style shows them under the ⋯ menu > Help & links; the Home screen style also lists them on its start screen.'],
@@ -178,7 +180,7 @@ $menu = [
             $adv(['client_chat_require_prechat', 'client_chat_debug', 'client_chat_model_name', 'client_chat_system_prompt', 'client_chat_admin_username']),
         ]],
         ['key' => 'chat_access', 'label' => 'Access & limits', 'description' => 'Who may chat, what they see, and how much they may send.', 'sections' => [
-            $s('Visitor access & tabs', ['client_chat_require_auth', 'client_chat_history_enabled', 'client_chat_kb_enabled', 'client_chat_csat_enabled']),
+            $s('Visitor access & tabs', ['client_chat_require_auth', 'client_chat_images', 'client_chat_history_enabled', 'client_chat_kb_enabled', 'client_chat_csat_enabled']),
             $s('Authenticated client limits', ['client_chat_auth_limit_count', 'client_chat_auth_limit_window', 'client_chat_limit_message']),
             $s('Guest visitor limits', ['client_chat_guest_limit_count', 'client_chat_guest_limit_message']),
             $s('Message & session size limits', ['client_chat_max_msg_chars', 'client_chat_max_session_chars']),

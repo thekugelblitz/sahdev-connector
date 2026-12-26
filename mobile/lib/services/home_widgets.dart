@@ -172,6 +172,7 @@ class HomeWidgets {
     Map<String, dynamic>? part(String k) => (s?[k] as Map?)?.cast<String, dynamic>();
     final t = part('tickets'), c = part('chats'), i = part('incidents'), p = part('presence'), w = part('my_week');
     final active = (i?['active'] as Map?)?.cast<String, dynamic>();
+    final unwatched = (i?['unwatched'] as num?)?.toInt() ?? 0;
     final since = DateTime.tryParse('${active?['since'] ?? ''}');
     final onDuty = p?['on_duty'] != false;
     final awayUntil = DateTime.tryParse('${p?['away_until'] ?? ''}')?.toLocal();
@@ -181,9 +182,10 @@ class HomeWidgets {
       'q_open': n(t?['open']),
       'q_mine': n(t?['mine']),
       'q_wait': wait(t?['oldest_wait_min'], 'Oldest waiting', 'Nobody waiting'),
-      'inc_state': i == null ? 'none' : (active == null ? 'clear' : 'active'),
+      // "watch": nothing is open, but a server cannot be read, so a problem there raises no alert (connector 6.10.89).
+      'inc_state': i == null ? 'none' : (active != null ? 'active' : (unwatched > 0 ? 'watch' : 'clear')),
       'inc_title': active == null
-          ? 'All clear'
+          ? (unwatched > 0 ? (hideNumbers ? 'Servers not watched' : '$unwatched server${unwatched == 1 ? '' : 's'} not watched') : 'All clear')
           : (hideNumbers || locked ? 'Incident active' : '${active['title'] ?? 'Incident active'}'),
       'inc_detail': active == null
           ? 'No open incidents'

@@ -67,6 +67,25 @@ void main() {
     expect(v['duty_label'], 'Away until 14:30');
   });
 
+  test('no "All clear" while a server is not watched; an open incident still wins', () {
+    Map<String, dynamic> s(int unwatched, Map<String, dynamic>? active) => {
+      'incidents': {'open': active == null ? 0 : 1, 'unwatched': unwatched, 'active': active},
+    };
+    var v = view(s(1, null));
+    expect(v['inc_state'], 'watch');
+    expect(v['inc_title'], '1 server not watched');
+    expect(v['inc_detail'], 'No open incidents');
+    expect(view(s(2, null))['inc_title'], '2 servers not watched');
+    v = view(s(2, null), hide: true);
+    expect(v['inc_state'], 'watch');
+    expect(v['inc_title'], 'Servers not watched');
+    v = view(s(1, {'title': 'Mail down', 'status': 'Investigating', 'since': null}));
+    expect(v['inc_state'], 'active');
+    expect(v['inc_title'], 'Mail down');
+    // A WHMCS before 6.10.89 sends no count: the card stays as it was.
+    expect(view({'incidents': {'open': 0, 'active': null}})['inc_state'], 'clear');
+  });
+
   test('parts the role cannot see, an older WHMCS without my week, and no data', () {
     final v = view({'tickets': null, 'chats': null, 'incidents': null, 'presence': {'on_duty': true}});
     expect(v['q_visible'], '0');
