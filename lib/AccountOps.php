@@ -194,11 +194,12 @@ class AccountOps
             return ['error' => 'No active cPanel hosting service in WHMCS has the domain "' . $host . '". Enter the main domain of a service.'];
         }
         ServerTelemetryService::$trace = [];
+        AccountGateway::$batchSaid = '';
         try {
             $start = microtime(true);
             $out = self::bundle($host, (int) $acct['client_id'], 'all', $start + 25, Capsule::table('tblsahdevcli_settings')->first(), $acct);
 
-            return $out + ['host' => $host, 'seconds' => round(microtime(true) - $start, 1), 'trace' => (array) ServerTelemetryService::$trace];
+            return $out + ['host' => $host, 'seconds' => round(microtime(true) - $start, 1), 'trace' => (array) ServerTelemetryService::$trace, 'batch' => AccountGateway::$batchSaid];
         } finally {
             ServerTelemetryService::$trace = null;
         }
