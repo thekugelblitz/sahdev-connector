@@ -801,7 +801,7 @@ class ChatService
             ];
         }
 
-        $diagnostic = DiagnosticWorkflow::run($messageText, 'livechat', $sessionId, (int) $clientId, (string) $userMsgId);
+        $diagnostic = DiagnosticWorkflow::run($messageText, 'livechat', $sessionId, (int) $clientId, (string) $userMsgId, $pics['images'] ? ['pictures' => true] : []);
         if (($diagnostic['status'] ?? '') === 'clarification') {
             $question = $diagnostic['question'];
             $id = self::recordAssistantMessage($sessionId, $question);
