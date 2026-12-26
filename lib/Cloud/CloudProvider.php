@@ -281,10 +281,28 @@ class CloudProvider
         return (int) ($this->plain($this->client->post('batch/summaries', ['items' => array_values($items)], 30))['queued'] ?? 0);
     }
 
-    /** 6.10.4: the finished ones, each handed out once: [{ref, status, summary, error}]. */
-    public function batchCollect(): array
+    /**
+     * 6.10.4: the finished ones, each handed out once: [{ref, status, summary, error}]. Without a purpose Cloud hands
+     * out the chat memories only, so the two collectors (ClientAi, AbisCards) never take each other's items.
+     */
+    public function batchCollect(string $purpose = ''): array
     {
-        return (array) ($this->plain($this->client->get('batch/summaries', 30))['items'] ?? []);
+        return (array) ($this->plain($this->client->get('batch/summaries' . ($purpose !== '' ? '?purpose=' . rawurlencode($purpose) : ''), 30))['items'] ?? []);
+    }
+
+    /**
+     * Advance Business Intelligence Suite (add-on "abis", lib/Abis*.php). $kind is plan, answer or draft; the body
+     * carries table and column names, or the AI's own ticket notes, never a WHMCS record. Task "abis" on Cloud.
+     */
+    public function abis(string $kind, array $body, int $timeout = 40): array
+    {
+        return $this->call('abis/insight', ['kind' => $kind] + $body, $timeout);
+    }
+
+    /** What reading 1,000 tickets costs this workspace, and what task "abis" was charged since $since (UTC). Needs no add-on. */
+    public function abisUsage(string $since = ''): array
+    {
+        return $this->plain($this->client->get('abis/usage' . ($since !== '' ? '?since=' . rawurlencode($since) : ''), 12));
     }
 
     /** 6.9.88 mcp/actions: the changes Sahdev AI made through MCP in the last 48 hours, for the staff app. */

@@ -196,7 +196,7 @@ if ($isMobileAction) {
                     }
                 }
             }
-            // 6.10.92: pictures for the visitor, a JSON list of data: URLs, only from the POST body.
+            // 6.10.94: pictures for the visitor, a JSON list of data: URLs, only from the POST body.
             $images = \SahdevCloud\Lib\CopilotImages::posted($_POST['images'] ?? null);
             $response = $images === null
                 ? ['status' => 'error', 'message' => 'Only pictures can be added (PNG, JPEG, WebP or GIF).']
@@ -327,7 +327,7 @@ if ($isMobileAction) {
             $ticketId = (int)($_REQUEST['ticket_id'] ?? ($jsonData['ticket_id'] ?? 0));
             $response = \SahdevCloud\Lib\MobileApiService::getTicketDetails((int)$adminId, $ticketId);
         } elseif ($action === 'mobile_ticket_image') {
-            // 6.10.92: one picture attached to this ticket (MobileAccess::denial checked access to the ticket). Reads only.
+            // 6.10.94: one picture attached to this ticket (MobileAccess::denial checked access to the ticket). Reads only.
             $response = \SahdevCloud\Lib\TicketPictures::forApp((int) $adminId, (int) ($_REQUEST['ticket_id'] ?? 0), trim((string) ($_REQUEST['i'] ?? '')));
         } elseif ($action === 'mobile_ticket_reply') {
             $rawInput = @file_get_contents('php://input');
@@ -339,7 +339,7 @@ if ($isMobileAction) {
             // A reply queued in the app's offline mode names the last reply it saw (conflict rule in replyTicket).
             $basedOn = $_REQUEST['based_on_reply_id'] ?? ($jsonData['based_on_reply_id'] ?? null);
             $basedOn = ($basedOn === null || $basedOn === '') ? null : max(0, (int)$basedOn);
-            $images = \SahdevCloud\Lib\CopilotImages::posted($_POST['images'] ?? null); // 6.10.92: only from the POST body
+            $images = \SahdevCloud\Lib\CopilotImages::posted($_POST['images'] ?? null); // 6.10.94: only from the POST body
             $response = $images === null
                 ? ['status' => 'error', 'message' => 'Only pictures can be added (PNG, JPEG, WebP or GIF).']
                 : \SahdevCloud\Lib\MobileApiService::replyTicket((int)$adminId, $ticketId, $message, (bool)$isNote, $newStatus ?: null, $basedOn, $images);
@@ -1070,6 +1070,8 @@ $allowedActions = [
     'get_case_timeline', 'ticket_ai_messages', 'ticket_memory', 'client_memory',
     // 6.10.24: Business reports (lib/BiPage.php).
     'business',
+    // Advance Business Intelligence Suite (lib/AbisPage.php).
+    'abis',
     'get_analytics_period', 'get_open_payload', 'analyze_open_context', 'get_payload', 'save_response',
     'get_rewrite_payload', 'rewrite_reply', 'auto_analyze', 'analyze_ticket',
     'generate_summary', 'get_summary', 'delete_summary',
@@ -1190,7 +1192,7 @@ if (session_status() === PHP_SESSION_ACTIVE) {
     session_write_close();
 }
 // Leaving the page must not stop paid AI work half way: it finishes and is saved for the next visit.
-if (in_array($action, ['business', 'client_memory', 'analyze_ticket', 'auto_analyze', 'analyze_open_context', 'generate_summary', 'generate_historical_context', 'rewrite_reply', 'generate_canned_template', 'score_reply', 'run_tools_for_ticket', 'run_tools_queue', 'run_manual_tool', 'copilot_send_message', 'copilot_stream'], true)) {
+if (in_array($action, ['business', 'abis', 'client_memory', 'analyze_ticket', 'auto_analyze', 'analyze_open_context', 'generate_summary', 'generate_historical_context', 'rewrite_reply', 'generate_canned_template', 'score_reply', 'run_tools_for_ticket', 'run_tools_queue', 'run_manual_tool', 'copilot_send_message', 'copilot_stream'], true)) {
     @ignore_user_abort(true);
     @set_time_limit(360);
 }
@@ -1231,7 +1233,7 @@ $excludeReplyIds = \SahdevCloud\Lib\DraftRefine::excluded($_POST['exclude_messag
         'get_analytics', 'get_ticket_insights', 'trigger_cron_run', 'get_insights_queue', 'analyze_single_insight',
         'test_whmcs_cron_http', 'run_tools_queue', 'get_tools_operations',
         'get_open_payload', 'analyze_open_context',
-        'business', 'client_memory', 'autopilot_test_run', 'set_ui_theme', 'set_theme_mode', 'get_header_server_widget', 'incident_feed_op', 'incident_poll_server', 'snooze_cloud_banner', 'refresh_cloud_balance',
+        'business', 'abis', 'client_memory', 'autopilot_test_run', 'set_ui_theme', 'set_theme_mode', 'get_header_server_widget', 'incident_feed_op', 'incident_poll_server', 'snooze_cloud_banner', 'refresh_cloud_balance',
         'copilot_send_message', 'copilot_image', 'copilot_stream', 'copilot_execute_op', 'copilot_rollback_op',
         'chat_takeover', 'fetch_openrouter_models', 'get_metrics_data',
         'client_chat_init', 'client_chat_message', 'client_chat_escalate',
@@ -1283,6 +1285,7 @@ $excludeReplyIds = \SahdevCloud\Lib\DraftRefine::excluded($_POST['exclude_messag
         'ticket_memory'               => \SahdevCloud\Lib\PermissionService::PERM_TICKET_AI,
         'client_memory'               => \SahdevCloud\Lib\PermissionService::PERM_CLIENT_MEMORY,
         'business'                    => \SahdevCloud\Lib\PermissionService::PERM_METRICS_VIEW,
+        'abis'                        => \SahdevCloud\Lib\PermissionService::PERM_METRICS_VIEW,
         'auto_analyze'                => \SahdevCloud\Lib\PermissionService::PERM_TICKET_AI,
         'get_open_payload'            => \SahdevCloud\Lib\PermissionService::PERM_TICKET_AI,
         'analyze_open_context'        => \SahdevCloud\Lib\PermissionService::PERM_TICKET_AI,
@@ -1441,7 +1444,7 @@ try {
 
     $skipPrefGuardActions = [
         'copilot_send_message', 'copilot_image', 'copilot_stream', 'copilot_execute_op', 'copilot_rollback_op',
-        'chat_takeover', 'fetch_openrouter_models', 'get_metrics_data', 'business',
+        'chat_takeover', 'fetch_openrouter_models', 'get_metrics_data', 'business', 'abis',
         'client_chat_init', 'client_chat_message', 'client_chat_escalate',
         'client_chat_get_history', 'client_chat_load_session', 'client_chat_new_session',
         // Sahdev Mobile Support App (Android/Flutter)
@@ -1499,6 +1502,9 @@ try {
     } elseif ($action === 'business') {
         require_once __DIR__ . '/lib/BiPage.php';
         $response = \SahdevCloud\Lib\BiPage::ajax($_POST, (int) $adminId);
+    } elseif ($action === 'abis') {
+        require_once __DIR__ . '/lib/AbisPage.php';
+        $response = \SahdevCloud\Lib\AbisPage::ajax($_POST, (int) $adminId);
     } elseif ($action === 'get_case_timeline') {
         $response = ['status'=>'success', 'data'=>\SahdevCloud\Lib\CaseTimeline::view((int)$ticketId)];
     } elseif ($action === 'get_open_payload') {

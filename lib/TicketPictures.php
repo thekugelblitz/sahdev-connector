@@ -9,7 +9,7 @@ if (!defined('WHMCS')) {
 use WHMCS\Database\Capsule;
 
 /**
- * 6.10.92: pictures of a support ticket in the staff app: it shows the ones attached in WHMCS, and staff add some to a
+ * 6.10.94: pictures of a support ticket in the staff app: it shows the ones attached in WHMCS, and staff add some to a
  * reply or note. Checks and redraw are ClientAiImages' (pictures only, checked by their bytes, drawn again). WHMCS keeps
  * the files: reads and writes go through its API, so any attachment storage works.
  */
