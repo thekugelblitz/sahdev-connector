@@ -45,6 +45,9 @@ class AccountGateway
     /** Seconds several reads sent together may take (Batch::strict). A ticket's looks give less when they have less. */
     const BATCH_TIMEOUT = 6;
 
+    /** What cPanel said about the last batch it marked as failed, and how many of its reads were still used ('' when it said nothing). For "Try it". */
+    public static $batchSaid = '';
+
     /** The PHP settings Sahdev may set for a site, each with the form its value must have. */
     const DIRECTIVES = [
         'memory_limit' => '/^(-1|[1-9]\d{0,4}[KMG]?)$/D',
@@ -760,16 +763,28 @@ class AccountGateway
         if (!$fields) {
             return [];
         }
+        self::$batchSaid = '';
         $r = self::send($acct, 'Batch', 'strict', $fields, $stop, false, self::BATCH_TIMEOUT);
-        if (!$r['ok'] || !is_array($r['data'])) {
+        // Seen live (6.10.96): a batch with one failing read was of no use, and every read was sent again. cPanel may mark
+        // the whole batch as failed and still return the reads that ran, so those are used. Not proven live: that shape
+        // is not in cPanel's page; "Try it" shows what the server said.
+        $rows = $r['ok'] ? $r['data'] : ($r['stage'] === 'cpanel' ? ($r['returned'] ?? null) : null);
+        $used = 0;
+        foreach (is_array($rows) ? $rows : [] as $one) {
+            $used += is_array($one) && array_key_exists('status', $one) ? 1 : 0;
+        }
+        if (!$r['ok'] && $r['stage'] === 'cpanel') {
+            self::$batchSaid = mb_strimwidth((string) $r['error'], 0, 300, '…') . ' Reads it still returned: ' . $used . ' of ' . count($calls) . '.';
+        }
+        if (!is_array($rows) || (!$r['ok'] && !$used)) {
             $why = $r['ok'] ? 'cpanel' : $r['stage'];
 
             return null;
         }
         $out = [];
         foreach (array_keys(array_values($calls)) as $i) {
-            $one = $r['data'][$i] ?? null;
-            if (!is_array($one)) {
+            $one = $rows[$i] ?? null;
+            if (!is_array($one) || !array_key_exists('status', $one)) {
                 $out[] = null;
             } elseif (!empty($one['status'])) {
                 $out[] = ['ok' => true, 'data' => $one['data'] ?? null, 'error' => '', 'stage' => ''];
@@ -1102,7 +1117,8 @@ class AccountGateway
         if (empty($u['status'])) {
             $errors = array_filter((array) ($u['errors'] ?? []), 'is_string');
 
-            return ['ok' => false, 'data' => null, 'error' => $errors ? implode('; ', $errors) : 'cPanel refused the function', 'stage' => 'cpanel'];
+            return ['ok' => false, 'data' => null, 'error' => $errors ? implode('; ', $errors) : 'cPanel refused the function', 'stage' => 'cpanel']
+                + ($module === 'Batch' ? ['returned' => $u['data'] ?? null] : []); // batch() reads what ran before the failure
         }
 
         return ['ok' => true, 'data' => $u['data'] ?? null, 'error' => '', 'stage' => ''];

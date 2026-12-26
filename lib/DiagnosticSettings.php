@@ -70,6 +70,9 @@ class DiagnosticSettings
         foreach ($test['trace'] as $t) {
             $calls[] = (int) $t['code'] . '  ' . (int) $t['ms'] . ' ms  ' . preg_replace('~^https?://[^/]+/json-api/uapi_cpanel\?api\.version=1&~', '', (string) $t['call']) . (!empty($t['error']) ? '  ' . $t['error'] : '');
         }
+        if (!empty($test['batch'])) {
+            echo '<p class="help-block">Several reads go out in one request. The server marked that request as failed: ' . $escape($test['batch']) . '</p>';
+        }
         echo '<details><summary>Each read sent to the server (' . count($calls) . ')</summary><pre style="white-space:pre-wrap">' . $escape(implode("\n", $calls)) . '</pre></details>';
     }
     /** "Test this server": the proof a server needs before Sahdev may change anything in an account on it, and which servers have it. */

@@ -166,7 +166,11 @@ namespace {
                 $calls[] = [$q['cpanel_user'], $name, $url . '&inner=' . rawurlencode(http_build_query((array) ($c[2] ?? [])))];
                 $r = $world['deny'] === $name ? ['status' => 0, 'errors' => ['Failed to load module'], 'data' => null] : $answerOf($q['cpanel_user'], $name, (array) ($c[2] ?? []));
                 $results[] = $r + ['messages' => null, 'warnings' => null, 'metadata' => []];
-                if (!$r['status']) break;
+                if (!$r['status']) {
+                    // Not proven live: cPanel may mark the whole batch as failed and still return the reads that ran.
+                    if (($world['batch'] ?? '') === 'marked') return $ok(['status' => 0, 'errors' => ['The “' . $name . '” command failed.'], 'data' => $results]);
+                    break;
+                }
             }
 
             return $ok(['status' => 1, 'errors' => null, 'data' => $results]);
@@ -445,6 +449,22 @@ namespace {
     $asked = array_column(array_filter($calls, static function ($c) { return strpos($c[2], '&inner=') === false; }), 1);
     expect(in_array('Fileman::get_file_information', $asked, true) && !in_array('LangPHP::php_get_vhost_versions', $asked, true) && $out['failed'] === []
         && $has($evidence($out, 'account_php'), ['no PHP version chooser']), 'The failed read keeps its answer; the reads after it are asked alone: ' . json_encode($asked));
+    // A batch that cPanel marks as failed because one read failed still gives the reads that ran (seen live: such a
+    // batch was of no use, and every read was sent again).
+    $world['batch'] = 'marked';
+    $calls = [];
+    $out = Ops::bundle('example.com', 1, 'web', microtime(true) + 20);
+    $asked = array_column(array_filter($calls, static function ($c) { return strpos($c[2], '&inner=') === false; }), 1);
+    expect(in_array('Fileman::get_file_information', $asked, true) && !in_array('LangPHP::php_get_vhost_versions', $asked, true) && !in_array('Quota::get_local_quota_info', $asked, true)
+        && $out['failed'] === [] && in_array('account_quota', $tools($out), true) && $has($evidence($out, 'account_php'), ['no PHP version chooser']),
+        'A batch marked as failed still gives its reads; only the reads after the failed one are asked alone: ' . json_encode($asked));
+    expect(strpos(G::$batchSaid, 'LangPHP::php_get_vhost_versions') !== false && preg_match('/Reads it still returned: [1-9]\d* of \d+\./', G::$batchSaid) === 1,
+        'What the server said about the batch is kept for Try it: ' . G::$batchSaid);
+    $try = Ops::adminTest('example.com');
+    expect(($try['batch'] ?? '') === G::$batchSaid && $try['batch'] !== '', 'Try it carries the server\'s words about the batch');
+    $world['batch'] = '';
+    $try = Ops::adminTest('example.com');
+    expect(($try['batch'] ?? 'x') === '', 'A batch the server did not mark as failed leaves no words');
     // A server that refuses Batch is asked one read at a time, and not asked for a batch again.
     $world['alice']['LangPHP::php_get_vhost_versions'] = [['vhost' => 'example.com', 'version' => 'ea-php81', 'php_fpm' => 1, 'documentroot' => "$home/public_html"]];
     $world['batch'] = 'refused'; $before = $batches;
@@ -452,6 +472,7 @@ namespace {
     $again = Ops::bundle('example.com', 1, 'web', microtime(true) + 20);
     expect($batches === $before + 1 && $out['failed'] === [] && $tools($out) === $tools($again) && in_array('account_quota', $tools($again), true),
         'Refused once: every look still runs, nothing counts as not read, and the next looks do not ask for a batch: ' . json_encode($out['failed']));
+    expect(strpos(G::$batchSaid, 'Failed to load module') !== false && strpos(G::$batchSaid, 'Reads it still returned: 0 of ') !== false, 'A refused batch says so: ' . G::$batchSaid);
     expect(G::batch($alice, [['Fileman', 'save_file_content', ['dir' => $home, 'file' => 'x']]], microtime(true) + 5, $reason) === null && $reason === 'refused',
         'A change can never ride in a batch');
 
