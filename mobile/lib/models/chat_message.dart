@@ -15,6 +15,7 @@ class ChatMessage {
   final bool isDeleted;
   final bool isSilent;
   final String? editedAt;
+  final List<String> images; // picture names (connector 6.10.86+), read with mobile_chat_image
 
   ChatMessage({
     required this.id,
@@ -33,6 +34,7 @@ class ChatMessage {
     this.isDeleted = false,
     this.isSilent = false,
     this.editedAt,
+    this.images = const [],
   });
 
   factory ChatMessage.fromJson(Map<String, dynamic> json) {
@@ -76,6 +78,7 @@ class ChatMessage {
       isDeleted: isDeleted,
       isSilent: isSilent,
       editedAt: json['edited_at']?.toString(),
+      images: json['images'] is List ? (json['images'] as List).map((e) => e.toString()).toList() : const [],
     );
   }
 
@@ -106,6 +109,7 @@ class ChatMessage {
       isDeleted: isDeleted ?? this.isDeleted,
       isSilent: isSilent ?? this.isSilent,
       editedAt: editedAt ?? this.editedAt,
+      images: images,
     );
   }
 }

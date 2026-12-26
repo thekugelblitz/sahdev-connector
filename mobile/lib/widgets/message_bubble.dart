@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:material_ui/material_ui.dart';
 import '../models/chat_message.dart';
 import '../ui/sd_ui.dart';
@@ -10,7 +12,10 @@ class MessageBubble extends StatelessWidget {
   final VoidCallback? onEdit;
   final VoidCallback? onDelete;
 
-  const MessageBubble({super.key, required this.message, this.onEdit, this.onDelete});
+  /// Reads one picture of this message by its name. Without it the bubble shows text only.
+  final Future<Uint8List?> Function(String id)? loadPicture;
+
+  const MessageBubble({super.key, required this.message, this.onEdit, this.onDelete, this.loadPicture});
 
   void _showActions(BuildContext context) {
     if (!message.isStaff || message.isDeleted || message.isSending) return;
@@ -120,6 +125,12 @@ class MessageBubble extends StatelessWidget {
                   const SizedBox(height: 4),
                 ],
                 MarkdownRenderer(text: message.text, style: context.tt.bodyLarge!.copyWith(color: fg, height: 1.45)),
+                if (loadPicture != null && message.images.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Wrap(spacing: 6, runSpacing: 6, children: [
+                    for (final id in message.images) _ChatPicture(key: ValueKey('chat-pic-${message.id}-$id'), id: id, load: loadPicture!),
+                  ]),
+                ],
               ]),
             ),
           ),
@@ -156,6 +167,80 @@ class MessageBubble extends StatelessWidget {
           ]),
         ),
       ]),
+    );
+  }
+}
+
+/// One picture of a live chat message: read once, tap to open it large.
+class _ChatPicture extends StatefulWidget {
+  final String id;
+  final Future<Uint8List?> Function(String id) load;
+
+  const _ChatPicture({super.key, required this.id, required this.load});
+
+  @override
+  State<_ChatPicture> createState() => _ChatPictureState();
+}
+
+class _ChatPictureState extends State<_ChatPicture> {
+  late final Future<Uint8List?> _bytes = widget.load(widget.id);
+
+  void _open(Uint8List bytes) {
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => Dialog(
+        insetPadding: EdgeInsets.zero,
+        backgroundColor: Colors.black,
+        child: SafeArea(
+          child: Stack(children: [
+            Positioned.fill(child: InteractiveViewer(maxScale: 5, child: Center(child: Image.memory(bytes, fit: BoxFit.contain)))),
+            Positioned(
+              top: 4,
+              right: 4,
+              child: IconButton(
+                tooltip: 'Close',
+                icon: const Icon(Icons.close_rounded, color: Colors.white),
+                onPressed: () => Navigator.pop(ctx),
+              ),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Widget _box(Widget child) => Container(
+        width: 180,
+        height: 110,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(borderRadius: BorderRadius.circular(10), border: Border.all(color: context.sd.line2)),
+        child: child,
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<Uint8List?>(
+      future: _bytes,
+      builder: (context, snap) {
+        final bytes = snap.data;
+        final failed = _box(Text('Picture did not load', style: context.tt.bodySmall));
+        if (bytes == null) {
+          return snap.connectionState == ConnectionState.done
+              ? failed
+              : _box(const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)));
+        }
+        return Semantics(
+          button: true,
+          label: 'Picture. Tap to open it large',
+          child: GestureDetector(
+            onTap: () => _open(bytes),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(10),
+              child: Image.memory(bytes, width: 180, height: 110, fit: BoxFit.cover, gaplessPlayback: true, errorBuilder: (_, __, ___) => failed),
+            ),
+          ),
+        );
+      },
     );
   }
 }

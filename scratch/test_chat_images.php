@@ -99,6 +99,9 @@ expect(ChatImages::visitorFile($guest['session_uuid'], $guestToken, null, $picId
 expect(ChatImages::visitorFile($guest['session_uuid'], $guestToken, null, '../../etc/passwd') === null, 'A made-up picture name is never given');
 expect(ChatImages::staffFile($client['session_uuid'], $picId) === $file && ChatImages::staffFile($guest['session_uuid'], $picId) === null, 'Staff get a picture only from the chat that holds it');
 expect(ChatImages::staffFile('chat_' . str_repeat('z', 32), $picId) === null, 'No chat, no picture');
+$app = ChatImages::forApp((int) $client['id'], $picId);
+expect($app['status'] === 'success' && base64_decode($app['data']) === file_get_contents($file) && in_array($app['type'], ['image/png', 'image/jpeg'], true), 'The staff app gets the picture as text it can decode');
+expect(ChatImages::forApp((int) $guest['id'], $picId)['status'] === 'error' && ChatImages::forApp(0, $picId)['status'] === 'error' && ChatImages::forApp((int) $client['id'], '../../etc/passwd')['status'] === 'error', 'The staff app gets no picture of another chat, of no chat, or by a made-up name');
 
 // 5. A deleted message shows no picture.
 $row = Capsule::table('tblsahdevcli_chat_messages')->where('id', $staffMsg)->first();

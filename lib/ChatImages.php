@@ -145,6 +145,17 @@ final class ChatImages
         return self::file(Capsule::table('tblsahdevcli_chat_sessions')->where('session_uuid', $sessionUuid)->where('session_type', 'client_livechat')->first(), $id);
     }
 
+    /** One picture of a live chat for the staff app, whose calls all answer JSON (the caller checked the permission). */
+    public static function forApp(int $sessionId, string $id): array
+    {
+        $file = self::file(Capsule::table('tblsahdevcli_chat_sessions')->where('id', $sessionId)->where('session_type', 'client_livechat')->first(), $id);
+        $bytes = $file ? @file_get_contents($file) : false;
+
+        return $bytes
+            ? ['status' => 'success', 'type' => substr($file, -3) === 'png' ? 'image/png' : 'image/jpeg', 'data' => base64_encode($bytes)]
+            : ['status' => 'error', 'message' => 'That picture is not here.'];
+    }
+
     /** Sends one picture to the visitor whose chat it is and ends the request. Returns when there is none. */
     public static function serveVisitor(string $sessionUuid, string $visitorToken, ?int $clientId, string $id): void
     {

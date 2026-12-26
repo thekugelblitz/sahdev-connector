@@ -20127,6 +20127,18 @@
         "method:ChatImages::visitorMay": {
             "disposition": "connector",
             "reviewed": "6.10.86: pictures in the website live chat, both ways (lib/ChatImages.php): checked, drawn again and kept by ClientAiImages; the visitor's pictures go to Sahdev Cloud as picture parts of their message (chat/reply), staff pictures go to the visitor only. Reads and local records, no local AI call."
+        },
+        "ajax_action:mobile_chat_image": {
+            "disposition": "connector",
+            "reviewed": "6.10.86: the staff app reads one picture of a live chat; stays in the connector, the files live on the WHMCS server."
+        },
+        "method:ChatImages::forApp": {
+            "disposition": "connector",
+            "reviewed": "6.10.86: the staff app reads one picture of a live chat; stays in the connector, the files live on the WHMCS server."
+        },
+        "mobile_call:mobile_chat_image": {
+            "disposition": "connector",
+            "reviewed": "6.10.86: the staff app reads one picture of a live chat; stays in the connector, the files live on the WHMCS server."
         }
     }
 }

@@ -3,6 +3,10 @@
 Each new `version:` in pubspec.yaml gets a section here first (newest on top). When it reaches main, the build
 publishes it as release `app-v<version>` with this text, and Sahdev Cloud offers it to every phone.
 
+## 2.2.42
+
+- New: a picture a visitor or a colleague sent in a live chat shows in the conversation. Tap it to open it large and zoom. Needs connector 6.10.86.
+
 ## 2.2.41
 
 - New: a "Business" screen in the More menu: your income, what changed, and the money and clients to act on, with charts and tables made for a phone. Needs connector 6.10.30 and the "View Business reports" permission; most tabs need the "Business reports" add-on.

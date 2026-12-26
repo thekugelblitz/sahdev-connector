@@ -180,6 +180,9 @@ if ($isMobileAction) {
             $sessionId = (int)($_REQUEST['session_id'] ?? 0);
             $limit = (int)($_REQUEST['limit'] ?? 60);
             $response = \SahdevCloud\Lib\MobileApiService::getChatHistory($sessionId, $limit);
+        } elseif ($action === 'mobile_chat_image') {
+            // 6.10.86: one picture of a live chat for the staff app, as JSON like its other calls. Reads only.
+            $response = \SahdevCloud\Lib\ChatImages::forApp((int) ($_REQUEST['session_id'] ?? 0), trim((string) ($_REQUEST['i'] ?? '')));
         } elseif ($action === 'mobile_send') {
             $sessionId = (int)($_REQUEST['session_id'] ?? 0);
             $message = (string)($_REQUEST['message'] ?? '');
@@ -1039,7 +1042,7 @@ $getAllowedActions = [
     'admin_live_console_canned_responses',
     'copilot_image', // shows a staff member a screenshot of their own Copilot thread; reads only
     'admin_live_console_image', // shows staff a picture of a live chat; reads only
-    'mobile_poll', 'mobile_chat_history', 'mobile_client_info', 'mobile_canned_responses', 'mobile_heartbeat', 'mobile_presence', 'mobile_notify_prefs', 'mobile_apk_download', 'mobile_qr_status'
+    'mobile_poll', 'mobile_chat_history', 'mobile_chat_image', 'mobile_client_info', 'mobile_canned_responses', 'mobile_heartbeat', 'mobile_presence', 'mobile_notify_prefs', 'mobile_apk_download', 'mobile_qr_status'
 ];
 $isGetAllowed = in_array($action, $getAllowedActions, true);
 
@@ -1083,7 +1086,7 @@ $allowedActions = [
     'admin_live_console_canned_update', 'admin_live_console_canned_delete',
     // Sahdev Mobile Support App (Android/Flutter)
     'mobile_login', 'mobile_qr_generate', 'mobile_qr_verify', 'mobile_qr_status',
-    'mobile_poll', 'mobile_chat_history', 'mobile_send', 'mobile_takeover', 'mobile_chat_ban', 'mobile_ai_suggest',
+    'mobile_poll', 'mobile_chat_history', 'mobile_chat_image', 'mobile_send', 'mobile_takeover', 'mobile_chat_ban', 'mobile_ai_suggest',
     'mobile_client_info', 'mobile_canned_responses', 'mobile_heartbeat', 'mobile_presence', 'mobile_widget_summary', 'mobile_notify_prefs', 'mobile_logout',
     'mobile_tickets', 'mobile_ticket_detail', 'mobile_ticket_reply', 'mobile_ticket_create', 'mobile_ticket_ai_analyze', 'mobile_ticket_ai_options', 'mobile_ticket_update', 'mobile_autopilot_send', 'mobile_autopilot_draft',
     'mobile_clients', 'mobile_client_detail', 'mobile_client_add_note',
@@ -1232,7 +1235,7 @@ $excludeReplyIds = \SahdevCloud\Lib\DraftRefine::excluded($_POST['exclude_messag
         'admin_live_console_canned_update', 'admin_live_console_canned_delete',
         // Sahdev Mobile Live Chat / Support App (Android/Flutter)
         'mobile_login', 'mobile_qr_generate', 'mobile_qr_verify', 'mobile_qr_status',
-        'mobile_poll', 'mobile_chat_history', 'mobile_send', 'mobile_takeover', 'mobile_chat_ban',
+        'mobile_poll', 'mobile_chat_history', 'mobile_chat_image', 'mobile_send', 'mobile_takeover', 'mobile_chat_ban',
         'mobile_ai_suggest', 'mobile_client_info', 'mobile_canned_responses',
         'mobile_heartbeat', 'mobile_presence', 'mobile_widget_summary', 'mobile_notify_prefs', 'mobile_logout',
         'mobile_tickets', 'mobile_ticket_detail', 'mobile_ticket_reply', 'mobile_ticket_create', 'mobile_ticket_ai_analyze', 'mobile_ticket_ai_options', 'mobile_ticket_update', 'mobile_autopilot_send', 'mobile_autopilot_draft',
@@ -1431,7 +1434,7 @@ try {
         'client_chat_get_history', 'client_chat_load_session', 'client_chat_new_session',
         // Sahdev Mobile Support App (Android/Flutter)
         'mobile_login', 'mobile_qr_generate', 'mobile_qr_verify', 'mobile_qr_status',
-        'mobile_poll', 'mobile_chat_history', 'mobile_send', 'mobile_takeover', 'mobile_chat_ban',
+        'mobile_poll', 'mobile_chat_history', 'mobile_chat_image', 'mobile_send', 'mobile_takeover', 'mobile_chat_ban',
         'mobile_ai_suggest', 'mobile_client_info', 'mobile_canned_responses',
         'mobile_heartbeat', 'mobile_presence', 'mobile_notify_prefs', 'mobile_logout', 'mobile_register_fcm', 'mobile_unregister_fcm',
         'admin_test_firebase_push',

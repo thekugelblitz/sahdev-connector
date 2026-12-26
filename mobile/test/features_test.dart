@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -236,6 +238,26 @@ void main() {
     final visitor = ChatMessage.fromJson({'id': 6, 'session_id': 1, 'sender_type': 'client', 'text': 'Hi'});
     await pumpScreen(tester, Scaffold(body: MessageBubble(message: visitor, onEdit: () {}, onDelete: () {})));
     expect(find.byKey(const Key('chat-msg-edit-6')), findsNothing, reason: 'only staff messages are editable');
+  });
+
+  testWidgets('a chat message shows its pictures, and text only when there is no way to read them', (tester) async {
+    final png = base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==');
+    final good = 'a' * 24, gone = 'b' * 24;
+    final msg = ChatMessage.fromJson({'id': 7, 'session_id': 1, 'sender_type': 'client', 'text': 'Picture attached.', 'images': [good, gone]});
+    expect(msg.images, [good, gone]);
+    expect(msg.copyWith(text: 'x').images, [good, gone], reason: 'an edit keeps the pictures');
+    expect(ChatMessage.fromJson({'id': 8, 'session_id': 1, 'text': 'Hi'}).images, isEmpty, reason: 'a connector before 6.10.86');
+    final asked = <String>[];
+    await pumpScreen(tester, Scaffold(body: MessageBubble(message: msg, loadPicture: (id) async {
+      asked.add(id);
+      return id == good ? png : null;
+    })));
+    expect(asked, [good, gone], reason: 'each picture is read once');
+    expect(find.byType(Image), findsOneWidget);
+    expect(find.text('Picture did not load'), findsOneWidget);
+    await pumpScreen(tester, Scaffold(body: MessageBubble(message: msg)));
+    expect(find.byType(Image), findsNothing);
+    expect(find.text('Picture attached.'), findsOneWidget);
   });
 
   test('status tones: green done, amber attention, red failed', () {

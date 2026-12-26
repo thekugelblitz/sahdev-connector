@@ -19,7 +19,7 @@ final class Changelog
             ['new', 'Staff see the pictures in the Live Chat console and in the saved chat, and can send a picture back to the visitor with "Add a picture" under the reply box.'],
             ['new', 'A new setting on Sahdev Cloud, Live chat settings > "Who may send a picture": signed-in customers only (the start value), every visitor, or off. Off also stops staff from sending pictures.'],
             ['improved', 'Every picture is checked to be a real picture, drawn again and made smaller before anyone sees it. A visitor sees only the pictures of their own chat, and a deleted message no longer shows its picture. There is a limit per chat and per day.'],
-            ['improved', 'The staff phone app shows "Picture attached." for such a message for now; open the Live Chat console to see the picture.'],
+            ['new', 'The staff phone app shows these pictures in the conversation from app version 2.2.42; tap one to open it large. Sending a picture from the phone is not there yet: use the Live Chat console.'],
         ]],
         ['version' => '6.10.85', 'date' => '2026-12-26', 'title' => 'No "All clear" while a server is not watched', 'changes' => [
             ['fixed', 'The Incident Center said "All clear. No incidents and no warnings." while a server was marked "Not watched". The headline now says how many servers are not watched, and the Overview says a problem there raises no alert and links to Servers.'],
