@@ -16,6 +16,10 @@ final class Changelog
         ['version' => '6.10.98', 'date' => '2026-12-26', 'title' => 'A ticket with a picture is answered from the picture', 'changes' => [
             ['fixed', 'When a customer\'s newest ticket message carried a picture of an error and no website address, the AI reply was told to ask which website is affected, although the picture often shows the address or the error. The AI now reads the picture and answers from it, in reply drafts and in Autopilot. A ticket message without a picture is still asked for the address when a check needs it, and a known address is still checked as before.'],
         ]],
+        ['version' => '6.10.97', 'date' => '2026-12-26', 'title' => 'A refused login on a cPanel/WHM server is not repeated every few minutes', 'changes' => [
+            ['fixed', 'When a cPanel/WHM server refused the login saved for it, Sahdev sent that login again at every check. A server that counts failed logins can then block your WHMCS. Sahdev now waits 6 hours before it asks again, and asks at once when you change the login saved for that server. Test now still asks at once.'],
+            ['improved', 'During the wait the server stays "Not watched" with the reason and the time of the next try. A server that stops answering still counts as down and raises its alert.'],
+        ]],
         ['version' => '6.10.96', 'date' => '2026-12-26', 'title' => 'Pictures in the staff phone app', 'changes' => [
             ['new', 'With staff app 2.2.44, staff can send pictures from the phone: to the visitor in the live chat, with a ticket reply or private note, and to Copilot. Take a photo or pick up to 3 from the gallery.'],
             ['new', 'The staff app also shows the pictures attached to a ticket. Tap one to open it large.'],
