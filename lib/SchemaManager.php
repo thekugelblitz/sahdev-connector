@@ -490,6 +490,7 @@ class SchemaManager
                 'context_memory_scope'                 => ['type' => 'string', 'length' => 16, 'default' => 'account'],
                 'client_memory'                        => ['type' => 'boolean', 'default' => 0], // Context Engine 4: learn and use client memory (ClientMemory); Sahdev Cloud sets it
                 'business_reports'                     => ['type' => 'boolean', 'default' => 0], // 6.10.24: the Business reports add-on is on (Bi::unlocked); Sahdev Cloud sets it
+                'abis'                                 => ['type' => 'boolean', 'default' => 0], // the Advance Business Intelligence Suite add-on is on (Abis::unlocked); Sahdev Cloud sets it
                 'autopilot_ticket_cents'               => ['type' => 'integer', 'default' => 50], // 6.10.52: most AI credit for one ticket; Cloud keeps to it
                 'autopilot_limits'                     => ['type' => 'text', 'nullable' => true], // 6.10.52: the maximums from Cloud for the Ticket Autopilot page (AutopilotSettings), JSON
             ];

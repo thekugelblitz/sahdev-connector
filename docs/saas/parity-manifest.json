@@ -20139,6 +20139,626 @@
         "mobile_call:mobile_chat_image": {
             "disposition": "connector",
             "reviewed": "6.10.88: the staff app reads one picture of a live chat; stays in the connector, the files live on the WHMCS server."
+        },
+        "admin_page:abis": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). The page Workspace > Intelligence Suite: size check, warehouse set-up, the copy, dashboards, Ask anything, content drafts and what-ifs. Behind PERM_METRICS_VIEW; set-up, approval of the reading amount and removal need PERM_SETTINGS_MANAGE."
+        },
+        "ajax_action:abis": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). One action for the page's operations behind PERM_METRICS_VIEW; the operations that change the warehouse or approve spending need PERM_SETTINGS_MANAGE. Reads WHMCS tables and writes only the warehouse tables and tblsahdevcli_abis_kv."
+        },
+        "asset:ui/abis.css": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). Small additions to ui/business.css for the Intelligence Suite page, scoped under .sdab."
+        },
+        "asset:ui/abis.js": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). The Intelligence Suite page in the browser: asks ajax.php action abis with the CSRF token and draws the answers as text (never HTML). No outside script or font."
+        },
+        "column:tblsahdevcli_settings.abis": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). Cloud's GET settings sets it while the workspace has the add-on (CloudSync::pullSettings); it unlocks the page. Without it only the free size check works."
+        },
+        "cron_step:Abis::cron@hook": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). One time-limited, resumable step of the one-way copy into the warehouse, then tickets queued for reading within the amount the owner approved. Does nothing without the add-on. Never writes a WHMCS table."
+        },
+        "file:lib/Abis.php": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). Shared core: the control table tblsahdevcli_abis_kv, settings, where the warehouse lives, the add-on switch and the cron entry."
+        },
+        "file:lib/AbisAsk.php": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). Ask anything: the question and the table and column names go to Sahdev Cloud POST abis/insight; a checked query runs here and its rows never leave, or the AI words an answer from ticket notes. No local AI call."
+        },
+        "file:lib/AbisCards.php": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). Ticket reading: tickets go to Sahdev Cloud POST batch/summaries (purpose abis_card, task \"abis\") within the amount the owner approved; the answer is a short note per ticket, stored in the warehouse. No local AI call."
+        },
+        "file:lib/AbisCopy.php": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). The one-way copy: allowlisted columns only (never a password, card, token or email body), copied by MySQL itself in resumable pieces; changes and deletions follow. WHMCS is only read."
+        },
+        "file:lib/AbisDb.php": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). The size check (counts only) and the three homes of the warehouse: a database Sahdev creates, one the owner created, or own tables in the WHMCS database. Refuses a database that holds other tables; removal drops only its own tables."
+        },
+        "file:lib/AbisDrafts.php": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). Content drafts: a knowledge base article, predefined reply or blog post drafted by Sahdev Cloud POST abis/insight from the notes of solved tickets. Nothing is saved in WHMCS; staff copy the text."
+        },
+        "file:lib/AbisFacts.php": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). The dashboards: figures worked out by SQL on the warehouse, in the main currency. No AI."
+        },
+        "file:lib/AbisGuard.php": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). The guard on AI-written queries: one SELECT on warehouse tables only, no WHMCS table, no other database, row and time limits, run in a read-only transaction."
+        },
+        "file:lib/AbisPage.php": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). The page shell and the operations behind ajax.php action abis; permission checks and the locked state without the add-on."
+        },
+        "file:lib/AbisSim.php": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). What-ifs (price rise, fewer services ending, more tickets): arithmetic on the warehouse. No AI, nothing is changed."
+        },
+        "js_function:ui/abis.js:act": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). The Intelligence Suite page in the browser: asks ajax.php action abis with the CSRF token and draws the answers as text (never HTML). No outside script or font."
+        },
+        "js_function:ui/abis.js:add": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). The Intelligence Suite page in the browser: asks ajax.php action abis with the CSRF token and draws the answers as text (never HTML). No outside script or font."
+        },
+        "js_function:ui/abis.js:answer": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). The Intelligence Suite page in the browser: asks ajax.php action abis with the CSRF token and draws the answers as text (never HTML). No outside script or font."
+        },
+        "js_function:ui/abis.js:api": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). The Intelligence Suite page in the browser: asks ajax.php action abis with the CSRF token and draws the answers as text (never HTML). No outside script or font."
+        },
+        "js_function:ui/abis.js:ask": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). The Intelligence Suite page in the browser: asks ajax.php action abis with the CSRF token and draws the answers as text (never HTML). No outside script or font."
+        },
+        "js_function:ui/abis.js:block": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). The Intelligence Suite page in the browser: asks ajax.php action abis with the CSRF token and draws the answers as text (never HTML). No outside script or font."
+        },
+        "js_function:ui/abis.js:button": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). The Intelligence Suite page in the browser: asks ajax.php action abis with the CSRF token and draws the answers as text (never HTML). No outside script or font."
+        },
+        "js_function:ui/abis.js:content": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). The Intelligence Suite page in the browser: asks ajax.php action abis with the CSRF token and draws the answers as text (never HTML). No outside script or font."
+        },
+        "js_function:ui/abis.js:copyBox": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). The Intelligence Suite page in the browser: asks ajax.php action abis with the CSRF token and draws the answers as text (never HTML). No outside script or font."
+        },
+        "js_function:ui/abis.js:dash": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). The Intelligence Suite page in the browser: asks ajax.php action abis with the CSRF token and draws the answers as text (never HTML). No outside script or font."
+        },
+        "js_function:ui/abis.js:draftBox": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). The Intelligence Suite page in the browser: asks ajax.php action abis with the CSRF token and draws the answers as text (never HTML). No outside script or font."
+        },
+        "js_function:ui/abis.js:draw": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). The Intelligence Suite page in the browser: asks ajax.php action abis with the CSRF token and draws the answers as text (never HTML). No outside script or font."
+        },
+        "js_function:ui/abis.js:el": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). The Intelligence Suite page in the browser: asks ajax.php action abis with the CSRF token and draws the answers as text (never HTML). No outside script or font."
+        },
+        "js_function:ui/abis.js:facts": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). The Intelligence Suite page in the browser: asks ajax.php action abis with the CSRF token and draws the answers as text (never HTML). No outside script or font."
+        },
+        "js_function:ui/abis.js:failed": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). The Intelligence Suite page in the browser: asks ajax.php action abis with the CSRF token and draws the answers as text (never HTML). No outside script or font."
+        },
+        "js_function:ui/abis.js:keepCopying": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). The Intelligence Suite page in the browser: asks ajax.php action abis with the CSRF token and draws the answers as text (never HTML). No outside script or font."
+        },
+        "js_function:ui/abis.js:loading": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). The Intelligence Suite page in the browser: asks ajax.php action abis with the CSRF token and draws the answers as text (never HTML). No outside script or font."
+        },
+        "js_function:ui/abis.js:lockedPanel": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). The Intelligence Suite page in the browser: asks ajax.php action abis with the CSRF token and draws the answers as text (never HTML). No outside script or font."
+        },
+        "js_function:ui/abis.js:mb": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). The Intelligence Suite page in the browser: asks ajax.php action abis with the CSRF token and draws the answers as text (never HTML). No outside script or font."
+        },
+        "js_function:ui/abis.js:num": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). The Intelligence Suite page in the browser: asks ajax.php action abis with the CSRF token and draws the answers as text (never HTML). No outside script or font."
+        },
+        "js_function:ui/abis.js:overview": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). The Intelligence Suite page in the browser: asks ajax.php action abis with the CSRF token and draws the answers as text (never HTML). No outside script or font."
+        },
+        "js_function:ui/abis.js:readingBox": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). The Intelligence Suite page in the browser: asks ajax.php action abis with the CSRF token and draws the answers as text (never HTML). No outside script or font."
+        },
+        "js_function:ui/abis.js:removeBox": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). The Intelligence Suite page in the browser: asks ajax.php action abis with the CSRF token and draws the answers as text (never HTML). No outside script or font."
+        },
+        "js_function:ui/abis.js:section": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). The Intelligence Suite page in the browser: asks ajax.php action abis with the CSRF token and draws the answers as text (never HTML). No outside script or font."
+        },
+        "js_function:ui/abis.js:settingsBox": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). The Intelligence Suite page in the browser: asks ajax.php action abis with the CSRF token and draws the answers as text (never HTML). No outside script or font."
+        },
+        "js_function:ui/abis.js:setupBox": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). The Intelligence Suite page in the browser: asks ajax.php action abis with the CSRF token and draws the answers as text (never HTML). No outside script or font."
+        },
+        "js_function:ui/abis.js:sizeBox": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). The Intelligence Suite page in the browser: asks ajax.php action abis with the CSRF token and draws the answers as text (never HTML). No outside script or font."
+        },
+        "js_function:ui/abis.js:ticketLink": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). The Intelligence Suite page in the browser: asks ajax.php action abis with the CSRF token and draws the answers as text (never HTML). No outside script or font."
+        },
+        "js_function:ui/abis.js:tiles": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). The Intelligence Suite page in the browser: asks ajax.php action abis with the CSRF token and draws the answers as text (never HTML). No outside script or font."
+        },
+        "js_function:ui/abis.js:usd": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). The Intelligence Suite page in the browser: asks ajax.php action abis with the CSRF token and draws the answers as text (never HTML). No outside script or font."
+        },
+        "js_function:ui/abis.js:whatif": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). The Intelligence Suite page in the browser: asks ajax.php action abis with the CSRF token and draws the answers as text (never HTML). No outside script or font."
+        },
+        "method:Abis::cached": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). Shared core: the control table tblsahdevcli_abis_kv, settings, where the warehouse lives, the add-on switch and the cron entry."
+        },
+        "method:Abis::cron": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). Shared core: the control table tblsahdevcli_abis_kv, settings, where the warehouse lives, the add-on switch and the cron entry."
+        },
+        "method:Abis::cutoff": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). Shared core: the control table tblsahdevcli_abis_kv, settings, where the warehouse lives, the add-on switch and the cron entry."
+        },
+        "method:Abis::db": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). Shared core: the control table tblsahdevcli_abis_kv, settings, where the warehouse lives, the add-on switch and the cron entry."
+        },
+        "method:Abis::ensureSchema": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). Shared core: the control table tblsahdevcli_abis_kv, settings, where the warehouse lives, the add-on switch and the cron entry."
+        },
+        "method:Abis::forget": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). Shared core: the control table tblsahdevcli_abis_kv, settings, where the warehouse lives, the add-on switch and the cron entry."
+        },
+        "method:Abis::get": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). Shared core: the control table tblsahdevcli_abis_kv, settings, where the warehouse lives, the add-on switch and the cron entry."
+        },
+        "method:Abis::mysql": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). Shared core: the control table tblsahdevcli_abis_kv, settings, where the warehouse lives, the add-on switch and the cron entry."
+        },
+        "method:Abis::reset": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). Shared core: the control table tblsahdevcli_abis_kv, settings, where the warehouse lives, the add-on switch and the cron entry."
+        },
+        "method:Abis::saveSettings": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). Shared core: the control table tblsahdevcli_abis_kv, settings, where the warehouse lives, the add-on switch and the cron entry."
+        },
+        "method:Abis::set": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). Shared core: the control table tblsahdevcli_abis_kv, settings, where the warehouse lives, the add-on switch and the cron entry."
+        },
+        "method:Abis::settings": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). Shared core: the control table tblsahdevcli_abis_kv, settings, where the warehouse lives, the add-on switch and the cron entry."
+        },
+        "method:Abis::t": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). Shared core: the control table tblsahdevcli_abis_kv, settings, where the warehouse lives, the add-on switch and the cron entry."
+        },
+        "method:Abis::unlocked": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). Shared core: the control table tblsahdevcli_abis_kv, settings, where the warehouse lives, the add-on switch and the cron entry."
+        },
+        "method:Abis::validName": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). Shared core: the control table tblsahdevcli_abis_kv, settings, where the warehouse lives, the add-on switch and the cron entry."
+        },
+        "method:AbisAsk::ask": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). Ask anything: the question and the table and column names go to Sahdev Cloud POST abis/insight; a checked query runs here and its rows never leave, or the AI words an answer from ticket notes. No local AI call."
+        },
+        "method:AbisAsk::knowledge": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). Ask anything: the question and the table and column names go to Sahdev Cloud POST abis/insight; a checked query runs here and its rows never leave, or the AI words an answer from ticket notes. No local AI call."
+        },
+        "method:AbisAsk::no": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). Ask anything: the question and the table and column names go to Sahdev Cloud POST abis/insight; a checked query runs here and its rows never leave, or the AI words an answer from ticket notes. No local AI call."
+        },
+        "method:AbisAsk::number": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). Ask anything: the question and the table and column names go to Sahdev Cloud POST abis/insight; a checked query runs here and its rows never leave, or the AI words an answer from ticket notes. No local AI call."
+        },
+        "method:AbisAsk::plain": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). Ask anything: the question and the table and column names go to Sahdev Cloud POST abis/insight; a checked query runs here and its rows never leave, or the AI words an answer from ticket notes. No local AI call."
+        },
+        "method:AbisAsk::schema": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). Ask anything: the question and the table and column names go to Sahdev Cloud POST abis/insight; a checked query runs here and its rows never leave, or the AI words an answer from ticket notes. No local AI call."
+        },
+        "method:AbisCards::approve": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). Ticket reading: tickets go to Sahdev Cloud POST batch/summaries (purpose abis_card, task \"abis\") within the amount the owner approved; the answer is a short note per ticket, stored in the warehouse. No local AI call."
+        },
+        "method:AbisCards::cloud": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). Ticket reading: tickets go to Sahdev Cloud POST batch/summaries (purpose abis_card, task \"abis\") within the amount the owner approved; the answer is a short note per ticket, stored in the warehouse. No local AI call."
+        },
+        "method:AbisCards::collect": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). Ticket reading: tickets go to Sahdev Cloud POST batch/summaries (purpose abis_card, task \"abis\") within the amount the owner approved; the answer is a short note per ticket, stored in the warehouse. No local AI call."
+        },
+        "method:AbisCards::due": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). Ticket reading: tickets go to Sahdev Cloud POST batch/summaries (purpose abis_card, task \"abis\") within the amount the owner approved; the answer is a short note per ticket, stored in the warehouse. No local AI call."
+        },
+        "method:AbisCards::dueBind": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). Ticket reading: tickets go to Sahdev Cloud POST batch/summaries (purpose abis_card, task \"abis\") within the amount the owner approved; the answer is a short note per ticket, stored in the warehouse. No local AI call."
+        },
+        "method:AbisCards::ensureTable": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). Ticket reading: tickets go to Sahdev Cloud POST batch/summaries (purpose abis_card, task \"abis\") within the amount the owner approved; the answer is a short note per ticket, stored in the warehouse. No local AI call."
+        },
+        "method:AbisCards::fact": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). Ticket reading: tickets go to Sahdev Cloud POST batch/summaries (purpose abis_card, task \"abis\") within the amount the owner approved; the answer is a short note per ticket, stored in the warehouse. No local AI call."
+        },
+        "method:AbisCards::messages": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). Ticket reading: tickets go to Sahdev Cloud POST batch/summaries (purpose abis_card, task \"abis\") within the amount the owner approved; the answer is a short note per ticket, stored in the warehouse. No local AI call."
+        },
+        "method:AbisCards::parse": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). Ticket reading: tickets go to Sahdev Cloud POST batch/summaries (purpose abis_card, task \"abis\") within the amount the owner approved; the answer is a short note per ticket, stored in the warehouse. No local AI call."
+        },
+        "method:AbisCards::plain": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). Ticket reading: tickets go to Sahdev Cloud POST batch/summaries (purpose abis_card, task \"abis\") within the amount the owner approved; the answer is a short note per ticket, stored in the warehouse. No local AI call."
+        },
+        "method:AbisCards::quote": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). Ticket reading: tickets go to Sahdev Cloud POST batch/summaries (purpose abis_card, task \"abis\") within the amount the owner approved; the answer is a short note per ticket, stored in the warehouse. No local AI call."
+        },
+        "method:AbisCards::search": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). Ticket reading: tickets go to Sahdev Cloud POST batch/summaries (purpose abis_card, task \"abis\") within the amount the owner approved; the answer is a short note per ticket, stored in the warehouse. No local AI call."
+        },
+        "method:AbisCards::state": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). Ticket reading: tickets go to Sahdev Cloud POST batch/summaries (purpose abis_card, task \"abis\") within the amount the owner approved; the answer is a short note per ticket, stored in the warehouse. No local AI call."
+        },
+        "method:AbisCards::tick": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). Ticket reading: tickets go to Sahdev Cloud POST batch/summaries (purpose abis_card, task \"abis\") within the amount the owner approved; the answer is a short note per ticket, stored in the warehouse. No local AI call."
+        },
+        "method:AbisCards::usage": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). Ticket reading: tickets go to Sahdev Cloud POST batch/summaries (purpose abis_card, task \"abis\") within the amount the owner approved; the answer is a short note per ticket, stored in the warehouse. No local AI call."
+        },
+        "method:AbisCards::waiting": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). Ticket reading: tickets go to Sahdev Cloud POST batch/summaries (purpose abis_card, task \"abis\") within the amount the owner approved; the answer is a short note per ticket, stored in the warehouse. No local AI call."
+        },
+        "method:AbisCopy::columns": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). The one-way copy: allowlisted columns only (never a password, card, token or email body), copied by MySQL itself in resumable pieces; changes and deletions follow. WHMCS is only read."
+        },
+        "method:AbisCopy::counts": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). The one-way copy: allowlisted columns only (never a password, card, token or email body), copied by MySQL itself in resumable pieces; changes and deletions follow. WHMCS is only read."
+        },
+        "method:AbisCopy::ensureTables": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). The one-way copy: allowlisted columns only (never a password, card, token or email body), copied by MySQL itself in resumable pieces; changes and deletions follow. WHMCS is only read."
+        },
+        "method:AbisCopy::finish": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). The one-way copy: allowlisted columns only (never a password, card, token or email body), copied by MySQL itself in resumable pieces; changes and deletions follow. WHMCS is only read."
+        },
+        "method:AbisCopy::firstId": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). The one-way copy: allowlisted columns only (never a password, card, token or email body), copied by MySQL itself in resumable pieces; changes and deletions follow. WHMCS is only read."
+        },
+        "method:AbisCopy::forgetClient": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). The one-way copy: allowlisted columns only (never a password, card, token or email body), copied by MySQL itself in resumable pieces; changes and deletions follow. WHMCS is only read."
+        },
+        "method:AbisCopy::next": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). The one-way copy: allowlisted columns only (never a password, card, token or email body), copied by MySQL itself in resumable pieces; changes and deletions follow. WHMCS is only read."
+        },
+        "method:AbisCopy::quoted": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). The one-way copy: allowlisted columns only (never a password, card, token or email body), copied by MySQL itself in resumable pieces; changes and deletions follow. WHMCS is only read."
+        },
+        "method:AbisCopy::reset": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). The one-way copy: allowlisted columns only (never a password, card, token or email body), copied by MySQL itself in resumable pieces; changes and deletions follow. WHMCS is only read."
+        },
+        "method:AbisCopy::state": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). The one-way copy: allowlisted columns only (never a password, card, token or email body), copied by MySQL itself in resumable pieces; changes and deletions follow. WHMCS is only read."
+        },
+        "method:AbisCopy::step": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). The one-way copy: allowlisted columns only (never a password, card, token or email body), copied by MySQL itself in resumable pieces; changes and deletions follow. WHMCS is only read."
+        },
+        "method:AbisCopy::tables": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). The one-way copy: allowlisted columns only (never a password, card, token or email body), copied by MySQL itself in resumable pieces; changes and deletions follow. WHMCS is only read."
+        },
+        "method:AbisCopy::tick": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). The one-way copy: allowlisted columns only (never a password, card, token or email body), copied by MySQL itself in resumable pieces; changes and deletions follow. WHMCS is only read."
+        },
+        "method:AbisCopy::top": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). The one-way copy: allowlisted columns only (never a password, card, token or email body), copied by MySQL itself in resumable pieces; changes and deletions follow. WHMCS is only read."
+        },
+        "method:AbisCopy::topUp": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). The one-way copy: allowlisted columns only (never a password, card, token or email body), copied by MySQL itself in resumable pieces; changes and deletions follow. WHMCS is only read."
+        },
+        "method:AbisDb::adopt": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). The size check (counts only) and the three homes of the warehouse: a database Sahdev creates, one the owner created, or own tables in the WHMCS database. Refuses a database that holds other tables; removal drops only its own tables."
+        },
+        "method:AbisDb::connect": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). The size check (counts only) and the three homes of the warehouse: a database Sahdev creates, one the owner created, or own tables in the WHMCS database. Refuses a database that holds other tables; removal drops only its own tables."
+        },
+        "method:AbisDb::count": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). The size check (counts only) and the three homes of the warehouse: a database Sahdev creates, one the owner created, or own tables in the WHMCS database. Refuses a database that holds other tables; removal drops only its own tables."
+        },
+        "method:AbisDb::create": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). The size check (counts only) and the three homes of the warehouse: a database Sahdev creates, one the owner created, or own tables in the WHMCS database. Refuses a database that holds other tables; removal drops only its own tables."
+        },
+        "method:AbisDb::no": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). The size check (counts only) and the three homes of the warehouse: a database Sahdev creates, one the owner created, or own tables in the WHMCS database. Refuses a database that holds other tables; removal drops only its own tables."
+        },
+        "method:AbisDb::plain": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). The size check (counts only) and the three homes of the warehouse: a database Sahdev creates, one the owner created, or own tables in the WHMCS database. Refuses a database that holds other tables; removal drops only its own tables."
+        },
+        "method:AbisDb::refuseName": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). The size check (counts only) and the three homes of the warehouse: a database Sahdev creates, one the owner created, or own tables in the WHMCS database. Refuses a database that holds other tables; removal drops only its own tables."
+        },
+        "method:AbisDb::remove": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). The size check (counts only) and the three homes of the warehouse: a database Sahdev creates, one the owner created, or own tables in the WHMCS database. Refuses a database that holds other tables; removal drops only its own tables."
+        },
+        "method:AbisDb::same": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). The size check (counts only) and the three homes of the warehouse: a database Sahdev creates, one the owner created, or own tables in the WHMCS database. Refuses a database that holds other tables; removal drops only its own tables."
+        },
+        "method:AbisDb::size": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). The size check (counts only) and the three homes of the warehouse: a database Sahdev creates, one the owner created, or own tables in the WHMCS database. Refuses a database that holds other tables; removal drops only its own tables."
+        },
+        "method:AbisDb::suggest": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). The size check (counts only) and the three homes of the warehouse: a database Sahdev creates, one the owner created, or own tables in the WHMCS database. Refuses a database that holds other tables; removal drops only its own tables."
+        },
+        "method:AbisDrafts::draft": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). Content drafts: a knowledge base article, predefined reply or blog post drafted by Sahdev Cloud POST abis/insight from the notes of solved tickets. Nothing is saved in WHMCS; staff copy the text."
+        },
+        "method:AbisDrafts::topics": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). Content drafts: a knowledge base article, predefined reply or blog post drafted by Sahdev Cloud POST abis/insight from the notes of solved tickets. Nothing is saved in WHMCS; staff copy the text."
+        },
+        "method:AbisFacts::base": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). The dashboards: figures worked out by SQL on the warehouse, in the main currency. No AI."
+        },
+        "method:AbisFacts::block": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). The dashboards: figures worked out by SQL on the warehouse, in the main currency. No AI."
+        },
+        "method:AbisFacts::clientsByCountry": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). The dashboards: figures worked out by SQL on the warehouse, in the main currency. No AI."
+        },
+        "method:AbisFacts::clientsByTickets": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). The dashboards: figures worked out by SQL on the warehouse, in the main currency. No AI."
+        },
+        "method:AbisFacts::dashboards": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). The dashboards: figures worked out by SQL on the warehouse, in the main currency. No AI."
+        },
+        "method:AbisFacts::has": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). The dashboards: figures worked out by SQL on the warehouse, in the main currency. No AI."
+        },
+        "method:AbisFacts::money": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). The dashboards: figures worked out by SQL on the warehouse, in the main currency. No AI."
+        },
+        "method:AbisFacts::moneyByMonth": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). The dashboards: figures worked out by SQL on the warehouse, in the main currency. No AI."
+        },
+        "method:AbisFacts::monthly": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). The dashboards: figures worked out by SQL on the warehouse, in the main currency. No AI."
+        },
+        "method:AbisFacts::moods": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). The dashboards: figures worked out by SQL on the warehouse, in the main currency. No AI."
+        },
+        "method:AbisFacts::mrr": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). The dashboards: figures worked out by SQL on the warehouse, in the main currency. No AI."
+        },
+        "method:AbisFacts::rows": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). The dashboards: figures worked out by SQL on the warehouse, in the main currency. No AI."
+        },
+        "method:AbisFacts::servicesByMonth": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). The dashboards: figures worked out by SQL on the warehouse, in the main currency. No AI."
+        },
+        "method:AbisFacts::servicesByProduct": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). The dashboards: figures worked out by SQL on the warehouse, in the main currency. No AI."
+        },
+        "method:AbisFacts::ticketsByDepartment": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). The dashboards: figures worked out by SQL on the warehouse, in the main currency. No AI."
+        },
+        "method:AbisFacts::ticketsByHour": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). The dashboards: figures worked out by SQL on the warehouse, in the main currency. No AI."
+        },
+        "method:AbisFacts::ticketsByMonth": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). The dashboards: figures worked out by SQL on the warehouse, in the main currency. No AI."
+        },
+        "method:AbisFacts::tiles": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). The dashboards: figures worked out by SQL on the warehouse, in the main currency. No AI."
+        },
+        "method:AbisFacts::topics": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). The dashboards: figures worked out by SQL on the warehouse, in the main currency. No AI."
+        },
+        "method:AbisFacts::unpaidByAge": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). The dashboards: figures worked out by SQL on the warehouse, in the main currency. No AI."
+        },
+        "method:AbisGuard::check": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). The guard on AI-written queries: one SELECT on warehouse tables only, no WHMCS table, no other database, row and time limits, run in a read-only transaction."
+        },
+        "method:AbisGuard::no": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). The guard on AI-written queries: one SELECT on warehouse tables only, no WHMCS table, no other database, row and time limits, run in a read-only transaction."
+        },
+        "method:AbisGuard::realTables": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). The guard on AI-written queries: one SELECT on warehouse tables only, no WHMCS table, no other database, row and time limits, run in a read-only transaction."
+        },
+        "method:AbisGuard::run": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). The guard on AI-written queries: one SELECT on warehouse tables only, no WHMCS table, no other database, row and time limits, run in a read-only transaction."
+        },
+        "method:AbisGuard::tables": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). The guard on AI-written queries: one SELECT on warehouse tables only, no WHMCS table, no other database, row and time limits, run in a read-only transaction."
+        },
+        "method:AbisPage::after": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). The page shell and the operations behind ajax.php action abis; permission checks and the locked state without the add-on."
+        },
+        "method:AbisPage::ajax": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). The page shell and the operations behind ajax.php action abis; permission checks and the locked state without the add-on."
+        },
+        "method:AbisPage::mayManage": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). The page shell and the operations behind ajax.php action abis; permission checks and the locked state without the add-on."
+        },
+        "method:AbisPage::mayUse": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). The page shell and the operations behind ajax.php action abis; permission checks and the locked state without the add-on."
+        },
+        "method:AbisPage::op": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). The page shell and the operations behind ajax.php action abis; permission checks and the locked state without the add-on."
+        },
+        "method:AbisPage::render": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). The page shell and the operations behind ajax.php action abis; permission checks and the locked state without the add-on."
+        },
+        "method:AbisPage::status": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). The page shell and the operations behind ajax.php action abis; permission checks and the locked state without the add-on."
+        },
+        "method:AbisPage::text": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). The page shell and the operations behind ajax.php action abis; permission checks and the locked state without the add-on."
+        },
+        "method:AbisSim::churn": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). What-ifs (price rise, fewer services ending, more tickets): arithmetic on the warehouse. No AI, nothing is changed."
+        },
+        "method:AbisSim::n": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). What-ifs (price rise, fewer services ending, more tickets): arithmetic on the warehouse. No AI, nothing is changed."
+        },
+        "method:AbisSim::price": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). What-ifs (price rise, fewer services ending, more tickets): arithmetic on the warehouse. No AI, nothing is changed."
+        },
+        "method:AbisSim::products": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). What-ifs (price rise, fewer services ending, more tickets): arithmetic on the warehouse. No AI, nothing is changed."
+        },
+        "method:AbisSim::recurring": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). What-ifs (price rise, fewer services ending, more tickets): arithmetic on the warehouse. No AI, nothing is changed."
+        },
+        "method:AbisSim::run": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). What-ifs (price rise, fewer services ending, more tickets): arithmetic on the warehouse. No AI, nothing is changed."
+        },
+        "method:AbisSim::staff": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). What-ifs (price rise, fewer services ending, more tickets): arithmetic on the warehouse. No AI, nothing is changed."
+        },
+        "method:AbisSim::tile": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). What-ifs (price rise, fewer services ending, more tickets): arithmetic on the warehouse. No AI, nothing is changed."
+        },
+        "method:AdminController::abis": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). The page Workspace > Intelligence Suite: size check, warehouse set-up, the copy, dashboards, Ask anything, content drafts and what-ifs. Behind PERM_METRICS_VIEW; set-up, approval of the reading amount and removal need PERM_SETTINGS_MANAGE."
+        },
+        "table:tblsahdevcli_abis_kv": {
+            "disposition": "connector",
+            "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). Shared core: the control table tblsahdevcli_abis_kv, settings, where the warehouse lives, the add-on switch and the cron entry."
         }
     }
 }
