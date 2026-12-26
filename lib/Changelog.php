@@ -13,6 +13,13 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.10.91', 'date' => '2026-12-26', 'title' => 'Five small corrections', 'changes' => [
+            ['fixed', 'On the client area AI page, two chats of the same client could answer at the same time when both were sent in the same moment. Now one of them is told to wait.'],
+            ['fixed', 'A "Recent Messages Limit" of 0 or less made Sahdev send every reply of a ticket to the AI. It now counts as 1 (the ticket\'s first message only), and the Draft refine list shows the same.'],
+            ['fixed', 'When you ask the customer to approve a fix and name two different live chats (one pasted in the ticket box, one chosen), Sahdev now says so. Before, the pasted one was ignored without a word.'],
+            ['fixed', 'Business reports: a service whose billing cycle is written in another letter case (for example "annually") could stop the price rise view with an error. It now counts as the same cycle.'],
+            ['fixed', 'Updates: when a new version fails its self-check and the previous version cannot be put back, the message now says so and names the folder that keeps the previous version. Before, it always said the previous version was put back.'],
+        ]],
         ['version' => '6.10.89', 'date' => '2026-12-26', 'title' => 'The staff app no longer says "All clear" over a server that is not watched', 'changes' => [
             ['fixed', 'The staff app said "All clear" while Sahdev could not read one of your servers. With app 2.2.43, the incident card (widget) on the home screen of the phone turns yellow and says how many servers are not watched, and the Incidents screen says the same and points you to its Servers tab.'],
         ]],
