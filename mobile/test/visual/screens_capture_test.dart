@@ -10,14 +10,17 @@ import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sahdev_mobile/config/theme_config.dart';
 import 'package:sahdev_mobile/features/billing/invoice_payment_screen.dart';
 import 'package:sahdev_mobile/features/clients/client_edit_screen.dart';
+import 'package:sahdev_mobile/features/copilot/copilot_screen.dart';
 import 'package:sahdev_mobile/features/dashboard/dashboard_screen.dart';
 import 'package:sahdev_mobile/features/domains/domain_detail_screen.dart';
+import 'package:sahdev_mobile/features/fix_chat/changes_screen.dart';
 import 'package:sahdev_mobile/features/orders/order_detail_screen.dart';
 import 'package:sahdev_mobile/features/orders/orders_screen.dart';
 import 'package:sahdev_mobile/features/search/search_screen.dart';
@@ -47,6 +50,30 @@ final _run = Platform.environment.containsKey('SDV_CAPTURE');
 /// Sample answers for the WHMCS admin screens (lib/features), which call through OpsClient.
 Map<String, dynamic>? _opsFixture(String action) {
   switch (action) {
+    case 'mobile_copilot_sessions':
+      return {'can_send_images': true, 'sessions': [{'session_uuid': 'copilot_abc', 'title': 'Suspended accounts this week', 'preview': 'Two wait.'}]};
+    case 'mobile_copilot_history':
+      return {
+        'session_id': 7,
+        'title': 'Suspended accounts this week',
+        'messages': [
+          {'role': 'user', 'text': 'Which suspended accounts paid this week?'},
+          {'role': 'assistant', 'text': 'Two accounts paid and are still suspended: sharmatraders.in and kavyarao.in.'},
+        ],
+      };
+    case 'mobile_changes':
+      return {
+        'total': 1,
+        'entries': [
+          {'id': 'op-17', 'at': 1796800000, 'domain': 'ananya.design', 'account': 'ananya', 'server': 'web01', 'label': 'PHP 7.4 to 8.1', 'kind': 'php_version', 'status': 'kept', 'result': 'Done. The site answers 200.', 'by': 'Aarav Mehta', 'via': 'Fix chat', 'undo_until': 1796972800, 'can_undo': true, 'one_way': false, 'client_id': 7, 'ticket_id': 0, 'chat_uuid': 'chat-1'},
+        ],
+      };
+    case 'mobile_mcp_actions':
+      return {
+        'actions': [
+          {'id': 9, 'tool': 'cpanel_email_add_forwarder', 'status': 'done', 'reversible': true, 'error': null, 'by': 'Sahdev AI for Ops Copilot (Aarav)', 'at': '2026-12-14T10:00:00Z', 'until': '2026-12-16T10:00:00Z', 'connection': 'sharmatraders.in (sharmatr)', 'source': 'whmcs', 'service_id': 42, 'cp_user': 'sharmatr', 'fields': ['domain', 'email', 'fwdemail'], 'whmcs_history': false, 'can_undo': true, 'can_redo': false},
+        ],
+      };
     case 'mobile_dashboard':
       return {
         'generated_at': '2026-12-04 14:10',
@@ -391,12 +418,13 @@ Map<String, dynamic> _fixture(String action, Map<String, String> q) {
       return {
         ...ok,
         'session_status': 'active',
+        'can_send_images': true,
         'typing': {'is_typing': true, 'preview': 'paid 2:10 pm, upi ref ends 4471'},
         'messages': [
           {'id': 1, 'sender_type': 'system', 'text': 'Chat started on sharmatraders.in/clientarea · 14:02', 'time_format': '14:02'},
           {'id': 2, 'sender_type': 'client', 'sender_name': 'Rohit Sharma', 'text': 'Hi, my website is showing account suspended', 'time_format': '14:02'},
           {'id': 3, 'sender_type': 'ai', 'sender_name': 'Sahdev AI', 'text': 'I can see invoice #20481 for 1,499.00 was due on 28 Nov and the hosting was suspended on 1 Dec. If you paid recently, it can take a few minutes to update.', 'time_format': '14:02'},
-          {'id': 4, 'sender_type': 'client', 'sender_name': 'Rohit Sharma', 'text': 'I paid by UPI ten minutes ago, still suspended. Talk to a person please', 'time_format': '14:05'},
+          {'id': 4, 'sender_type': 'client', 'sender_name': 'Rohit Sharma', 'text': 'I paid by UPI ten minutes ago, still suspended. Talk to a person please', 'time_format': '14:05', 'images': ['4-0']},
           {'id': 5, 'sender_type': 'system', 'text': 'Rohit asked for a person · AI paused', 'time_format': '14:05'},
           {'id': 6, 'sender_type': 'admin', 'sender_name': 'Aarav', 'text': 'Hi Rohit, checking your payment now. One minute.', 'time_format': '14:06'},
         ],
@@ -444,6 +472,7 @@ Map<String, dynamic> _fixture(String action, Map<String, String> q) {
     case 'mobile_ticket_detail':
       return {
         ...ok,
+        'can_send_images': true,
         'ticket': {
           'id': 48213,
           'tid': 'WXT-482130',
@@ -459,7 +488,7 @@ Map<String, dynamic> _fixture(String action, Map<String, String> q) {
           'flag': 1,
         },
         'thread': [
-          {'id': 1, 'sender_name': 'Ananya Iyer', 'date': 'today 09:52', 'message': 'Hi, after updating plugins this morning the site only shows **There has been a critical error**. The shop is down and orders are coming in. Please help urgently.', 'is_staff': false},
+          {'id': 1, 'sender_name': 'Ananya Iyer', 'date': 'today 09:52', 'message': 'Hi, after updating plugins this morning the site only shows **There has been a critical error**. The shop is down and orders are coming in. Please help urgently.', 'is_staff': false, 'images': ['t48213-0']},
           {'id': 2, 'sender_name': 'Aarav Mehta', 'date': 'today 09:58', 'message': 'Checked the error log: `cache-pro/loader.php` line 88. Probably the plugin update.', 'is_staff': true, 'is_note': true},
         ],
         'departments': [
@@ -544,7 +573,16 @@ Map<String, dynamic> _fixture(String action, Map<String, String> q) {
     case 'mobile_invoice_detail':
       return _invoiceDetail(int.tryParse(q['invoice_id'] ?? '') ?? 20481);
     case 'mobile_canned_responses':
-      return {...ok, 'responses': []};
+      return {
+        ...ok,
+        'responses': [
+          {'id': 1, 'title': 'Payment received', 'shortcut': '/paid', 'content': 'Thank you, your payment is in. The service comes back within a few minutes.'},
+          {'id': 2, 'title': 'Need a screenshot', 'shortcut': '/shot', 'content': 'Could you send a screenshot of the error you see?'},
+        ],
+      };
+    case 'mobile_chat_image':
+    case 'mobile_ticket_image':
+      return {...ok, 'data': base64Encode(File('assets/images/logo.png').readAsBytesSync())};
     default:
       return {...ok};
   }
@@ -792,6 +830,7 @@ void main() {
       final data = _opsFixture(action);
       return data == null ? ApiResponse(success: false, message: 'No sample for $action') : ApiResponse(success: true, data: data);
     };
+    FlutterSecureStorage.setMockInitialValues({});
     SharedPreferences.setMockInitialValues({
       'whmcs_url': 'https://clients.examplehost.in',
       'mobile_token': 'sample-token',
@@ -833,6 +872,14 @@ void main() {
     BackgroundService().stopPolling();
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 3));
+  }
+
+  // A picture is read, then decoded, both outside the test's own clock.
+  Future<void> settlePictures(WidgetTester tester) async {
+    for (var i = 0; i < 3; i++) {
+      await tester.runAsync(() => Future.delayed(const Duration(milliseconds: 200)));
+      await tester.pump(const Duration(milliseconds: 100));
+    }
   }
 
   Future<void> tapText(WidgetTester tester, String text) async {
@@ -929,9 +976,19 @@ void main() {
     final m = dark ? 'dark' : 'light';
     testWidgets('pair $m', (t) => shot(t, '01-pair-$m', const LoginScreen(), dark: dark), skip: !_run);
     testWidgets('chats $m', (t) => shot(t, '02-chats-$m', const HomeShell(), dark: dark), skip: !_run);
-    testWidgets('chat $m', (t) => shot(t, '03-chat-$m', const ChatScreen(sessionId: 1, sessionUuid: 'u1', clientName: 'Rohit Sharma', initialTakenOver: false, clientId: 1), dark: dark), skip: !_run);
+    testWidgets('chat $m', (t) => shot(t, '03-chat-$m', const ChatScreen(sessionId: 1, sessionUuid: 'u1', clientName: 'Rohit Sharma', initialTakenOver: false, clientId: 1), dark: dark, then: () => settlePictures(t)), skip: !_run);
+    testWidgets('chat canned $m', (t) => shot(t, '37-chat-canned-$m', const ChatScreen(sessionId: 1, sessionUuid: 'u1', clientName: 'Rohit Sharma', initialTakenOver: true, clientId: 1), dark: dark, then: () async {
+      await t.enterText(find.byType(TextField).last, '/');
+      await settlePictures(t);
+    }), skip: !_run);
+    testWidgets('copilot $m', (t) => shot(t, '38-copilot-$m', const CopilotScreen(), dark: dark), skip: !_run);
+    testWidgets('copilot menu $m', (t) => shot(t, '38b-copilot-menu-$m', const CopilotScreen(), dark: dark, then: () async {
+      await t.tap(find.byKey(const Key('copilot-menu')));
+      await t.pump();
+    }), skip: !_run);
+    testWidgets('changes $m', (t) => shot(t, '39-changes-$m', const ChangesScreen(), dark: dark), skip: !_run);
     testWidgets('tickets $m', (t) => shot(t, '04-tickets-$m', const HomeShell(initialTab: 1), dark: dark), skip: !_run);
-    testWidgets('ticket $m', (t) => shot(t, '05-ticket-$m', const TicketDetailScreen(ticketId: 48213), dark: dark), skip: !_run);
+    testWidgets('ticket $m', (t) => shot(t, '05-ticket-$m', const TicketDetailScreen(ticketId: 48213), dark: dark, then: () => settlePictures(t)), skip: !_run);
     // Brings [text] to the top of the list (clear of the reply bar) and taps it. A lazy list builds
     // rows below the screen, so "found" alone does not mean on screen.
     Future<void> reveal(WidgetTester t, String text, {bool tap = true}) async {

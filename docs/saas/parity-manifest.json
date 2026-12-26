@@ -20767,6 +20767,46 @@
         "method:AbisGuard::ansiQuotes": {
             "disposition": "connector",
             "reviewed": "Advance Business Intelligence Suite (add-on \"abis\"). The guard on AI-written queries: one SELECT on warehouse tables only, no WHMCS table, no other database, row and time limits, run in a read-only transaction."
+        },
+        "ajax_action:mobile_copilot_image": {
+            "disposition": "connector",
+            "reviewed": "6.10.96: pictures from and to the staff app (live chat, tickets, Copilot screenshots), checked and drawn again by ClientAiImages; stays in the connector, the files live on the WHMCS server and in WHMCS."
+        },
+        "ajax_action:mobile_ticket_image": {
+            "disposition": "connector",
+            "reviewed": "6.10.96: pictures from and to the staff app (live chat, tickets, Copilot screenshots), checked and drawn again by ClientAiImages; stays in the connector, the files live on the WHMCS server and in WHMCS."
+        },
+        "file:lib/TicketPictures.php": {
+            "disposition": "connector",
+            "reviewed": "6.10.96: pictures from and to the staff app (live chat, tickets, Copilot screenshots), checked and drawn again by ClientAiImages; stays in the connector, the files live on the WHMCS server and in WHMCS."
+        },
+        "method:ClientAiImages::drawn": {
+            "disposition": "connector",
+            "reviewed": "6.10.96: pictures from and to the staff app (live chat, tickets, Copilot screenshots), checked and drawn again by ClientAiImages; stays in the connector, the files live on the WHMCS server and in WHMCS."
+        },
+        "method:CopilotImages::forApp": {
+            "disposition": "connector",
+            "reviewed": "6.10.96: pictures from and to the staff app (live chat, tickets, Copilot screenshots), checked and drawn again by ClientAiImages; stays in the connector, the files live on the WHMCS server and in WHMCS."
+        },
+        "method:TicketPictures::attachments": {
+            "disposition": "connector",
+            "reviewed": "6.10.96: pictures from and to the staff app (live chat, tickets, Copilot screenshots), checked and drawn again by ClientAiImages; stays in the connector, the files live on the WHMCS server and in WHMCS."
+        },
+        "method:TicketPictures::forApp": {
+            "disposition": "connector",
+            "reviewed": "6.10.96: pictures from and to the staff app (live chat, tickets, Copilot screenshots), checked and drawn again by ClientAiImages; stays in the connector, the files live on the WHMCS server and in WHMCS."
+        },
+        "method:TicketPictures::names": {
+            "disposition": "connector",
+            "reviewed": "6.10.96: pictures from and to the staff app (live chat, tickets, Copilot screenshots), checked and drawn again by ClientAiImages; stays in the connector, the files live on the WHMCS server and in WHMCS."
+        },
+        "mobile_call:mobile_copilot_image": {
+            "disposition": "connector",
+            "reviewed": "6.10.96: pictures from and to the staff app (live chat, tickets, Copilot screenshots), checked and drawn again by ClientAiImages; stays in the connector, the files live on the WHMCS server and in WHMCS."
+        },
+        "mobile_call:mobile_ticket_image": {
+            "disposition": "connector",
+            "reviewed": "6.10.96: pictures from and to the staff app (live chat, tickets, Copilot screenshots), checked and drawn again by ClientAiImages; stays in the connector, the files live on the WHMCS server and in WHMCS."
         }
     }
 }

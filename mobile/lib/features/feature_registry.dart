@@ -9,7 +9,6 @@ import 'domain_watch/domain_watch_screen.dart';
 import 'fix_chat/changes_screen.dart';
 import 'fix_chat/fix_chat_screen.dart';
 import 'incidents/incidents_entry.dart';
-import 'mcp/mcp_actions_screen.dart';
 import 'mcp/mcp_screen.dart';
 import 'orders/order_detail_screen.dart';
 import 'orders/orders_screen.dart';
@@ -37,11 +36,10 @@ final List<FeatureEntry> featureEntries = [
   // Sahdev looks inside a customer's hosting account and proposes fixes; every change is stored in WHMCS
   // with the admin's name. The connector checks the Sahdev ops-execute permission on each write.
   FeatureEntry(id: 'fix_chat', title: 'Fix chat', icon: Icons.build_circle_outlined, builder: (_) => const FixChatScreen()),
+  // One list: the WHMCS history and what Sahdev AI changed through MCP connectors (a separate "AI changes" until 2.2.44).
   FeatureEntry(id: 'changes', title: 'Changes', icon: Icons.history, builder: (_) => const ChangesScreen()),
-  // 2.2.35: which WHMCS servers Sahdev AI may work in through MCP connectors (connector 6.9.88+), and the changes
-  // it made there, with Undo. The connector checks the Site fixes right on each call.
+  // 2.2.35: which WHMCS servers Sahdev AI may work in through MCP connectors (connector 6.9.88+). The connector checks the Site fixes right on each call.
   FeatureEntry(id: 'mcp', title: 'MCP connectors', icon: Icons.electrical_services_outlined, builder: (_) => const McpScreen()),
-  FeatureEntry(id: 'ai_changes', title: 'AI changes', icon: Icons.auto_fix_high_outlined, builder: (_) => const McpActionsScreen()),
   incidentsFeatureEntry, // the Incident Center on the phone (incidents/incidents_entry.dart)
   // Paid domains not yet right at the registrar; needs Incident access in Sahdev as well.
   FeatureEntry(

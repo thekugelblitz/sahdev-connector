@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../ui/sd_ui.dart';
+import '../fix_chat/changes_screen.dart';
 import '../shared/ops_ui.dart';
-import 'mcp_actions_screen.dart';
 import 'mcp_api.dart';
 
 const _switchOrder = ['mcp_tools_enabled', 'mcp_tools_copilot', 'mcp_tools_fix_chat', 'mcp_tools_changes'];
@@ -146,9 +146,9 @@ class _McpScreenState extends State<McpScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('MCP connectors'), actions: [
         IconButton(
-          tooltip: 'AI changes',
+          tooltip: 'Changes',
           icon: const Icon(Icons.history),
-          onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const McpActionsScreen())),
+          onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ChangesScreen())),
         ),
       ]),
       floatingActionButton: _dirty

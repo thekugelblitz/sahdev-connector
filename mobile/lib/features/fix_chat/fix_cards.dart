@@ -20,12 +20,17 @@ SdTone changeTone(String state) => switch (state.toLowerCase()) {
       _ => SdTone.neutral,
     };
 
+/// A server time: Unix seconds (the change history in WHMCS) or a date text. Null when it is neither.
+DateTime? fixDate(Object? raw) {
+  final s = '${raw ?? ''}';
+  if (RegExp(r'^\d{9,11}$').hasMatch(s)) return DateTime.fromMillisecondsSinceEpoch(int.parse(s) * 1000);
+  return DateTime.tryParse(s.contains('T') ? s : s.replaceFirst(' ', 'T'))?.toLocal();
+}
+
 /// "10 Dec, 14:02" from a server time; the text itself when it is not a time.
 String fixTime(Object? raw) {
-  final s = '${raw ?? ''}';
-  if (s.isEmpty) return '';
-  final t = DateTime.tryParse(s.contains('T') ? s : s.replaceFirst(' ', 'T'));
-  return t == null ? s : DateFormat('d MMM, HH:mm').format(t.toLocal());
+  final t = fixDate(raw);
+  return t == null ? '${raw ?? ''}' : DateFormat('d MMM, HH:mm').format(t);
 }
 
 /// Asks, then undoes change [opId]. Returns the updated entry, or null when kept or refused.
@@ -217,7 +222,8 @@ class _ChangeCardState extends State<ChangeCard> {
     final e = _card;
     String s(String k) => '${e[k] ?? ''}';
     final where = [s('domain'), s('account')].where((v) => v.isNotEmpty).join(' · ');
-    final who = [s('by'), if (s('via').isNotEmpty) 'via ${s('via')}', fixTime(e['at'])].where((v) => v.isNotEmpty).join(' · ');
+    final via = s('via_text').isEmpty ? s('via') : s('via_text');
+    final who = [s('by'), if (via.isNotEmpty) 'via $via', fixTime(e['at'])].where((v) => v.isNotEmpty).join(' · ');
     final canUndo = e['can_undo'] == true;
     return Padding(
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),

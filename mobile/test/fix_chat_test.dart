@@ -242,15 +242,15 @@ void main() {
 
   testWidgets('changes: opens on one site, filters by state and undoes', (tester) async {
     await pump(tester, const ChangesScreen(site: 'example.com'));
-    expect(calls.single.action, 'mobile_changes');
-    expect(calls.single.post, isFalse);
-    expect(calls.single.params, {'site': 'example.com', 'page': '1'});
+    expect(calls.map((c) => c.action), ['mobile_changes', 'mobile_mcp_actions']);
+    expect(calls.first.post, isFalse);
+    expect(calls.first.params, {'site': 'example.com', 'page': '1'});
     expect(find.text('PHP 7.4 to 8.1'), findsOneWidget);
     expect(find.textContaining('via Fix chat'), findsOneWidget);
 
     await tester.tap(find.text('Can undo'));
     await tester.pumpAndSettle();
-    expect(calls.last.params, {'site': 'example.com', 'state': 'can_undo', 'page': '1'});
+    expect(calls.lastWhere((c) => c.action == 'mobile_changes').params, {'site': 'example.com', 'state': 'can_undo', 'page': '1'});
 
     await tester.tap(find.text('Undo'));
     await tester.pumpAndSettle();
