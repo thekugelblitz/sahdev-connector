@@ -10,6 +10,9 @@ import 'package:provider/provider.dart';
 import '../config/accents.dart';
 import '../config/theme_config.dart';
 import '../providers/theme_provider.dart';
+import 'motion.dart';
+
+export 'motion.dart';
 
 /// Shared building blocks for every screen. Screens use these instead of
 /// hand-styling containers, so the whole app keeps one look.
@@ -106,27 +109,6 @@ class SdPill extends StatelessWidget {
 
 /// White panel with a 1px warm hairline and 18px corners. Optional header row
 /// (title, muted meta, trailing action) over a hairline. Children are separated by hairlines.
-/// Fades in and rises 10 px the first time it appears. Nothing when the phone asks for less motion.
-class SdEnter extends StatelessWidget {
-  final Widget child;
-  const SdEnter({super.key, required this.child});
-
-  @override
-  Widget build(BuildContext context) {
-    if (context.reduceMotion) return child;
-    return TweenAnimationBuilder<double>(
-      tween: Tween(begin: 0, end: 1),
-      duration: const Duration(milliseconds: 320),
-      curve: Curves.easeOutCubic,
-      child: child,
-      builder: (_, t, child) => Opacity(
-        opacity: t,
-        child: Transform.translate(offset: Offset(0, (1 - t) * 10), child: child),
-      ),
-    );
-  }
-}
-
 class SdPanel extends StatelessWidget {
   final String? title;
   final String? meta;
@@ -602,29 +584,34 @@ class _SdLoadingListState extends State<SdLoadingList> with SingleTickerProvider
         );
     return Semantics(
       label: 'Loading',
-      child: Padding(
-        padding: widget.padding.add(EdgeInsets.only(top: MediaQuery.paddingOf(context).top)), // under a glass top
-        child: FadeTransition(
-          opacity: Tween(begin: 0.55, end: 1.0).animate(_c),
-          child: SdPanel(children: [
-            for (var i = 0; i < widget.rows; i++)
-              Padding(
-                padding: const EdgeInsets.all(16),
-                child: Row(children: [
-                  Container(width: 40, height: 40, decoration: BoxDecoration(color: c.sand, shape: BoxShape.circle)),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      bar(140.0 + (i % 3) * 30, 12),
-                      const SizedBox(height: 8),
-                      bar(90, 10),
-                      const SizedBox(height: 8),
-                      bar(200.0 - (i % 2) * 40, 10),
-                    ]),
-                  ),
-                ]),
-              ),
-          ]),
+      // Never scrolls by hand; cuts the last rows off in a short space (a sheet, an open keyboard).
+      child: SingleChildScrollView(
+        primary: false,
+        physics: const NeverScrollableScrollPhysics(),
+        child: Padding(
+          padding: widget.padding.add(EdgeInsets.only(top: MediaQuery.paddingOf(context).top)), // under a glass top
+          child: FadeTransition(
+            opacity: Tween(begin: 0.55, end: 1.0).animate(_c),
+            child: SdPanel(children: [
+              for (var i = 0; i < widget.rows; i++)
+                Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Row(children: [
+                    Container(width: 40, height: 40, decoration: BoxDecoration(color: c.sand, shape: BoxShape.circle)),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        bar(140.0 + (i % 3) * 30, 12),
+                        const SizedBox(height: 8),
+                        bar(90, 10),
+                        const SizedBox(height: 8),
+                        bar(200.0 - (i % 2) * 40, 10),
+                      ]),
+                    ),
+                  ]),
+                ),
+            ]),
+          ),
         ),
       ),
     );
@@ -857,10 +844,7 @@ class _SdTabPageState extends State<SdTabPage> {
                 },
                 child: SizeChangedLayoutNotifier(
                   key: _top,
-                  child: AnimatedSize(
-                    duration: context.reduceMotion ? Duration.zero : const Duration(milliseconds: 220),
-                    curve: Curves.easeOutCubic,
-                    alignment: Alignment.topCenter,
+                  child: SdReveal(
                     child: Column(mainAxisSize: MainAxisSize.min, children: [widget.appBar, ...widget.header]),
                   ),
                 ),
@@ -934,7 +918,8 @@ class _SdSheet extends StatelessWidget {
             Flexible(
               child: Padding(
                 padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-                child: Builder(builder: builder),
+                // A sheet grows with what it loads instead of jumping to its full height.
+                child: SdReveal(child: Builder(builder: builder)),
               ),
             ),
           ]),
@@ -954,8 +939,8 @@ Future<bool> showSdConfirm(
   String cancelLabel = 'Cancel',
 }) async {
   final c = context.sd;
-  final ok = await showDialog<bool>(
-    context: context,
+  final ok = await showSdDialog<bool>(
+    context,
     builder: (ctx) => AlertDialog(
       backgroundColor: c.paper,
       surfaceTintColor: Colors.transparent,

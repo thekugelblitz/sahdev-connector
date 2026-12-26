@@ -3,6 +3,15 @@
 Each new `version:` in pubspec.yaml gets a section here first (newest on top). When it reaches main, the build
 publishes it as release `app-v<version>` with this text, and Sahdev Cloud offers it to every phone.
 
+## 2.2.45
+
+- Improved: every menu opens about twice as fast, with a light tick, and pages change in a third less time.
+- Improved: screens no longer fade in a second time after they open or while you scroll, so lists feel direct.
+- Improved: sheets, the "/" replies, pictures waiting to be sent and the Sahdev AI card on a ticket open and close smoothly instead of jumping.
+- New: messages rise into the conversation, photos fade in, dialogs settle into place, and the Sahdev orb gives under your finger.
+- Improved: more screens show the outline of what is loading instead of a spinner.
+- All of it is skipped or shortened when your phone is set to less motion.
+
 ## 2.2.44
 
 - Fixed: the keyboard stays open when you type "/" for a canned reply in a live chat, and after you pick one.

@@ -123,7 +123,7 @@ class _CloudChatThreadScreenState extends State<CloudChatThreadScreen> with Widg
         ]),
         actions: [
           if (chat != null)
-            PopupMenuButton<String>(
+            SdMenuButton<String>(
               key: const Key('cloud-thread-menu'),
               enabled: !_state.busy,
               onSelected: _do,

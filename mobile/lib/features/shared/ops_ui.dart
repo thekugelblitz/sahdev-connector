@@ -134,8 +134,8 @@ Future<bool> confirmChange(
   Widget Function(BuildContext context, StateSetter setState)? extra,
 }) async {
   var typed = '';
-  final ok = await showDialog<bool>(
-    context: context,
+  final ok = await showSdDialog<bool>(
+    context,
     builder: (ctx) => StatefulBuilder(builder: (ctx, setState) {
       final c = ctx.sd;
       final ready = typeToConfirm == null || typed.trim() == typeToConfirm;
@@ -175,8 +175,8 @@ Future<bool> confirmChange(
 
 /// Shows a value once (EPP code, new password) with a copy button.
 Future<void> showSecret(BuildContext context, {required String title, required String value, String? note}) {
-  return showDialog<void>(
-    context: context,
+  return showSdDialog<void>(
+    context,
     builder: (ctx) => AlertDialog(
       title: Text(title),
       content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [

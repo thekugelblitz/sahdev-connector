@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../shared/ops_client.dart';
 import '../shared/ops_ui.dart';
+import '../../ui/sd_ui.dart';
 
 class MyWeekApi {
   /// The signed-in staff member's own weeks (newest first) and the team's time saved this month.
@@ -52,7 +53,7 @@ class _MyWeekScreenState extends State<MyWeekScreen> {
       body: data == null
           ? (_error != null
               ? OpsMessage(_error!, icon: Icons.insights_outlined, onRetry: _load)
-              : const Center(child: CircularProgressIndicator()))
+              : const SdLoadingList())
           : RefreshIndicator(
               onRefresh: _load,
               child: ListView(padding: const EdgeInsets.all(16), children: [

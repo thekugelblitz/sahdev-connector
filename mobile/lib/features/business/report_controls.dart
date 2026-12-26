@@ -68,7 +68,7 @@ class _Control extends StatelessWidget {
         ]);
       case 'select':
         final current = _options.where((o) => o.$1 == '$value').map((o) => o.$2).firstOrNull ?? '$value';
-        field = PopupMenuButton<String>(
+        field = SdMenuButton<String>(
           tooltip: 'Choose $label',
           onSelected: onChanged,
           itemBuilder: (_) => [for (final (v, l) in _options) PopupMenuItem(value: v, child: Text(l))],

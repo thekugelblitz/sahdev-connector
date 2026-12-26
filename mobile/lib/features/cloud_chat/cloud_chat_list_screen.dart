@@ -103,7 +103,7 @@ class _CloudChatListScreenState extends State<CloudChatListScreen> with WidgetsB
             icon: const Icon(Icons.refresh_rounded),
             onPressed: _state.refresh,
           ),
-          PopupMenuButton<String>(
+          SdMenuButton<String>(
             key: const Key('cloud-chat-menu'),
             onSelected: (v) => switch (v) {
               'whmcs' => CloudChat.openWhmcs(context),

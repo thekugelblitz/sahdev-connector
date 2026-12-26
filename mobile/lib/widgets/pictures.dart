@@ -42,8 +42,9 @@ class PictureTray extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ListenableBuilder(
         listenable: draft,
-        builder: (context, _) => draft.isEmpty
-            ? const SizedBox.shrink()
+        builder: (context, _) => SdReveal(
+          child: draft.isEmpty
+            ? null
             : Padding(
                 padding: padding,
                 child: Row(children: [
@@ -76,6 +77,7 @@ class PictureTray extends StatelessWidget {
                     ),
                 ]),
               ),
+        ),
       );
 }
 
@@ -93,8 +95,8 @@ class _PictureThumbState extends State<PictureThumb> {
   late final Future<Uint8List?> _bytes = widget.load();
 
   void _open(Uint8List bytes) {
-    showDialog<void>(
-      context: context,
+    showSdDialog<void>(
+      context,
       builder: (ctx) => Dialog(
         insetPadding: EdgeInsets.zero,
         backgroundColor: Colors.black,
@@ -139,11 +141,21 @@ class _PictureThumbState extends State<PictureThumb> {
         return Semantics(
           button: true,
           label: 'Picture. Tap to open it large',
-          child: GestureDetector(
+          child: SdPress(
             onTap: () => _open(bytes),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(10),
-              child: Image.memory(bytes, width: 180, height: 110, fit: BoxFit.cover, gaplessPlayback: true, errorBuilder: (_, __, ___) => failed),
+              child: Image.memory(
+                bytes,
+                width: 180,
+                height: 110,
+                fit: BoxFit.cover,
+                gaplessPlayback: true,
+                errorBuilder: (_, __, ___) => failed,
+                frameBuilder: (context, child, frame, now) => now
+                    ? child
+                    : AnimatedOpacity(opacity: frame == null ? 0 : 1, duration: SdMotion.of(context, SdMotion.normal), child: child),
+              ),
             ),
           ),
         );

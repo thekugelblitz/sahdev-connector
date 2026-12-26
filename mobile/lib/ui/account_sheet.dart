@@ -150,7 +150,7 @@ class _ThemeButton extends StatelessWidget {
     final theme = context.watch<ThemeProvider>();
     final c = context.sd;
     final current = _modes.firstWhere((m) => m.$1 == theme.currentTheme, orElse: () => _modes.first);
-    return PopupMenuButton<String>(
+    return SdMenuButton<String>(
       tooltip: 'Theme: ${current.$2}',
       initialValue: current.$1,
       onSelected: theme.setTheme,

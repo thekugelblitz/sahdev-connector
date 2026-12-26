@@ -272,7 +272,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
               label: const Text('Properties'),
               style: OutlinedButton.styleFrom(minimumSize: const Size(48, 38), padding: const EdgeInsets.symmetric(horizontal: 12), textStyle: context.tt.labelMedium),
             ),
-          PopupMenuButton<String>(
+          SdMenuButton<String>(
             tooltip: 'More',
             icon: const Icon(Icons.more_vert_rounded),
             onSelected: (v) {
@@ -322,7 +322,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
                           _header(ticket),
                           const SizedBox(height: 16),
                           for (final msg in tp.activeThread) ...[
-                            _ThreadItem(msg: msg, ticketId: widget.ticketId, onEdit: msg['is_note'] == true || tp.offline ? null : () => _editMessage(msg)),
+                            SdEnter(child: _ThreadItem(msg: msg, ticketId: widget.ticketId, onEdit: msg['is_note'] == true || tp.offline ? null : () => _editMessage(msg))),
                             const SizedBox(height: 12),
                           ],
                           for (final q in tp.queuedReplies) ...[
@@ -488,7 +488,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
                 padding: const EdgeInsets.fromLTRB(16, 0, 12, 8),
                 child: Row(children: [
                   Text('Then', style: context.tt.bodySmall),
-                  PopupMenuButton<String>(
+                  SdMenuButton<String>(
                     tooltip: 'Status after sending',
                     initialValue: _statusAfterReply,
                     onSelected: (v) => _setMode(status: v),
@@ -497,7 +497,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
                   ),
                   if (tp.staffList.isNotEmpty) ...[
                     Text('·', style: context.tt.bodySmall),
-                    PopupMenuButton<int>(
+                    SdMenuButton<int>(
                       tooltip: 'Assign the ticket',
                       initialValue: flag,
                       onSelected: _assign,
