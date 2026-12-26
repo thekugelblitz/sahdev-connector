@@ -525,7 +525,7 @@ class MobileApiService
                 'sender_type' => $m->sender_type,
                 'sender_name' => $senderName,
                 'text'        => $msgText,
-                'images'      => ChatImages::ids($m), // 6.10.86: picture names, read with mobile_chat_image
+                'images'      => ChatImages::ids($m), // 6.10.88: picture names, read with mobile_chat_image
                 'is_staff'    => $isStaff,
                 'is_ai'       => $isAi,
                 'is_client'   => $isClient,

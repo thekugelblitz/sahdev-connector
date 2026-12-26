@@ -427,7 +427,7 @@ class ApiService {
     }
   }
 
-  /// One picture of a live chat message (connector 6.10.86+). Null when it cannot be read.
+  /// One picture of a live chat message (connector 6.10.88+). Null when it cannot be read.
   Future<Uint8List?> getChatImage({
     required String baseUrl,
     required String token,

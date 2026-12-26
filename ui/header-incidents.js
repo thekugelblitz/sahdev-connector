@@ -120,12 +120,16 @@
         var outages = (s.service_outages || []).map(plain).filter(Boolean);
         var warnings = (s.system_warnings || []).map(plain).filter(Boolean);
         var watched = s.is_monitored !== false;
-        var state = !watched ? 'off' : (!s.is_reachable || outages.length ? 'bad' : (warnings.length ? 'warn' : 'ok'));
-        var label = { off: 'Not watched', bad: 'Down', warn: 'Warning', ok: 'Online' }[state];
+        // "Not watched" is a server that answers but gave Sahdev nothing to read; one staff switched off is "Paused", as on the pages.
+        var blind = watched && s.is_reachable && !outages.length ? plain(s.unwatched) : '';
+        var state = !watched ? 'off' : (!s.is_reachable || outages.length ? 'bad' : (warnings.length || blind ? 'warn' : 'ok'));
+        var label = blind && !warnings.length ? 'Not watched' : { off: 'Paused', bad: 'Down', warn: 'Warning', ok: 'Online' }[state];
         var meta = [esc(s.server_host)];
         if (watched && s.server_load && s.server_load !== 'N/A') meta.push('Load ' + esc(s.server_load));
-        if (!watched) meta.push('Not watched');
+        if (!watched) meta.push('Paused');
+        if (blind) meta.push('Not watched');
         var problems = '';
+        if (blind) problems += '<div class="sdv-hw-problem is-warn">' + esc(blind) + '</div>';
         if (watched && !s.is_reachable) problems += '<div class="sdv-hw-problem">' + esc(plain(s.reachability_error) || 'Server is unreachable') + '</div>';
         if (watched && outages.length) problems += '<div class="sdv-hw-problem">' + esc(outages.join(' · ')) + '</div>';
         if (watched && warnings.length && s.is_reachable) problems += '<div class="sdv-hw-problem is-warn">' + esc(warnings.join(' · ')) + '</div>';

@@ -4123,7 +4123,7 @@ function sahdevcloud_render_client_livechat_widget(array $vars): string
             ? htmlspecialchars(trim($settings->client_chat_logo), ENT_QUOTES, 'UTF-8')
             : '';
         $kbEnabled = isset($settings->client_chat_kb_enabled) ? (bool)$settings->client_chat_kb_enabled : true;
-        // 6.10.86: "Add a picture", only where the visitor may send one (ChatImages::visitorMay; the server checks again
+        // 6.10.88: "Add a picture", only where the visitor may send one (ChatImages::visitorMay; the server checks again
         // on every message). shortcut: on another website (embed) the button shows only for "every visitor", because a
         // browser rarely sends the WHMCS sign-in there; show it to signed-in customers too when embeds can prove them.
         $attachHtml = \SahdevCloud\Lib\ChatImages::visitorMay(empty($vars['is_embed']) ? $clientId : 0)
@@ -5711,7 +5711,7 @@ DISC;
     flex-shrink: 0 !important;
 }
 #sdv-cl-send:hover { opacity: 0.92; transform: scale(1.05); }
-/* 6.10.86: "Add a picture". The script gives it the text box's own colours, so it reads well in every style. */
+/* 6.10.88: "Add a picture". The script gives it the text box's own colours, so it reads well in every style. */
 #sdv-cl-attach {
     width: 38px !important;
     height: 38px !important;
@@ -11457,7 +11457,7 @@ DISC;
         }
     }
 
-    // 6.10.86: pictures in the chat (ui/chat-pictures.js). The server decides who may send one and checks each.
+    // 6.10.88: pictures in the chat (ui/chat-pictures.js). The server decides who may send one and checks each.
     {$picsJs}
     var sdvPicker = null;
     function sdvLoadPicture(id, done) {
@@ -11786,7 +11786,7 @@ DISC;
         var sendBtn = document.getElementById('sdv-cl-send');
         if (!inputEl) return;
         var text = (inputEl.value || '').trim();
-        // 6.10.86: a message may be pictures only; the server stores the same words for it.
+        // 6.10.88: a message may be pictures only; the server stores the same words for it.
         var hasPics = !!(sdvPicker && sdvPicker.count());
         if (!text && hasPics) text = 'Picture attached.';
         if (!text) return;

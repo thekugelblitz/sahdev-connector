@@ -5,7 +5,7 @@ publishes it as release `app-v<version>` with this text, and Sahdev Cloud offers
 
 ## 2.2.42
 
-- New: a picture a visitor or a colleague sent in a live chat shows in the conversation. Tap it to open it large and zoom. Needs connector 6.10.86.
+- New: a picture a visitor or a colleague sent in a live chat shows in the conversation. Tap it to open it large and zoom. Needs connector 6.10.88.
 
 ## 2.2.41
 

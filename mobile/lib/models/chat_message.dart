@@ -15,7 +15,7 @@ class ChatMessage {
   final bool isDeleted;
   final bool isSilent;
   final String? editedAt;
-  final List<String> images; // picture names (connector 6.10.86+), read with mobile_chat_image
+  final List<String> images; // picture names (connector 6.10.88+), read with mobile_chat_image
 
   ChatMessage({
     required this.id,

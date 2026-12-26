@@ -9,7 +9,7 @@ if (!defined('WHMCS')) {
 use WHMCS\Database\Capsule;
 
 /**
- * 6.10.86: pictures in the website live chat, both ways: a visitor sends one to staff and the AI, and staff send one
+ * 6.10.88: pictures in the website live chat, both ways: a visitor sends one to staff and the AI, and staff send one
  * to the visitor. The checks, the redraw and the folder are ClientAiImages' (pictures only, checked by their bytes,
  * drawn again, kept outside the web root). A picture is shown only to the visitor whose chat it is and to staff who
  * may manage live chat; the picture of a deleted message is not shown to the visitor.

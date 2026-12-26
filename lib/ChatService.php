@@ -697,7 +697,7 @@ class ChatService
 
         // 1. Record visitor message (with idempotency guard against rapid duplicate submissions)
         $cleanStorageText = self::safeStorageText($messageText);
-        // 6.10.86: the visitor's pictures are checked, drawn again and kept before the message is recorded. A message
+        // 6.10.88: the visitor's pictures are checked, drawn again and kept before the message is recorded. A message
         // with pictures is never a duplicate of another: two of them may carry the same text.
         $pics = ChatImages::accept($session, $images, false, $clientId);
         if (!$pics['ok']) {
@@ -1373,7 +1373,7 @@ class ChatService
         $rowsArr = $rows->values()->all();
         $total = count($rowsArr);
         // 6.10.80: a staff member's screenshots go along with their newest Copilot messages (text and picture parts).
-        // 6.10.86: in a live chat the visitor's pictures go along the same way (staff pictures stay text for the AI).
+        // 6.10.88: in a live chat the visitor's pictures go along the same way (staff pictures stay text for the AI).
         $pictures = $accessFingerprint !== null ? CopilotImages::forModel((string) $session->session_uuid, $rowsArr) : ChatImages::forModel((string) $session->session_uuid, $rowsArr);
 
         foreach ($rowsArr as $idx => $r) {
@@ -3296,7 +3296,7 @@ class ChatService
             $cleanText = self::expandCannedShortcut($cleanText);
 
             $storageText = self::safeStorageText($cleanText);
-            // 6.10.86: pictures staff send to the visitor, checked and drawn again like the visitor's.
+            // 6.10.88: pictures staff send to the visitor, checked and drawn again like the visitor's.
             $pics = ChatImages::accept($session, $images, true);
             if (!$pics['ok']) {
                 return ['success' => false, 'error' => $pics['error']];

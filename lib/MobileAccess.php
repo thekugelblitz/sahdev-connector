@@ -53,7 +53,7 @@ class MobileAccess
         // Live chat: same permission as the Live Console page and its admin_live_console_* actions.
         'mobile_poll'                    => [[], PermissionService::PERM_CLIENT_CHAT_MANAGE, false],
         'mobile_chat_history'            => [[], PermissionService::PERM_CLIENT_CHAT_MANAGE, false],
-        'mobile_chat_image'              => [[], PermissionService::PERM_CLIENT_CHAT_MANAGE, false], // 6.10.86: reads one picture of a live chat
+        'mobile_chat_image'              => [[], PermissionService::PERM_CLIENT_CHAT_MANAGE, false], // 6.10.88: reads one picture of a live chat
         'mobile_send'                    => [[], PermissionService::PERM_CLIENT_CHAT_MANAGE, false],
         'mobile_takeover'                => [[], PermissionService::PERM_CLIENT_CHAT_MANAGE, false],
         'mobile_chat_ban'                => [[], PermissionService::PERM_CLIENT_CHAT_MANAGE, false],

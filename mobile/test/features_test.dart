@@ -246,7 +246,7 @@ void main() {
     final msg = ChatMessage.fromJson({'id': 7, 'session_id': 1, 'sender_type': 'client', 'text': 'Picture attached.', 'images': [good, gone]});
     expect(msg.images, [good, gone]);
     expect(msg.copyWith(text: 'x').images, [good, gone], reason: 'an edit keeps the pictures');
-    expect(ChatMessage.fromJson({'id': 8, 'session_id': 1, 'text': 'Hi'}).images, isEmpty, reason: 'a connector before 6.10.86');
+    expect(ChatMessage.fromJson({'id': 8, 'session_id': 1, 'text': 'Hi'}).images, isEmpty, reason: 'a connector before 6.10.88');
     final asked = <String>[];
     await pumpScreen(tester, Scaffold(body: MessageBubble(message: msg, loadPicture: (id) async {
       asked.add(id);
