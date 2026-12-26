@@ -17,6 +17,13 @@ final class Changelog
             ['fixed', 'When a cPanel/WHM server refused the login saved for it, Sahdev sent that login again at every check. A server that counts failed logins can then block your WHMCS. Sahdev now waits 6 hours before it asks again, and asks at once when you change the login saved for that server. Test now still asks at once.'],
             ['improved', 'During the wait the server stays "Not watched" with the reason and the time of the next try. A server that stops answering still counts as down and raises its alert.'],
         ]],
+        ['version' => '6.10.94', 'date' => '2026-12-26', 'title' => 'Five small corrections', 'changes' => [
+            ['fixed', 'On the client area AI page, two chats of the same client could answer at the same time when both were sent in the same moment. Now one of them is told to wait.'],
+            ['fixed', 'A "Recent Messages Limit" of 0 or less made Sahdev send every reply of a ticket to the AI. It now counts as 1 (the ticket\'s first message only), and the Draft refine list shows the same.'],
+            ['fixed', 'When you ask the customer to approve a fix and name two different live chats (one pasted in the ticket box, one chosen), Sahdev now says so. Before, the pasted one was ignored without a word.'],
+            ['fixed', 'Business reports: a service whose billing cycle is written in another letter case (for example "annually") could stop the price rise view with an error. It now counts as the same cycle.'],
+            ['fixed', 'Updates: when a new version fails its self-check and the previous version cannot be put back, the message now says so and names the folder that keeps the previous version. Before, it always said the previous version was put back.'],
+        ]],
         ['version' => '6.10.93', 'date' => '2026-12-26', 'title' => 'Advance Business Intelligence Suite', 'changes' => [
             ['new', 'A new add-on, the Advance Business Intelligence Suite: a one-way copy of your WHMCS in a warehouse on your own server that Sahdev can study without touching WHMCS. It is separate from Business reports. The page is Workspace > Intelligence Suite and appears in the menu once your workspace has the add-on. The add-on is not on sale yet.'],
             ['new', 'Size check, free: it counts your clients, services, invoices and tickets and shows what the AI reading of your tickets would cost for the last 12 months, the last 3 years or everything. Nothing is copied and nothing is sent anywhere.'],

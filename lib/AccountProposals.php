@@ -233,6 +233,9 @@ final class AccountProposals
         }
         if ($where !== '') {
             $asChat = self::findChat($where);
+            if ($asChat && $chat && (int) $asChat->id !== (int) $chat->id) {
+                return $no('Two different live chats were named. Choose one live chat, or put a ticket in the ticket box.');
+            }
             $ticket = $asChat ? null : self::findTicket($where);
             $chat = $chat ?: $asChat;
             if (!$asChat && !$ticket) {

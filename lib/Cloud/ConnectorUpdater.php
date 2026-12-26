@@ -247,11 +247,15 @@ class ConnectorUpdater
 
         $ok = $probe ? $probe() : self::probe();
         if ($ok === false) {
-            @rename($dir, $new);
-            @rename($old, $dir);
-            self::removeTree($new);
+            if (@rename($dir, $new) && @rename($old, $dir)) {
+                self::removeTree($new);
 
-            return self::result(false, "Version {$version} failed its self-check (WHMCS could not load it), so the previous version was put back.");
+                return self::result(false, "Version {$version} failed its self-check (WHMCS could not load it), so the previous version was put back.");
+            }
+
+            // Nothing is deleted here: the previous version stays in its side folder for a move by hand.
+            return self::result(false, "Version {$version} failed its self-check (WHMCS could not load it), and the previous version could not be put back (file permissions?). "
+                . 'It is kept in the folder ' . basename($old) . ' beside the module folder: rename that folder to ' . self::MODULE . ' by hand.');
         }
         self::removeTree($old);
         self::pruneBackups();

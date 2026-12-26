@@ -156,6 +156,18 @@ namespace {
     $r = U::update(client($zip), offer($zip, '6.9.2', $secret), $dir, function () { return false; });
     check(!$r['ok'] && strpos($r['message'], 'put back') !== false && strpos(file_get_contents($dir . '/sahdevcloud.php'), "'6.9.1'") !== false && is_file($dir . '/.git/HEAD'), 'a failed self-check restores 6.9.1');
     check(leftovers() === [], 'no .sahdevcloud-new/old folders remain after the restore');
+    // The folders cannot be moved back (a lock, a permission change): the message says so and where 6.9.1 is kept.
+    // Linux as a normal user only: the test takes write permission from the addons folder.
+    if (DIRECTORY_SEPARATOR === '/' && function_exists('posix_geteuid') && posix_geteuid() !== 0) {
+        $parent = dirname($dir);
+        $r = U::update(client($zip), offer($zip, '6.9.2', $secret), $dir, function () use ($parent) { chmod($parent, 0555); return false; });
+        chmod($parent, 0755);
+        $kept = glob($parent . '/.sahdevcloud-old-*');
+        check(!$r['ok'] && strpos($r['message'], 'was put back') === false && count($kept) === 1 && strpos($r['message'], basename($kept[0])) !== false
+            && strpos(file_get_contents($kept[0] . '/sahdevcloud.php'), "'6.9.1'") !== false, 'a failed self-check that cannot move the folders back says where 6.9.1 is kept');
+        rrm($dir);
+        rename($kept[0], $dir); // by hand, as the message says
+    }
     foreach (U::backups() as $b) { unlink($b['path']); }
 
     // The real update.
