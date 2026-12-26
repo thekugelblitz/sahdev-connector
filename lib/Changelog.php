@@ -13,6 +13,10 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.10.85', 'date' => '2026-12-26', 'title' => 'No "All clear" while a server is not watched', 'changes' => [
+            ['fixed', 'The Incident Center said "All clear. No incidents and no warnings." while a server was marked "Not watched". The headline now says how many servers are not watched, and the Overview says a problem there raises no alert and links to Servers.'],
+            ['fixed', 'The Sahdev badge in the top bar and its window said "All clear" in the same case. They now turn yellow and say how many servers are not watched.'],
+        ]],
         ['version' => '6.10.84', 'date' => '2026-12-26', 'title' => 'Log times in Sahdev Cloud are right', 'changes' => [
             ['fixed', 'Logs that your WHMCS sends to Sahdev Cloud carried a time without a time zone, so the portal showed them shifted by your distance from world time (5.5 hours late for India). Each time now goes out with your time zone. Logs sent before this update keep their old, shifted time.'],
         ]],

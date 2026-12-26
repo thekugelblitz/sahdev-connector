@@ -2039,6 +2039,7 @@ try {
         $totalWarningsCount = 0;
         $reachableCount = 0;
         $monitoredCount = 0;
+        $unwatchedCount = 0;
         $canAccessServer = \SahdevCloud\Lib\PermissionService::hasPermission((int) $adminId, \SahdevCloud\Lib\PermissionService::PERM_SERVER_ACCESS);
 
         foreach ($serversDb as $srv) {
@@ -2050,6 +2051,8 @@ try {
             if ($isMon && $isReachable) $reachableCount++;
 
             $statsPayload = !empty($srv->server_stats_json) ? json_decode($srv->server_stats_json, true) : [];
+            // The server answers, but Sahdev could read nothing on it: the badge must not say "All clear".
+            if ($isMon && $isReachable && !empty($statsPayload['unwatched'])) $unwatchedCount++;
             $serviceOutages = $statsPayload['flagged_service_outages'] ?? [];
             $systemWarnings = $statsPayload['flagged_system_warnings'] ?? [];
             $accountNotices = $statsPayload['flagged_account_notices'] ?? [];
@@ -2126,7 +2129,7 @@ try {
         $overallStatus = 'healthy';
         if ($totalOutagesCount > 0 || count($activeIncidents) > 0 || $reachableCount < $monitoredCount) {
             $overallStatus = 'critical';
-        } elseif ($totalWarningsCount > 0) {
+        } elseif ($totalWarningsCount > 0 || $unwatchedCount > 0) {
             $overallStatus = 'warning';
         }
 
@@ -2136,6 +2139,7 @@ try {
                 'total_servers' => count($serversDb),
                 'monitored_servers' => $monitoredCount,
                 'reachable_servers' => $reachableCount,
+                'unwatched_servers' => $unwatchedCount,
                 'total_outages' => $totalOutagesCount,
                 'total_warnings' => $totalWarningsCount,
                 'active_incidents_count' => count($activeIncidents),

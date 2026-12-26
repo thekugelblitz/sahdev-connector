@@ -74,7 +74,7 @@
     }
 
     /** Needs you, incidents and warnings. */
-    function sections(f) {
+    function sections(f, summary) {
         feed = f;
         var c = f.counts || {};
         var h = alertBar();
@@ -85,6 +85,10 @@
         var needs = f.needs_you || [];
         var others = (f.incidents || []).filter(function (r) { return !r.needs_you; });
         var warnings = f.warnings || [];
+        var unwatched = (summary && summary.unwatched_servers) || 0;
+        if (!needs.length && !others.length && !warnings.length && unwatched) {
+            return h + '<div class="sdv-hi-clear is-warn"><i class="fas fa-eye-slash" aria-hidden="true"></i> No open incidents and no warnings, but ' + plural(unwatched, 'server') + (unwatched === 1 ? ' is' : ' are') + ' not watched.</div>';
+        }
         if (!needs.length && !others.length && !warnings.length) {
             return h + '<div class="sdv-hi-clear"><i class="fas fa-check-circle" aria-hidden="true"></i> All clear: no open incidents and no warnings.</div>';
         }
@@ -150,6 +154,7 @@
         var warns = c.warnings || s.total_warnings || 0;
         if (warns) return { state: 'warn', label: servers.label, health: plural(warns, 'warning') };
         if (!s.monitored_servers) return { state: 'off', label: servers.label, health: 'No servers watched' };
+        if (s.unwatched_servers) return { state: 'warn', label: servers.label, health: plural(s.unwatched_servers, 'server') + ' not watched' };
         return { state: 'ok', label: servers.label, health: 'All clear' };
     }
     /** Kept for callers of the 6.7 API. */
@@ -322,7 +327,7 @@
 
         var top = '';
         if (f) {
-            top = sections(f);
+            top = sections(f, summary);
             handleAlerts(f);
         } else if (legacy.length) {
             // An older ajax.php without the incident feed.

@@ -14606,6 +14606,10 @@
             "disposition": "connector",
             "reviewed": "Incident Center redesign (6.8.0): the WHMCS admin pages render local incident, server and monitoring data with the house fonts (Inter, Geist Mono, self-hosted); Sahdev Cloud mirrors incidents through the console (phase 3)."
         },
+        "method:IncidentServersPage::unwatchedCount": {
+            "disposition": "connector",
+            "reviewed": "6.10.85: counts watched servers that answer but gave Sahdev nothing to read, from local server telemetry, so the WHMCS Incident Center headline does not say All clear over them; local page data, no AI and nothing for Sahdev Cloud."
+        },
         "ajax_action:mobile_client_service_options": {
             "disposition": "connector",
             "reviewed": "staff app new ticket related service = WHMCS Open New Ticket: the client's services and domains (S<id>/D<id>) to pick from, passed to OpenTicket serviceid/domainid; read only; no AI call"
