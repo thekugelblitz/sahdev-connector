@@ -13,6 +13,9 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.10.91', 'date' => '2026-12-26', 'title' => 'A picture in the live chat is answered at once', 'changes' => [
+            ['fixed', 'A visitor who sent a picture of an error in the website live chat with a short question, for example "my site shows this error", was first asked which website is affected, and the AI assistant looked at the picture only after a second message. A message with a picture now goes straight to the AI assistant, which reads the picture and answers. A message without a picture is still asked for the address when a check needs it.'],
+        ]],
         ['version' => '6.10.89', 'date' => '2026-12-26', 'title' => 'The staff app no longer says "All clear" over a server that is not watched', 'changes' => [
             ['fixed', 'The staff app said "All clear" while Sahdev could not read one of your servers. With app 2.2.43, the incident card (widget) on the home screen of the phone turns yellow and says how many servers are not watched, and the Incidents screen says the same and points you to its Servers tab.'],
         ]],

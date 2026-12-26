@@ -250,7 +250,8 @@ class DiagnosticWorkflow
 
     /**
      * $options: method (a METHODS key staff picked for this run), automatic (Autopilot: nobody picks), signals (priority, urgency, customer_replies), fresh,
-     * background (tickets: the customer's earlier messages newest first, then the subject), service_domain (the service the ticket is linked to).
+     * background (tickets: the customer's earlier messages newest first, then the subject), service_domain (the service the ticket is linked to),
+     * pictures (live chat: the message carries a picture, so a missing address is not asked for).
      */
     public static function run(string $text, string $channel, int $scopeId, int $clientId, string $turn, array $options = []): array
     {
@@ -327,6 +328,11 @@ class DiagnosticWorkflow
                 if (!$entity && !$entities && empty($state['entity']) && $channel === 'livechat' && !preg_match('/\b(other|another|different)\b/i', $text)) {
                     $entity = self::recentChatTarget($scopeId, $clientId, $turn, $settings);
                     $targetSource = 'customer_history';
+                }
+                if (!$entity && !empty($options['pictures'])) {
+                    // The address or the error may be in the picture, which only the reply AI can read: let it answer instead of asking.
+                    DiagnosticTrace::record('skipped', $trace + ['reason'=>'picture_message', 'intent'=>$intent], $policy);
+                    return [];
                 }
                 // Ask at most once in a row: a second unclear reply checks the first address offered, or lets the reply AI answer.
                 $askedRecently = !empty($state['asked_at']) && time() - (int) $state['asked_at'] < 600;
