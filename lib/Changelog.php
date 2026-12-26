@@ -13,6 +13,10 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.10.99', 'date' => '2026-12-26', 'title' => 'Faster looks inside a hosting account', 'changes' => [
+            ['fixed', 'When Sahdev looks inside a customer\'s hosting account, it sends several reads to the server in one request to save time. On an account where one of those reads fails (for example a hosting package without a PHP version chooser), the whole answer was thrown away and every read was sent again, one by one. Sahdev now keeps the reads that did answer.'],
+            ['improved', 'Try it on the Diagnostic Tools page now shows what the server said when it marks that combined request as failed, and how many reads it still returned.'],
+        ]],
         ['version' => '6.10.98', 'date' => '2026-12-26', 'title' => 'A ticket with a picture is answered from the picture', 'changes' => [
             ['fixed', 'When a customer\'s newest ticket message carried a picture of an error and no website address, the AI reply was told to ask which website is affected, although the picture often shows the address or the error. The AI now reads the picture and answers from it, in reply drafts and in Autopilot. A ticket message without a picture is still asked for the address when a check needs it, and a known address is still checked as before.'],
         ]],
