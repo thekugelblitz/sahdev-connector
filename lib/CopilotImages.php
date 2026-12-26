@@ -120,6 +120,18 @@ final class CopilotImages
         }
     }
 
+    /** One picture of the staff member's own thread for the staff app, whose calls all answer JSON. */
+    public static function forApp(int $adminId, string $sessionUuid, string $id): array
+    {
+        $session = ChatService::findAdminSession($adminId, $sessionUuid);
+        $file = $session ? ClientAiImages::path(self::key((string) $session['session_uuid']), $id) : null;
+        $bytes = $file ? @file_get_contents($file) : false;
+
+        return $bytes
+            ? ['status' => 'success', 'type' => substr($file, -3) === 'png' ? 'image/png' : 'image/jpeg', 'data' => base64_encode($bytes)]
+            : ['status' => 'error', 'message' => 'That picture is not here.'];
+    }
+
     /** Deletes the pictures of a thread. */
     public static function remove(string $sessionUuid): void
     {

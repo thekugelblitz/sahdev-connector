@@ -4,8 +4,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sahdev_mobile/config/theme_config.dart';
 import 'package:sahdev_mobile/features/feature_registry.dart';
+import 'package:sahdev_mobile/features/fix_chat/changes_screen.dart';
 import 'package:sahdev_mobile/features/fix_chat/fix_cards.dart';
-import 'package:sahdev_mobile/features/mcp/mcp_actions_screen.dart';
 import 'package:sahdev_mobile/features/mcp/mcp_screen.dart';
 import 'package:sahdev_mobile/features/shared/ops_client.dart';
 import 'package:sahdev_mobile/services/api_service.dart';
@@ -64,7 +64,8 @@ Map<String, dynamic> action({String status = 'done', bool canUndo = true, bool f
       'can_redo': status == 'undone',
     };
 
-List<Map<String, dynamic>> actions = [];
+List<Map<String, dynamic>>? actions = []; // null: Sahdev Cloud does not answer
+List<Map<String, dynamic>> history = [];
 
 Future<OpsResult> fake(String act, Map<String, String> params, bool post) async {
   calls.add(Call(act, params, post));
@@ -73,7 +74,10 @@ Future<OpsResult> fake(String act, Map<String, String> params, bool post) async 
       return ApiResponse(success: true, data: settings());
     case 'mobile_mcp_save':
       return ApiResponse(success: true, data: {...settings(), 'message': 'Saved.'});
+    case 'mobile_changes':
+      return ApiResponse(success: true, data: {'status': 'success', 'entries': [...history], 'total': history.length});
     case 'mobile_mcp_actions':
+      if (actions == null) return ApiResponse(success: false, message: 'Sahdev Cloud is away.');
       return ApiResponse(success: true, data: {'status': 'success', 'actions': actions, 'keep_hours': 48});
     case 'mobile_mcp_action':
       return ApiResponse(success: true, data: {'status': 'success', 'message': 'Undone.'});
@@ -93,12 +97,13 @@ void main() {
   setUp(() {
     calls.clear();
     actions = [action()];
+    history = [];
     OpsClient.override = fake;
   });
 
-  test('MCP connectors and AI changes are in the More menu', () {
+  test('MCP connectors and one Changes entry are in the More menu', () {
     expect(featureEntries.any((e) => e.id == 'mcp' && e.title == 'MCP connectors'), isTrue);
-    expect(featureEntries.any((e) => e.id == 'ai_changes'), isTrue);
+    expect(featureEntries.where((e) => e.title.toLowerCase().contains('changes')).map((e) => e.id), ['changes']);
   });
 
   testWidgets('settings: shows the switches and servers, and saves only after a change', (tester) async {
@@ -144,8 +149,8 @@ void main() {
     expect(added['key'], ''); // the connector names it
   });
 
-  testWidgets('AI changes: Undo asks first, then sends the account to renew its key', (tester) async {
-    await pump(tester, const McpActionsScreen());
+  testWidgets('changes: an AI change through MCP is in the list; Undo asks first, then sends the account to renew its key', (tester) async {
+    await pump(tester, const ChangesScreen());
     expect(find.text('cpanel_email_add_forwarder'), findsOneWidget);
     await tester.tap(find.text('Undo'));
     await tester.pumpAndSettle();
@@ -158,10 +163,31 @@ void main() {
     expect(undo.params, {'id': '9', 'op': 'undo', 'service_id': '42', 'cp_user': 'shopuser'});
   });
 
-  testWidgets('AI changes: a fix-chat change is undone under Changes, a no-answer change says to check', (tester) async {
-    actions = [action(fixChat: true), {...action(status: 'unknown', canUndo: false), 'id': 10}];
-    await pump(tester, const McpActionsScreen());
-    expect(find.text('Made in the fix chat: undo it under Changes'), findsOneWidget);
+  testWidgets('changes: both sources in one list, newest first, a fix-chat change only once', (tester) async {
+    history = [
+      {'id': 1, 'op_id': 1, 'label': 'PHP 7.4 to 8.1', 'status': 'kept', 'at': DateTime.utc(2026, 12, 14, 11).millisecondsSinceEpoch ~/ 1000},
+      {'id': 2, 'op_id': 2, 'label': 'Older change', 'status': 'kept', 'at': DateTime.utc(2026, 12, 13, 12).millisecondsSinceEpoch ~/ 1000},
+    ];
+    actions = [action(), {...action(fixChat: true), 'id': 11, 'tool': 'cpanel_from_fix_chat'}];
+    await pump(tester, const ChangesScreen());
+    double y(String text) => tester.getTopLeft(find.text(text)).dy;
+    expect(y('PHP 7.4 to 8.1'), lessThan(y('cpanel_email_add_forwarder')));
+    expect(y('cpanel_email_add_forwarder'), lessThan(y('Older change')));
+    expect(find.text('cpanel_from_fix_chat'), findsNothing);
+    expect(find.textContaining('13 Dec'), findsOneWidget); // Unix seconds read as a date
+  });
+
+  testWidgets('changes: the WHMCS history still shows when the AI changes do not load', (tester) async {
+    history = [{'id': 1, 'op_id': 1, 'label': 'PHP 7.4 to 8.1', 'status': 'kept'}];
+    actions = null;
+    await pump(tester, const ChangesScreen());
+    expect(find.text('PHP 7.4 to 8.1'), findsOneWidget);
+    expect(find.textContaining('The newest AI changes did not load'), findsOneWidget);
+  });
+
+  testWidgets('changes: an AI change with no answer says to check', (tester) async {
+    actions = [{...action(status: 'unknown', canUndo: false), 'id': 10}];
+    await pump(tester, const ChangesScreen());
     expect(find.text('No answer'), findsOneWidget);
     expect(find.textContaining('Check the panel'), findsOneWidget);
     expect(find.text('Undo'), findsNothing);

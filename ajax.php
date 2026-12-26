@@ -196,7 +196,11 @@ if ($isMobileAction) {
                     }
                 }
             }
-            $response = \SahdevCloud\Lib\MobileApiService::sendMessage($sessionId, (int)$adminId, $message);
+            // 6.10.96: pictures for the visitor, a JSON list of data: URLs, only from the POST body.
+            $images = \SahdevCloud\Lib\CopilotImages::posted($_POST['images'] ?? null);
+            $response = $images === null
+                ? ['status' => 'error', 'message' => 'Only pictures can be added (PNG, JPEG, WebP or GIF).']
+                : \SahdevCloud\Lib\MobileApiService::sendMessage($sessionId, (int)$adminId, $message, $images);
         } elseif ($action === 'mobile_chat_ban') {
             // 6.10.14: the staff app bans (hours 0), suspends (hours 1+) or lifts (lift=1) the chat's visitor.
             $in = $_POST;
@@ -292,7 +296,9 @@ if ($isMobileAction) {
                 } elseif ($action === 'mobile_copilot_history') {
                     $response = \SahdevCloud\Lib\MobileCopilot::history((int) $adminId, trim((string) $cp('session_uuid')));
                 } elseif ($action === 'mobile_copilot_send') {
-                    $response = \SahdevCloud\Lib\MobileCopilot::send((int) $adminId, trim((string) $cp('session_uuid')), (string) $cp('message'), $cpJson($cp('page_context')));
+                    $response = \SahdevCloud\Lib\MobileCopilot::send((int) $adminId, trim((string) $cp('session_uuid')), (string) $cp('message'), $cpJson($cp('page_context')), \SahdevCloud\Lib\CopilotImages::posted($_POST['images'] ?? null) ?? ['']);
+                } elseif ($action === 'mobile_copilot_image') {
+                    $response = \SahdevCloud\Lib\CopilotImages::forApp((int) $adminId, trim((string) $cp('session_uuid')), trim((string) $cp('i')));
                 } elseif ($action === 'mobile_copilot_delete') {
                     $response = \SahdevCloud\Lib\MobileCopilot::delete((int) $adminId, trim((string) $cp('session_uuid')));
                 } elseif ($action === 'mobile_copilot_execute') {
@@ -320,6 +326,9 @@ if ($isMobileAction) {
         } elseif ($action === 'mobile_ticket_detail') {
             $ticketId = (int)($_REQUEST['ticket_id'] ?? ($jsonData['ticket_id'] ?? 0));
             $response = \SahdevCloud\Lib\MobileApiService::getTicketDetails((int)$adminId, $ticketId);
+        } elseif ($action === 'mobile_ticket_image') {
+            // 6.10.96: one picture attached to this ticket (MobileAccess::denial checked access to the ticket). Reads only.
+            $response = \SahdevCloud\Lib\TicketPictures::forApp((int) $adminId, (int) ($_REQUEST['ticket_id'] ?? 0), trim((string) ($_REQUEST['i'] ?? '')));
         } elseif ($action === 'mobile_ticket_reply') {
             $rawInput = @file_get_contents('php://input');
             $jsonData = !empty($rawInput) ? (@json_decode($rawInput, true) ?: []) : [];
@@ -330,7 +339,10 @@ if ($isMobileAction) {
             // A reply queued in the app's offline mode names the last reply it saw (conflict rule in replyTicket).
             $basedOn = $_REQUEST['based_on_reply_id'] ?? ($jsonData['based_on_reply_id'] ?? null);
             $basedOn = ($basedOn === null || $basedOn === '') ? null : max(0, (int)$basedOn);
-            $response = \SahdevCloud\Lib\MobileApiService::replyTicket((int)$adminId, $ticketId, $message, (bool)$isNote, $newStatus ?: null, $basedOn);
+            $images = \SahdevCloud\Lib\CopilotImages::posted($_POST['images'] ?? null); // 6.10.96: only from the POST body
+            $response = $images === null
+                ? ['status' => 'error', 'message' => 'Only pictures can be added (PNG, JPEG, WebP or GIF).']
+                : \SahdevCloud\Lib\MobileApiService::replyTicket((int)$adminId, $ticketId, $message, (bool)$isNote, $newStatus ?: null, $basedOn, $images);
         } elseif ($action === 'mobile_autopilot_send' || $action === 'mobile_autopilot_draft') {
             // "Send draft" from a ticket notification: the app reads the draft (its text and revision), then
             // sends that exact Autopilot draft as the reply.
@@ -1090,13 +1102,13 @@ $allowedActions = [
     'mobile_login', 'mobile_qr_generate', 'mobile_qr_verify', 'mobile_qr_status',
     'mobile_poll', 'mobile_chat_history', 'mobile_chat_image', 'mobile_send', 'mobile_takeover', 'mobile_chat_ban', 'mobile_ai_suggest',
     'mobile_client_info', 'mobile_canned_responses', 'mobile_heartbeat', 'mobile_presence', 'mobile_widget_summary', 'mobile_notify_prefs', 'mobile_logout',
-    'mobile_tickets', 'mobile_ticket_detail', 'mobile_ticket_reply', 'mobile_ticket_create', 'mobile_ticket_ai_analyze', 'mobile_ticket_ai_options', 'mobile_ticket_update', 'mobile_autopilot_send', 'mobile_autopilot_draft',
+    'mobile_tickets', 'mobile_ticket_detail', 'mobile_ticket_image', 'mobile_ticket_reply', 'mobile_ticket_create', 'mobile_ticket_ai_analyze', 'mobile_ticket_ai_options', 'mobile_ticket_update', 'mobile_autopilot_send', 'mobile_autopilot_draft',
     'mobile_clients', 'mobile_client_detail', 'mobile_client_add_note',
     'mobile_services', 'mobile_service_update_status',
     'mobile_invoices', 'mobile_invoice_detail', 'mobile_invoice_mark_paid',
     'mobile_register_fcm', 'mobile_unregister_fcm',
     'mobile_dashboard', 'mobile_my_stats', 'mobile_top_problems',
-    'mobile_copilot_sessions', 'mobile_copilot_history', 'mobile_copilot_send', 'mobile_copilot_delete', 'mobile_copilot_execute', 'mobile_copilot_rollback', 'mobile_search', 'mobile_orders', 'mobile_order_detail', 'mobile_order_action',
+    'mobile_copilot_sessions', 'mobile_copilot_history', 'mobile_copilot_image', 'mobile_copilot_send', 'mobile_copilot_delete', 'mobile_copilot_execute', 'mobile_copilot_rollback', 'mobile_search', 'mobile_orders', 'mobile_order_detail', 'mobile_order_action',
     'mobile_domains', 'mobile_domain_detail', 'mobile_domain_action',
     'mobile_invoice_billing', 'mobile_invoice_add_payment', 'mobile_invoice_apply_credit',
     'mobile_invoice_edit', 'mobile_invoice_publish', 'mobile_invoice_cancel', 'mobile_invoice_reissue', 'mobile_invoice_view_as_client',
@@ -1240,12 +1252,12 @@ $excludeReplyIds = \SahdevCloud\Lib\DraftRefine::excluded($_POST['exclude_messag
         'mobile_poll', 'mobile_chat_history', 'mobile_chat_image', 'mobile_send', 'mobile_takeover', 'mobile_chat_ban',
         'mobile_ai_suggest', 'mobile_client_info', 'mobile_canned_responses',
         'mobile_heartbeat', 'mobile_presence', 'mobile_widget_summary', 'mobile_notify_prefs', 'mobile_logout',
-        'mobile_tickets', 'mobile_ticket_detail', 'mobile_ticket_reply', 'mobile_ticket_create', 'mobile_ticket_ai_analyze', 'mobile_ticket_ai_options', 'mobile_ticket_update', 'mobile_autopilot_send', 'mobile_autopilot_draft',
+        'mobile_tickets', 'mobile_ticket_detail', 'mobile_ticket_image', 'mobile_ticket_reply', 'mobile_ticket_create', 'mobile_ticket_ai_analyze', 'mobile_ticket_ai_options', 'mobile_ticket_update', 'mobile_autopilot_send', 'mobile_autopilot_draft',
         'mobile_clients', 'mobile_client_detail', 'mobile_client_add_note',
         'mobile_services', 'mobile_service_update_status',
         'mobile_invoices', 'mobile_invoice_detail', 'mobile_invoice_mark_paid',
         'mobile_register_fcm', 'mobile_unregister_fcm', 'mobile_my_stats', 'mobile_top_problems',
-        'mobile_copilot_sessions', 'mobile_copilot_history', 'mobile_copilot_send', 'mobile_copilot_delete', 'mobile_copilot_execute', 'mobile_copilot_rollback',
+        'mobile_copilot_sessions', 'mobile_copilot_history', 'mobile_copilot_image', 'mobile_copilot_send', 'mobile_copilot_delete', 'mobile_copilot_execute', 'mobile_copilot_rollback',
         'admin_test_firebase_push',
         'mobile_apk_download'
     ];

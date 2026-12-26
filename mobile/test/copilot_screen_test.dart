@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -7,6 +9,7 @@ import 'package:sahdev_mobile/features/copilot/copilot_voice_settings.dart';
 import 'package:sahdev_mobile/features/shared/ops_client.dart';
 import 'package:sahdev_mobile/providers/theme_provider.dart';
 import 'package:sahdev_mobile/services/api_service.dart';
+import 'package:sahdev_mobile/services/picture_draft.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 // The orb never stops turning, so pumpAndSettle would wait forever.
@@ -70,6 +73,7 @@ class FakeVoice implements CopilotVoiceEngine {
 
 void main() {
   late List<(String, Map<String, String>)> calls;
+  var canSendImages = false;
 
   Widget app() {
     final theme = ThemeProvider();
@@ -79,6 +83,7 @@ void main() {
   setUp(() {
     CopilotVoice.engineOverride = FakeVoice.new;
     calls = [];
+    canSendImages = false;
     OpsClient.override = (action, params, post) async {
       calls.add((action, params));
       switch (action) {
@@ -98,7 +103,7 @@ void main() {
         case 'mobile_copilot_execute':
           return ApiResponse(success: true, data: {'status': 'success', 'message': 'Done.', 'journal_id': 4});
         case 'mobile_copilot_sessions':
-          return ApiResponse(success: true, data: {'sessions': [{'session_uuid': 'copilot_abc', 'title': 'Ops Session', 'preview': 'Two tickets wait.'}]});
+          return ApiResponse(success: true, data: {'can_send_images': canSendImages, 'sessions': [{'session_uuid': 'copilot_abc', 'title': 'Ops Session', 'preview': 'Two tickets wait.'}]});
         case 'mobile_copilot_history':
           return ApiResponse(success: true, data: {'session_id': 7, 'title': 'Ops Session', 'messages': [{'role': 'user', 'text': 'Earlier question'}]});
       }
@@ -165,6 +170,9 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     await t.pumpWidget(app());
     await settle(t);
+    await t.tap(find.byKey(const Key('copilot-menu')));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 400));
     await t.tap(find.byKey(const Key('copilot-history')));
     await settle(t);
     expect(find.text('Ops Session'), findsOneWidget);
@@ -200,6 +208,9 @@ void main() {
     await settle(t);
     expect(FakeVoice.last!.said, isEmpty);
 
+    await t.tap(find.byKey(const Key('copilot-menu')));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 400));
     await t.tap(find.byKey(const Key('copilot-read-aloud')));
     await settle(t);
     await t.enterText(find.byKey(const Key('copilot-input')), 'And now?');
@@ -225,6 +236,9 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     await t.pumpWidget(app());
     await settle(t);
+    await t.tap(find.byKey(const Key('copilot-menu')));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 400));
     await t.tap(find.byKey(const Key('copilot-voice-settings')));
     await settle(t);
     expect(find.text('Female voices'), findsOneWidget);
@@ -273,5 +287,43 @@ void main() {
   test('spoken text drops Markdown, links and code', () {
     expect(CopilotVoice.spoken('## Done\n**Ticket** [#12](https://x.test/t/12) is `closed`.'), 'Done. Ticket #12 is closed.');
     expect(CopilotVoice.spoken('Hi\n```\ncode\n```'), "Hi. I've put the details on screen.");
+  });
+
+  testWidgets('the name has room: only New conversation and the menu sit beside it', (t) async {
+    t.view.physicalSize = const Size(1080, 2340);
+    t.view.devicePixelRatio = 3;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(app());
+    await t.pump(const Duration(milliseconds: 500));
+    expect(find.descendant(of: find.byType(AppBar), matching: find.byType(IconButton)), findsNWidgets(2)); // New conversation, the menu
+    expect(t.getSize(find.byKey(const Key('copilot-title'))).width, greaterThan(180));
+    await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a screenshot is offered only when the connector takes it, and goes with the message', (t) async {
+    final png = base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==');
+    SharedPreferences.setMockInitialValues({});
+    PictureDraft.override = (_, __) async => [png];
+    addTearDown(() => PictureDraft.override = null);
+    await t.pumpWidget(app());
+    await t.pump(const Duration(milliseconds: 500));
+    expect(find.byKey(const Key('copilot-add-picture')), findsNothing);
+    await t.pumpWidget(const SizedBox());
+
+    canSendImages = true;
+    await t.pumpWidget(app());
+    await t.pump(const Duration(milliseconds: 500));
+    await t.tap(find.byKey(const Key('copilot-add-picture')));
+    await t.pump(const Duration(milliseconds: 100));
+    await t.pump(const Duration(milliseconds: 500));
+    await t.tap(find.byKey(const Key('picture-gallery')));
+    await t.pump(const Duration(milliseconds: 100));
+    await t.pump(const Duration(milliseconds: 500));
+    await t.tap(find.byKey(const Key('copilot-send')));
+    await t.pump(const Duration(milliseconds: 500));
+    final sent = calls.lastWhere((c) => c.$1 == 'mobile_copilot_send').$2;
+    expect(sent['message'], 'Screenshot attached.');
+    expect(jsonDecode(sent['images']!), ['data:image/png;base64,${base64Encode(png)}']);
+    await t.pumpWidget(const SizedBox());
   });
 }

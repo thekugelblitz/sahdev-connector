@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'cloud_chat_api.dart';
+import '../../services/picture_draft.dart';
 import 'cloud_chat_live.dart';
 
 /// Shared by the list and the thread: polling every [interval] while a screen is open, and the
@@ -145,12 +146,17 @@ class CloudChatThreadState extends ChangeNotifier with _Polling {
   Future<void> load() => poll();
 
   /// take, reply ([body]), release or close. True when Cloud did it.
-  Future<bool> act(String action, {String? body}) async {
+  Future<bool> act(String action, {String? body}) => _run(() => api.act(chatId, action, body: body));
+
+  /// Sends one picture. True when Cloud took it.
+  Future<bool> sendPicture(Uint8List bytes) => _run(() => api.sendPicture(chatId, bytes, PictureDraft.typeOf(bytes)!));
+
+  Future<bool> _run(Future<CloudChatThread> Function() call) async {
     if (busy) return false;
     busy = true;
     notifyListeners();
     try {
-      chat = await api.act(chatId, action, body: body);
+      chat = await call();
       error = null;
       return true;
     } on CloudChatError catch (e) {

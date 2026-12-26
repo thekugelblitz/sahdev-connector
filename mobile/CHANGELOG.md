@@ -3,6 +3,15 @@
 Each new `version:` in pubspec.yaml gets a section here first (newest on top). When it reaches main, the build
 publishes it as release `app-v<version>` with this text, and Sahdev Cloud offers it to every phone.
 
+## 2.2.44
+
+- Fixed: the keyboard stays open when you type "/" for a canned reply in a live chat, and after you pick one.
+- Improved: "Changes" and "AI changes" are now one list, "Changes": what staff, fix chat and Sahdev AI changed, newest first, with Undo while it is possible.
+- Improved: the name in Copilot has room. Conversations, Read replies aloud and Voice and language moved to the three-dot menu.
+- New: send pictures from the phone in a live chat, with a ticket reply or private note, and to Copilot. Take a photo or pick up to 3 from the gallery. Needs connector 6.10.96.
+- New: pictures attached to a ticket show in the conversation. Tap one to open it large. Needs connector 6.10.96.
+- New: send and see photos in Sahdev Chat conversations.
+
 ## 2.2.43
 
 - Fixed: the incident card (widget) on your home screen and the Incidents screen said "All clear" while Sahdev could not read one of your servers. The card now turns yellow and says how many servers are not watched; the Incidents screen says the same and points you to its Servers tab. Needs connector 6.10.89.

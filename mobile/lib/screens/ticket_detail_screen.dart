@@ -7,6 +7,7 @@ import '../features/offline/offline_widgets.dart';
 import '../providers/auth_provider.dart';
 import '../providers/ticket_provider.dart';
 import '../services/draft_store.dart';
+import '../services/picture_draft.dart';
 import '../services/status_colors.dart';
 import '../ui/sd_ui.dart';
 import '../utils/html_utils.dart';
@@ -14,6 +15,7 @@ import '../widgets/ticket_insert_sheet.dart';
 import '../widgets/ticket_message_edit_sheet.dart';
 import '../widgets/markdown_editor_toolbar.dart';
 import '../widgets/markdown_renderer.dart';
+import '../widgets/pictures.dart';
 import '../widgets/sahdev_ai_ticket_panel.dart';
 import '../widgets/ticket_related_service.dart';
 import 'clients_screen.dart';
@@ -31,6 +33,7 @@ class TicketDetailScreen extends StatefulWidget {
 class _TicketDetailScreenState extends State<TicketDetailScreen> {
   final _replyController = TextEditingController();
   final _replyFocus = FocusNode();
+  final _pictures = PictureDraft();
   final _scrollController = ScrollController();
   bool _isStaffNote = false;
   String _statusAfterReply = 'Answered';
@@ -42,6 +45,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
   void initState() {
     super.initState();
     _replyFocus.addListener(() => setState(() {}));
+    _pictures.addListener(() => setState(() {})); // a picture alone can be sent
     _replyController.addListener(() => setState(() {}));
     // The reply being written survives leaving the ticket or the app closing, and comes back as what it
     // was: a private note never returns as a reply the client would see.
@@ -54,6 +58,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
     _draft.dispose();
     _replyController.dispose();
     _replyFocus.dispose();
+    _pictures.dispose();
     _scrollController.dispose();
     super.dispose();
   }
@@ -117,7 +122,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
 
   Future<void> _sendReply() async {
     final text = _replyController.text.trim();
-    if (text.isEmpty) return;
+    if (text.isEmpty && _pictures.isEmpty) return;
     final auth = context.read<AuthProvider>();
     final prov = context.read<TicketProvider>();
     if (auth.baseUrl == null || auth.token == null) return;
@@ -129,9 +134,11 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
       message: text,
       isNote: _isStaffNote,
       status: _isStaffNote ? null : _statusAfterReply,
+      images: [..._pictures.items],
     );
     if (!mounted) return;
     if (ok) {
+      _pictures.take();
       _replyController.clear(); // an empty box removes the draft
       DraftStore.setText(DraftStore.ticketReplyMode(widget.ticketId), '');
       _replyFocus.unfocus();
@@ -140,11 +147,13 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
           context,
           prov.lastReplyQueued
               ? 'WHMCS cannot be reached. Saved on this phone; it is sent when the connection is back.'
-              : _isStaffNote
+              : prov.picturesMissing
+                  ? 'Sent without the pictures: WHMCS does not allow that file type (Support settings, allowed attachments).'
+                  : _isStaffNote
                   ? 'Private note added. The client cannot see it.'
                   : 'Reply sent. Ticket set to $_statusAfterReply.');
     } else {
-      showSdSnack(context, 'Not sent. Your text is still in the box; check the connection and try again.', error: true);
+      showSdSnack(context, prov.replyRefused ?? 'Not sent. Your reply is still in the box; check the connection and try again.', error: true);
     }
   }
 
@@ -313,7 +322,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
                           _header(ticket),
                           const SizedBox(height: 16),
                           for (final msg in tp.activeThread) ...[
-                            _ThreadItem(msg: msg, onEdit: msg['is_note'] == true || tp.offline ? null : () => _editMessage(msg)),
+                            _ThreadItem(msg: msg, ticketId: widget.ticketId, onEdit: msg['is_note'] == true || tp.offline ? null : () => _editMessage(msg)),
                             const SizedBox(height: 12),
                           ],
                           for (final q in tp.queuedReplies) ...[
@@ -393,7 +402,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
     if (!statusList.contains(_statusAfterReply)) {
       _statusAfterReply = statusList.contains('Answered') ? 'Answered' : statusList.first;
     }
-    final canSend = _replyController.text.trim().isNotEmpty && !tp.isSubmittingReply;
+    final canSend = (_replyController.text.trim().isNotEmpty || !_pictures.isEmpty) && !tp.isSubmittingReply;
     final flag = (tp.activeTicket?['flag'] as num?)?.toInt() ?? 0;
     final staffName = tp.activeTicket?['assigned_staff']?.toString() ?? '';
     final assigned = flag > 0 && staffName.isNotEmpty && staffName != 'Unassigned' ? staffName.split(' ').first : 'Unassigned';
@@ -423,6 +432,13 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
                   onSelectionChanged: (s) => _setMode(note: s.first),
                 ),
                 const Spacer(),
+                if (tp.canSendImages)
+                  IconButton(
+                    key: const Key('ticket-add-picture'),
+                    tooltip: 'Add a picture',
+                    onPressed: _pictures.full || tp.isSubmittingReply ? null : () => addPictures(context, _pictures),
+                    icon: Icon(Icons.add_photo_alternate_outlined, color: c.rust),
+                  ),
                 TextButton.icon(
                   onPressed: _insert,
                   style: TextButton.styleFrom(foregroundColor: c.rust, minimumSize: const Size(48, 40)),
@@ -432,6 +448,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
               ]),
             ),
             if (_replyFocus.hasFocus) MarkdownEditorToolbar(controller: _replyController, focusNode: _replyFocus),
+            PictureTray(draft: _pictures),
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 6, 10, 10),
               child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
@@ -520,8 +537,15 @@ String _staffName(Map<String, dynamic> s) {
 
 class _ThreadItem extends StatelessWidget {
   final Map<String, dynamic> msg;
+  final int ticketId;
   final VoidCallback? onEdit;
-  const _ThreadItem({required this.msg, this.onEdit});
+  const _ThreadItem({required this.msg, required this.ticketId, this.onEdit});
+
+  Future<Uint8List?> _picture(BuildContext context, String id) {
+    final auth = context.read<AuthProvider>();
+    if (auth.baseUrl == null || auth.token == null) return Future.value(null);
+    return context.read<TicketProvider>().picture(baseUrl: auth.baseUrl!, token: auth.token!, ticketId: ticketId, id: id);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -531,6 +555,7 @@ class _ThreadItem extends StatelessWidget {
     final sender = msg['sender_name']?.toString() ?? (staff ? 'Staff' : 'Client');
     final date = msg['date']?.toString() ?? '';
     final bg = note ? c.warnSoft : (staff ? c.sand : c.surface);
+    final images = [for (final id in (msg['images'] as List?) ?? const []) '$id'];
 
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
@@ -571,6 +596,12 @@ class _ThreadItem extends StatelessWidget {
         ]),
         const SizedBox(height: 8),
         MarkdownRenderer(text: msg['message']?.toString() ?? '', selectable: true, style: context.tt.bodyLarge),
+        if (images.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          Wrap(spacing: 6, runSpacing: 6, children: [
+            for (final id in images) PictureThumb(key: ValueKey('ticket-pic-$id'), load: () => _picture(context, id)),
+          ]),
+        ],
       ]),
     );
   }

@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 import '../config/api_config.dart';
 import '../utils/html_utils.dart';
+import 'picture_draft.dart';
 
 class ApiResponse<T> {
   final bool success;
@@ -30,6 +31,9 @@ class ApiService {
 
   final http.Client _client;
   final Duration _timeout = const Duration(seconds: 15);
+
+  /// Messages with pictures: a few megabytes over a phone connection.
+  static const _uploadTimeout = Duration(seconds: 90);
 
   /// Cached working candidate endpoint index into ApiConfig.candidateEndpoints()
   static int? _workingCandidateIndex;
@@ -433,20 +437,27 @@ class ApiService {
     required String token,
     required int sessionId,
     required String id,
-  }) async {
+  }) =>
+      _picture(baseUrl, token, 'mobile_chat_image', 'session_id=$sessionId', id);
+
+  /// One picture attached to a ticket, reply or note (connector 6.10.96+). Null when it cannot be read.
+  Future<Uint8List?> getTicketImage({required String baseUrl, required String token, required int ticketId, required String id}) =>
+      _picture(baseUrl, token, 'mobile_ticket_image', 'ticket_id=$ticketId', id);
+
+  Future<Uint8List?> _picture(String baseUrl, String token, String action, String of, String id) async {
     try {
       final response = await _getWithFallback(
         baseUrl: baseUrl,
-        action: 'mobile_chat_image',
+        action: action,
         token: token,
-        extraQuery: "session_id=$sessionId&i=${Uri.encodeQueryComponent(id)}",
+        extraQuery: "$of&i=${Uri.encodeQueryComponent(id)}",
       );
       final decoded = _parseJsonSafely(response.body);
       if (decoded is Map<String, dynamic> && decoded['status'] == 'success' && decoded['data'] is String) {
         return base64Decode(decoded['data'] as String);
       }
     } catch (_) {
-      // The bubble says "Picture did not load".
+      // PictureThumb says "Picture did not load".
     }
     return null;
   }
@@ -457,6 +468,7 @@ class ApiService {
     required String token,
     required int sessionId,
     required String message,
+    List<Uint8List> images = const [], // connector 6.10.96+
   }) async {
     try {
       final response = await _postWithFallback(
@@ -466,7 +478,9 @@ class ApiService {
         body: {
           'session_id': sessionId.toString(),
           'message': message,
+          if (images.isNotEmpty) 'images': PictureDraft.encode(images),
         },
+        timeout: images.isEmpty ? null : _uploadTimeout,
       );
 
       final decoded = _parseJsonSafely(response.body);
@@ -861,6 +875,7 @@ class ApiService {
     bool isNote = false,
     String? status,
     int? basedOnReplyId, // a reply queued offline: the connector saves it as a note if the ticket moved on
+    List<Uint8List> images = const [], // connector 6.10.96+
   }) async {
     try {
       final body = <String, String>{
@@ -872,11 +887,13 @@ class ApiService {
         body['status'] = status;
       }
       if (basedOnReplyId != null) body['based_on_reply_id'] = '$basedOnReplyId';
+      if (images.isNotEmpty) body['images'] = PictureDraft.encode(images);
       final response = await _postWithFallback(
         baseUrl: baseUrl,
         action: 'mobile_ticket_reply',
         token: token,
         body: body,
+        timeout: images.isEmpty ? null : _uploadTimeout,
       );
 
       final decoded = _parseJsonSafely(response.body);

@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 import 'package:http/http.dart' as http;
+import 'package:http_parser/http_parser.dart' show MediaType;
 
 /// Sahdev Chat on Sahdev Cloud (no WHMCS): `/api/chat-app/v1`, contract `contracts/chat-app-v1.md` in
 /// sahdev-cloud. One pairing is one person in one workspace; the device token goes in the Authorization
@@ -61,6 +63,23 @@ class CloudChatApi {
   Future<CloudChatThread> act(int id, String action, {String? body}) async =>
       CloudChatThread.fromJson(_map((await _send('POST', '/chats/$id/$action', body: body == null ? {} : {'body': body}))['chat']));
 
+  /// `POST /chats/{id}/file`: sends one picture as this person, who takes the chat. Returns the chat after it.
+  Future<CloudChatThread> sendPicture(int id, Uint8List bytes, String type) async {
+    final file = http.MultipartFile.fromBytes('file', bytes,
+        filename: 'picture.${type.split('/').last.replaceFirst('jpeg', 'jpg')}', contentType: MediaType.parse(type));
+    return CloudChatThread.fromJson(_map((await _send('POST', '/chats/$id/file', file: file))['chat']));
+  }
+
+  /// The picture behind a message's signed link (no token needed, and none is sent). Null when it does not load.
+  Future<Uint8List?> picture(String url) async {
+    try {
+      final res = await _client.get(Uri.parse(url)).timeout(const Duration(seconds: 30));
+      return res.statusCode == 200 ? res.bodyBytes : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// `PUT /device/push`: this phone's push address, or null to stop pushes. Returns whether push is on.
   Future<bool> setPush(String? fcmToken) async => (await _send('PUT', '/device/push', body: {'fcm_token': fcmToken}))['push'] == true;
 
@@ -81,17 +100,18 @@ class CloudChatApi {
   /// `POST /live`: Cloud's signature for this phone's own workspace channel on socket [socketId].
   Future<String> liveAuth(String socketId) async => '${(await _send('POST', '/live', body: {'socket_id': socketId}))['auth'] ?? ''}';
 
-  Future<Map<String, dynamic>> _send(String method, String path, {Map<String, dynamic>? body, bool auth = true}) async {
-    final req = http.Request(method, Uri.parse('$baseUrl$_path$path'));
+  Future<Map<String, dynamic>> _send(String method, String path, {Map<String, dynamic>? body, http.MultipartFile? file, bool auth = true}) async {
+    final uri = Uri.parse('$baseUrl$_path$path');
+    final http.BaseRequest req = file == null ? http.Request(method, uri) : (http.MultipartRequest(method, uri)..files.add(file));
     req.headers['Accept'] = 'application/json';
     if (auth) req.headers['Authorization'] = 'Bearer ${token ?? ''}';
-    if (body != null) {
+    if (body != null && req is http.Request) {
       req.headers['Content-Type'] = 'application/json';
       req.body = jsonEncode(body);
     }
     final http.Response res;
     try {
-      res = await http.Response.fromStream(await _client.send(req).timeout(const Duration(seconds: 20)));
+      res = await http.Response.fromStream(await _client.send(req).timeout(Duration(seconds: file == null ? 20 : 90)));
     } on TimeoutException {
       throw const CloudChatError(0, 'network', 'Sahdev Chat did not answer. Check the connection and try again.');
     } catch (_) {
@@ -228,7 +248,15 @@ class CloudChatMessage {
   final String body;
   final DateTime? at;
   final String? by, model;
-  const CloudChatMessage({required this.id, required this.author, required this.body, this.at, this.by, this.model});
+
+  /// The signed link of a photo, good for 10 to 20 minutes; null for text and other files.
+  final String? picture;
+  const CloudChatMessage({required this.id, required this.author, required this.body, this.at, this.by, this.model, this.picture});
+
+  static String? _picture(dynamic file) {
+    final url = file is Map && file['image'] == true ? Uri.tryParse('${file['url'] ?? ''}') : null;
+    return url != null && url.scheme == 'https' ? url.toString() : null;
+  }
 
   factory CloudChatMessage.fromJson(Map<String, dynamic> j) => CloudChatMessage(
         id: int.tryParse('${j['id']}') ?? 0,
@@ -237,6 +265,7 @@ class CloudChatMessage {
         at: DateTime.tryParse('${j['at'] ?? ''}')?.toLocal(),
         by: j['by'] == null ? null : '${j['by']}',
         model: j['model'] == null ? null : '${j['model']}',
+        picture: _picture(j['file']),
       );
 }
 

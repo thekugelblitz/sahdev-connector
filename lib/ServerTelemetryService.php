@@ -586,7 +586,7 @@ class ServerTelemetryService
         };
 
         // 1. Fetch systemloadavg (Primary liveness & load averages)
-        // 6.10.95: a login WHM refused is not sent again at every poll (pollSingleServer holds the reason): each poll
+        // 6.10.97: a login WHM refused is not sent again at every poll (pollSingleServer holds the reason): each poll
         // tried every saved login, and a server that counts failed logins blocks the WHMCS address for all of WHMCS.
         $held = self::$heldLogin;
         $loadRes = $held !== '' ? ['ok' => false, 'data' => '', 'error' => $held] : self::callWhmApi($baseUrl, 'systemloadavg?api.version=1', $user, $token, $pass);

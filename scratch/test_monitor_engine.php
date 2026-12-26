@@ -786,7 +786,7 @@ namespace {
     $kept = json_decode((string) Capsule::table('tblsahdevcli_server_telemetry')->where('server_id', 53)->value('server_stats_json'), true);
     check(($fine['unwatched'] ?? 'x') === '' && empty($kept['login_refused']), 'a login that works again clears the wait');
     Carbon::setTestNow($t0);
-    // 6.10.95: the same wait for cPanel/WHM. Each poll tried every saved login; a server that counts failed logins blocks WHMCS.
+    // 6.10.97: the same wait for cPanel/WHM. Each poll tried every saved login; a server that counts failed logins blocks WHMCS.
     $asked = 0;
     $STS::$curl = function () use (&$asked) { $asked++; return ['', 403, '']; };
     $wRow = function (string $pw, int $port) use ($cpRow) { $r = $cpRow(54, $port); $r->password = $pw; return $r; };

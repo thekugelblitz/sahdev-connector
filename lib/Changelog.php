@@ -13,9 +13,14 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
-        ['version' => '6.10.95', 'date' => '2026-12-26', 'title' => 'A refused login on a cPanel/WHM server is not repeated every few minutes', 'changes' => [
+        ['version' => '6.10.97', 'date' => '2026-12-26', 'title' => 'A refused login on a cPanel/WHM server is not repeated every few minutes', 'changes' => [
             ['fixed', 'When a cPanel/WHM server refused the login saved for it, Sahdev sent that login again at every check. A server that counts failed logins can then block your WHMCS. Sahdev now waits 6 hours before it asks again, and asks at once when you change the login saved for that server. Test now still asks at once.'],
             ['improved', 'During the wait the server stays "Not watched" with the reason and the time of the next try. A server that stops answering still counts as down and raises its alert.'],
+        ]],
+        ['version' => '6.10.96', 'date' => '2026-12-26', 'title' => 'Pictures in the staff phone app', 'changes' => [
+            ['new', 'With staff app 2.2.44, staff can send pictures from the phone: to the visitor in the live chat, with a ticket reply or private note, and to Copilot. Take a photo or pick up to 3 from the gallery.'],
+            ['new', 'The staff app also shows the pictures attached to a ticket. Tap one to open it large.'],
+            ['improved', 'Every picture from the phone gets the same checks as in WHMCS: it must be a real picture, is drawn again and made smaller. In the live chat, "Who may send a picture" set to off also hides the button in the app. If WHMCS does not keep a picture because of its allowed file types, the app says so.'],
         ]],
         ['version' => '6.10.94', 'date' => '2026-12-26', 'title' => 'Five small corrections', 'changes' => [
             ['fixed', 'On the client area AI page, two chats of the same client could answer at the same time when both were sent in the same moment. Now one of them is told to wait.'],
