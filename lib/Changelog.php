@@ -13,6 +13,10 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.10.87', 'date' => '2026-12-26', 'title' => 'The Sahdev badge window names a server that is not watched', 'changes' => [
+            ['fixed', 'In the window of the Sahdev badge in the top bar, a server Sahdev could not read had a green dot and no word. Its row now has a yellow dot, says "Not watched" and gives the reason, as the Servers tab does.'],
+            ['improved', 'In the same list, a server you switched off for monitoring now reads "Paused", the word the Incident Center uses. It read "Not watched" before.'],
+        ]],
         ['version' => '6.10.85', 'date' => '2026-12-26', 'title' => 'No "All clear" while a server is not watched', 'changes' => [
             ['fixed', 'The Incident Center said "All clear. No incidents and no warnings." while a server was marked "Not watched". The headline now says how many servers are not watched, and the Overview says a problem there raises no alert and links to Servers.'],
             ['fixed', 'The Sahdev badge in the top bar and its window said "All clear" in the same case. They now turn yellow and say how many servers are not watched.'],

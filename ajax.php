@@ -2108,6 +2108,8 @@ try {
                 'is_monitored' => $isMon,
                 'is_reachable' => $isReachable,
                 'reachability_error' => (string) ($srv->reachability_error ?? ''),
+                // Why Sahdev could read nothing on a server that answers (the Servers tab shows the same words).
+                'unwatched' => $isMon && $isReachable ? (string) ($statsPayload['unwatched'] ?? '') : '',
                 'server_load' => (string) ($srv->server_load ?? 'N/A'),
                 'last_polled_at' => !empty($srv->last_polled_at) ? substr((string) $srv->last_polled_at, 0, 16) : 'Never',
                 'service_outages' => $serviceOutages,
