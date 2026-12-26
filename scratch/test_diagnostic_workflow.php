@@ -65,6 +65,7 @@ namespace {
     policy($policy); T::setEnabledOverride(true);
     $count=0;
     function expect($ok,$name) { global $count; $count++; if (!$ok) throw new RuntimeException($name); }
+    expect(W::run('My site shows this error. What does it mean?','livechat',1,1,'message0',['pictures'=>true])===[],'A message with a picture is not asked for the address');
     $r=W::run('My website is not working','livechat',1,1,'message1');
     expect($r['status']==='clarification','Missing target asks clarification without AI');
     $r=W::run('example.com','livechat',1,1,'message2');
