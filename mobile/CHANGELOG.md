@@ -3,6 +3,10 @@
 Each new `version:` in pubspec.yaml gets a section here first (newest on top). When it reaches main, the build
 publishes it as release `app-v<version>` with this text, and Sahdev Cloud offers it to every phone.
 
+## 2.2.43
+
+- Fixed: the incident card (widget) on your home screen and the Incidents screen said "All clear" while Sahdev could not read one of your servers. The card now turns yellow and says how many servers are not watched; the Incidents screen says the same and points you to its Servers tab. Needs connector 6.10.89.
+
 ## 2.2.42
 
 - New: a picture a visitor or a colleague sent in a live chat shows in the conversation. Tap it to open it large and zoom. Needs connector 6.10.88.

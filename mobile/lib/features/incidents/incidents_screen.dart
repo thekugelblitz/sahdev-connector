@@ -149,7 +149,16 @@ class _IncidentsScreenState extends State<IncidentsScreen> {
           SdStat('${n('warnings')}', 'Warnings', valueColor: n('warnings') > 0 ? c.warn : null),
         ]),
         if (_loading) const LinearProgressIndicator(minHeight: 2),
-        if (needs.isEmpty && others.isEmpty && warnings.isEmpty)
+        if (needs.isEmpty && others.isEmpty && warnings.isEmpty && n('unwatched') > 0)
+          Padding(
+            padding: const EdgeInsets.only(top: 32),
+            child: SdMessage(
+              icon: Icons.visibility_off_outlined,
+              title: '${n('unwatched')} server${n('unwatched') == 1 ? '' : 's'} not watched',
+              message: 'No open incidents and no warnings, but a problem there raises no alert. Open Servers to see why.',
+            ),
+          )
+        else if (needs.isEmpty && others.isEmpty && warnings.isEmpty)
           const Padding(
             padding: EdgeInsets.only(top: 32),
             child: SdMessage(icon: Icons.verified_user_outlined, title: 'All clear', message: 'No open incidents and no warnings.'),

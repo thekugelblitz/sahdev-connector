@@ -106,6 +106,8 @@ final class MobileWidgetSummary
         $top = $open[0] ?? null;
         return [
             'open'   => count($open),
+            // 6.10.89: the card does not say "All clear" while a server cannot be read (app 2.2.43 reads it).
+            'unwatched' => IncidentServersPage::unwatchedNow(),
             'active' => $top ? [
                 'title' => DisplayText::plain($top->title),
                 'status' => (string) $top->status,
