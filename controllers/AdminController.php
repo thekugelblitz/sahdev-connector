@@ -4144,6 +4144,7 @@ class AdminController
                     'action_url' => $actionUrl,
                     'csrf' => $csrfToken,
                     'counts' => $incidentTabCounts,
+                    'unwatched' => \SahdevCloud\Lib\IncidentServersPage::unwatchedCount($servers->all()),
                     'can_manage' => $canManageIncidents,
                     'can_settings' => $canManageSettings,
                     'poll_ids' => $servers->filter(function ($s) { return !isset($s->is_monitored) || (int) $s->is_monitored === 1; })->pluck('server_id')->all(),
@@ -4171,6 +4172,7 @@ class AdminController
                         'resolved' => $resolvedIncidents->all(),
                         'preview' => $incidentPreview,
                         // The Overview shows the servers beside the incidents (6.8.0).
+                        'unwatched' => \SahdevCloud\Lib\IncidentServersPage::unwatchedCount($servers->all()),
                         'servers_summary' => (!$incidentDetail && $incidentTab === 'overview') ? \SahdevCloud\Lib\IncidentServersPage::summary($servers->all()) : null,
                     ]); ?>
                 <?php endif; ?>
@@ -5906,7 +5908,7 @@ class AdminController
                                         <div style="background:  <?php echo $bubbleBg; ?>; color:  <?php echo $bubbleColor; ?>; padding: 11px 15px; border-radius: 12px; border: 1px solid <?php echo $bubbleBorder; ?>; font-size: 13.5px; line-height: 1.5; word-break: break-word; box-shadow: 0 1px 2px rgba(0,0,0,0.05);">
                                             <?php echo nl2br(htmlspecialchars($vm->message_text)); ?>
                                         </div>
-                                        <?php // 6.10.85: the message's pictures, served to staff who may manage live chat (admin_live_console_image).
+                                        <?php // 6.10.86: the message's pictures, served to staff who may manage live chat (admin_live_console_image).
                                         foreach (\SahdevCloud\Lib\ChatImages::ids($vm) as $picN => $picId): ?>
                                             <a href="addonmodules.php?module=sahdevcloud&amp;sahdev_act=ajax_handler&amp;action=admin_live_console_image&amp;session_uuid=<?php echo urlencode((string) $viewSession->session_uuid); ?>&amp;i=<?php echo urlencode($picId); ?>" target="_blank" rel="noopener" style="display:inline-block;margin:6px 6px 0 0;"><img src="addonmodules.php?module=sahdevcloud&amp;sahdev_act=ajax_handler&amp;action=admin_live_console_image&amp;session_uuid=<?php echo urlencode((string) $viewSession->session_uuid); ?>&amp;i=<?php echo urlencode($picId); ?>" alt="Picture <?php echo (int) $picN + 1; ?>" loading="lazy" style="max-width:160px;max-height:160px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;"></a>
                                         <?php endforeach; ?>

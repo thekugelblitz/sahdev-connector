@@ -17,7 +17,7 @@
     var filter = 'all', headSignature = '', listHtml = '';
     var autoClaim = cfg.autoClaim;
     var title = document.title;
-    // 6.10.85: pictures staff send to the visitor (ui/chat-pictures.js). No button: the setting is off.
+    // 6.10.86: pictures staff send to the visitor (ui/chat-pictures.js). No button: the setting is off.
     var pics = $id('attach') && window.SahdevChatPictures
         ? SahdevChatPictures.picker({ button: $id('attach'), input: input, tray: $id('pics'), drop: $id('composer') }) : null;
     function pictureUrl(id, done) { done(cfg.ajax + '&action=admin_live_console_image&session_uuid=' + encodeURIComponent(current || '') + '&i=' + encodeURIComponent(id)); }

@@ -184,6 +184,24 @@ async function open(browser, permission, answer, topbar = 'surat', cfg = config)
         assert.equal(await fourth.p.textContent('#sahdevNavLabel'), 'Servers 2/2', 'a server warning only: yellow dot and the count');
         await fourth.p.close();
 
+        // Seen live (6.10.83): nothing open, but one server cannot be read. Neither the badge nor the popover says "All clear".
+        const quiet = telemetry({ can_manage: true, counts: {}, needs_you: [], incidents: [], warnings: [], alerts: [] });
+        quiet.summary = Object.assign({}, quiet.summary, { total_warnings: 0, unwatched_servers: 1 });
+        const blind = await open(browser, 'granted', quiet);
+        await blind.p.waitForFunction(() => document.getElementById('sahdevNavDot').getAttribute('data-state') === 'warn');
+        assert.equal(await blind.p.textContent('#sahdevWidgetSummary'), '1 server not watched', 'the badge names the server that is not watched');
+        await blind.p.click('#sahdevNavPillBtn');
+        await blind.p.waitForSelector('.sdv-hi-clear.is-warn');
+        const blindText = await blind.p.textContent('.sdv-hi-clear');
+        assert.ok(/1 server is not watched/.test(blindText) && !/All clear/.test(blindText), 'the popover does not say All clear: ' + blindText);
+        assert.deepEqual(blind.errors, []);
+        await blind.p.close();
+        quiet.summary.unwatched_servers = 0;
+        const calm = await open(browser, 'granted', quiet);
+        await calm.p.waitForFunction(() => document.getElementById('sahdevNavDot').getAttribute('data-state') === 'ok');
+        assert.equal(await calm.p.textContent('#sahdevWidgetSummary'), 'All clear', 'every server read: All clear stays');
+        await calm.p.close();
+
         // The server does not answer (first load, and again on opening): the popover says so and offers Try again.
         let calls = 0;
         const fifth = await open(browser, 'granted', route => (++calls <= 2 ? route.fulfill({ status: 500, body: 'oops' }) : route.fulfill({ contentType: 'application/json', body: JSON.stringify(telemetry(feed(false))) })));

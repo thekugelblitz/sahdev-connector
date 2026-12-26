@@ -70,6 +70,9 @@ class IncidentCenterPage
                 . ((int) $c['warnings'] ? ' · ' . (int) $c['warnings'] . ' warning' . ((int) $c['warnings'] === 1 ? '' : 's') : '') . '</span>';
         } elseif ($c['warnings'] > 0) {
             $line = '<span class="ic-dot is-warn" aria-hidden="true"></span><span>No incidents · <strong>' . (int) $c['warnings'] . ' warning' . ((int) $c['warnings'] === 1 ? '' : 's') . '</strong></span>';
+        } elseif (($u = (int) ($ctx['unwatched'] ?? 0)) > 0) {
+            // A server Sahdev cannot read raises no alert, so the silence is not "All clear".
+            $line = '<span class="ic-dot is-warn" aria-hidden="true"></span><span>No incidents and no warnings · <strong>' . $u . ' server' . ($u === 1 ? '' : 's') . ' not watched</strong></span>';
         } else {
             $line = '<span class="ic-dot is-ok" aria-hidden="true"></span><span><strong>All clear.</strong> No incidents and no warnings.</span>';
         }
@@ -164,8 +167,13 @@ class IncidentCenterPage
         }
         $h .= '</div>';
         $side = isset($ctx['servers_summary']) ? IncidentServersPage::column((array) $ctx['servers_summary'], $url) : '';
-        if (!$c['open'] && !$c['possible'] && !$c['warnings']) {
-            $main = '<section class="ic-panel"><div class="ic-empty"><span class="ic-dot is-ok" aria-hidden="true" style="display: block;"></span><strong>All clear.</strong>'
+        $u = (int) ($ctx['unwatched'] ?? 0);
+        if (!$c['open'] && !$c['possible'] && !$c['warnings'] && $u > 0) {
+            $main = '<section class="ic-panel"><div class="ic-empty"><span class="ic-dot is-warn" aria-hidden="true" style="display: block;"></span><strong>No incidents and no warnings.</strong>'
+                . 'But ' . $u . ' server' . ($u === 1 ? ' is' : 's are') . ' not watched: a problem there raises no alert. '
+                . '<a href="' . $url . '&amp;tab=servers">Open Servers</a> to see why.</div></section>';
+        } elseif (!$c['open'] && !$c['possible'] && !$c['warnings']) {
+            $main ='<section class="ic-panel"><div class="ic-empty"><span class="ic-dot is-ok" aria-hidden="true" style="display: block;"></span><strong>All clear.</strong>'
                 . 'No open incidents and no warnings. Sahdev keeps checking your servers and tickets.</div></section>';
         } else {
             $main = self::rows($needs, $ctx, 'Needs attention', 'Nothing needs you right now.', '', 'sdvNeeds')

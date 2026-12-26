@@ -311,7 +311,7 @@ class SchemaManager
                 'client_chat_welcome_message'  => ['type' => 'text'],
                 'client_chat_require_prechat'  => ['type' => 'boolean', 'default' => 0],
                 'client_chat_require_auth'     => ['type' => 'boolean', 'default' => 0],
-                // 6.10.85: who may attach a picture in the live chat: off, clients (signed-in customers) or everyone.
+                // 6.10.86: who may attach a picture in the live chat: off, clients (signed-in customers) or everyone.
                 'client_chat_images'           => ['type' => 'string', 'length' => 16, 'default' => 'clients'],
                 'client_chat_proactive_delay'   => ['type' => 'integer', 'default' => 15],
                 'client_chat_proactive_message' => ['type' => 'text'],

@@ -1,6 +1,6 @@
 <?php
 /**
- * Offline regression: pictures in the website live chat, both ways (lib/ChatImages.php, 6.10.85).
+ * Offline regression: pictures in the website live chat, both ways (lib/ChatImages.php, 6.10.86).
  * - The setting client_chat_images decides who may attach one: off, clients (signed-in customers, the default) or
  *   everyone. Anything else reads as the default. Off stops staff too.
  * - Only real pictures are taken, at most 3 a message, with a daily cap per chat for each side; each is drawn again.

@@ -1,4 +1,4 @@
-/* 6.10.85: pictures in the live chat, for the visitor's widget and the staff console. The page only makes a picture
+/* 6.10.86: pictures in the live chat, for the visitor's widget and the staff console. The page only makes a picture
    smaller; the server checks every picture again and draws it anew (lib/ChatImages.php). Plain ES5 and its own
    colours: the widget runs on customers' sites, in every widget style. */
 (function () {

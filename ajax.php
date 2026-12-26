@@ -110,7 +110,7 @@ $isClientChatAction = in_array($action, [
     'client_chat_get_history', 'client_chat_load_session', 'client_chat_new_session',
     'client_chat_poll', 'client_chat_kb_search', 'client_chat_typing',
     'client_chat_summon', 'client_chat_rate_message', 'client_chat_fix',
-    'client_chat_image', // 6.10.85: shows a visitor a picture of their own chat; reads only
+    'client_chat_image', // 6.10.86: shows a visitor a picture of their own chat; reads only
 ], true);
 
 $isPublicMobileAuth = in_array($action, ['mobile_login', 'mobile_qr_verify', 'mobile_apk_download'], true);
@@ -804,7 +804,7 @@ if ($isClientChatAction) {
             $messageText = html_entity_decode(trim((string) ($_POST['message'] ?? '')), ENT_QUOTES | ENT_HTML5, 'UTF-8');
             $sessionUuid = trim((string) ($_POST['session_uuid'] ?? ''));
 
-            // 6.10.85: pictures the visitor attached (a JSON list of data: URLs). Answered as JSON, not as an HTTP
+            // 6.10.86: pictures the visitor attached (a JSON list of data: URLs). Answered as JSON, not as an HTTP
             // error, so the widget can show the reason. A message may be pictures only.
             $images = \SahdevCloud\Lib\CopilotImages::posted($_POST['images'] ?? null);
             if ($images === null) {
@@ -880,7 +880,7 @@ if ($isClientChatAction) {
         }
 
         if ($action === 'client_chat_image') {
-            // 6.10.85: one picture of the visitor's own chat. POST only: the visitor token must not travel in an address.
+            // 6.10.86: one picture of the visitor's own chat. POST only: the visitor token must not travel in an address.
             $rl = \SahdevCloud\Lib\ChatService::checkRateLimit('img_' . md5($clientIp . '_' . $visitorToken), 'chat_image', 120, 60);
             if ($_SERVER['REQUEST_METHOD'] === 'POST' && $rl['allowed']) {
                 \SahdevCloud\Lib\ChatImages::serveVisitor(trim((string) ($_POST['session_uuid'] ?? '')), $visitorToken, $clientId, trim((string) ($_POST['i'] ?? '')));
@@ -2073,6 +2073,7 @@ try {
         $totalWarningsCount = 0;
         $reachableCount = 0;
         $monitoredCount = 0;
+        $unwatchedCount = 0;
         $canAccessServer = \SahdevCloud\Lib\PermissionService::hasPermission((int) $adminId, \SahdevCloud\Lib\PermissionService::PERM_SERVER_ACCESS);
 
         foreach ($serversDb as $srv) {
@@ -2084,6 +2085,8 @@ try {
             if ($isMon && $isReachable) $reachableCount++;
 
             $statsPayload = !empty($srv->server_stats_json) ? json_decode($srv->server_stats_json, true) : [];
+            // The server answers, but Sahdev could read nothing on it: the badge must not say "All clear".
+            if ($isMon && $isReachable && !empty($statsPayload['unwatched'])) $unwatchedCount++;
             $serviceOutages = $statsPayload['flagged_service_outages'] ?? [];
             $systemWarnings = $statsPayload['flagged_system_warnings'] ?? [];
             $accountNotices = $statsPayload['flagged_account_notices'] ?? [];
@@ -2160,7 +2163,7 @@ try {
         $overallStatus = 'healthy';
         if ($totalOutagesCount > 0 || count($activeIncidents) > 0 || $reachableCount < $monitoredCount) {
             $overallStatus = 'critical';
-        } elseif ($totalWarningsCount > 0) {
+        } elseif ($totalWarningsCount > 0 || $unwatchedCount > 0) {
             $overallStatus = 'warning';
         }
 
@@ -2170,6 +2173,7 @@ try {
                 'total_servers' => count($serversDb),
                 'monitored_servers' => $monitoredCount,
                 'reachable_servers' => $reachableCount,
+                'unwatched_servers' => $unwatchedCount,
                 'total_outages' => $totalOutagesCount,
                 'total_warnings' => $totalWarningsCount,
                 'active_incidents_count' => count($activeIncidents),
@@ -2405,7 +2409,7 @@ try {
         $sessionUuid = trim((string)($_POST['session_uuid'] ?? ''));
         $messageText = trim((string)($_POST['message'] ?? ''));
         // join_as: "Join as" pick (own name or an alias) when this reply also joins the chat (6.10.10)
-        // 6.10.85: pictures for the visitor (a JSON list of data: URLs). A message may be pictures only.
+        // 6.10.86: pictures for the visitor (a JSON list of data: URLs). A message may be pictures only.
         $images = \SahdevCloud\Lib\CopilotImages::posted($_POST['images'] ?? null);
         if ($images === null) {
             $res = ['success' => false, 'error' => 'Only pictures can be added (PNG, JPEG, WebP or GIF).'];

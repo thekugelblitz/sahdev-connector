@@ -14606,6 +14606,10 @@
             "disposition": "connector",
             "reviewed": "Incident Center redesign (6.8.0): the WHMCS admin pages render local incident, server and monitoring data with the house fonts (Inter, Geist Mono, self-hosted); Sahdev Cloud mirrors incidents through the console (phase 3)."
         },
+        "method:IncidentServersPage::unwatchedCount": {
+            "disposition": "connector",
+            "reviewed": "6.10.85: counts watched servers that answer but gave Sahdev nothing to read, from local server telemetry, so the WHMCS Incident Center headline does not say All clear over them; local page data, no AI and nothing for Sahdev Cloud."
+        },
         "ajax_action:mobile_client_service_options": {
             "disposition": "connector",
             "reviewed": "staff app new ticket related service = WHMCS Open New Ticket: the client's services and domains (S<id>/D<id>) to pick from, passed to OpenTicket serviceid/domainid; read only; no AI call"
@@ -19998,131 +20002,131 @@
         },
         "ajax_action:admin_live_console_image": {
             "disposition": "connector",
-            "reviewed": "6.10.85: pictures in the website live chat, both ways (lib/ChatImages.php): checked, drawn again and kept by ClientAiImages; the visitor's pictures go to Sahdev Cloud as picture parts of their message (chat/reply), staff pictures go to the visitor only. Reads and local records, no local AI call."
+            "reviewed": "6.10.86: pictures in the website live chat, both ways (lib/ChatImages.php): checked, drawn again and kept by ClientAiImages; the visitor's pictures go to Sahdev Cloud as picture parts of their message (chat/reply), staff pictures go to the visitor only. Reads and local records, no local AI call."
         },
         "ajax_action:client_chat_image": {
             "disposition": "connector",
-            "reviewed": "6.10.85: pictures in the website live chat, both ways (lib/ChatImages.php): checked, drawn again and kept by ClientAiImages; the visitor's pictures go to Sahdev Cloud as picture parts of their message (chat/reply), staff pictures go to the visitor only. Reads and local records, no local AI call."
+            "reviewed": "6.10.86: pictures in the website live chat, both ways (lib/ChatImages.php): checked, drawn again and kept by ClientAiImages; the visitor's pictures go to Sahdev Cloud as picture parts of their message (chat/reply), staff pictures go to the visitor only. Reads and local records, no local AI call."
         },
         "asset:ui/chat-pictures.js": {
             "disposition": "connector",
-            "reviewed": "6.10.85: pictures in the website live chat, both ways (lib/ChatImages.php): checked, drawn again and kept by ClientAiImages; the visitor's pictures go to Sahdev Cloud as picture parts of their message (chat/reply), staff pictures go to the visitor only. Reads and local records, no local AI call."
+            "reviewed": "6.10.86: pictures in the website live chat, both ways (lib/ChatImages.php): checked, drawn again and kept by ClientAiImages; the visitor's pictures go to Sahdev Cloud as picture parts of their message (chat/reply), staff pictures go to the visitor only. Reads and local records, no local AI call."
         },
         "column:tblsahdevcli_settings.client_chat_images": {
             "disposition": "connector",
-            "reviewed": "6.10.85: pictures in the website live chat, both ways (lib/ChatImages.php): checked, drawn again and kept by ClientAiImages; the visitor's pictures go to Sahdev Cloud as picture parts of their message (chat/reply), staff pictures go to the visitor only. Reads and local records, no local AI call."
+            "reviewed": "6.10.86: pictures in the website live chat, both ways (lib/ChatImages.php): checked, drawn again and kept by ClientAiImages; the visitor's pictures go to Sahdev Cloud as picture parts of their message (chat/reply), staff pictures go to the visitor only. Reads and local records, no local AI call."
         },
         "file:lib/ChatImages.php": {
             "disposition": "connector",
-            "reviewed": "6.10.85: pictures in the website live chat, both ways (lib/ChatImages.php): checked, drawn again and kept by ClientAiImages; the visitor's pictures go to Sahdev Cloud as picture parts of their message (chat/reply), staff pictures go to the visitor only. Reads and local records, no local AI call."
+            "reviewed": "6.10.86: pictures in the website live chat, both ways (lib/ChatImages.php): checked, drawn again and kept by ClientAiImages; the visitor's pictures go to Sahdev Cloud as picture parts of their message (chat/reply), staff pictures go to the visitor only. Reads and local records, no local AI call."
         },
         "js_function:hooks.php:sdvLoadPicture": {
             "disposition": "connector",
-            "reviewed": "6.10.85: pictures in the website live chat, both ways (lib/ChatImages.php): checked, drawn again and kept by ClientAiImages; the visitor's pictures go to Sahdev Cloud as picture parts of their message (chat/reply), staff pictures go to the visitor only. Reads and local records, no local AI call."
+            "reviewed": "6.10.86: pictures in the website live chat, both ways (lib/ChatImages.php): checked, drawn again and kept by ClientAiImages; the visitor's pictures go to Sahdev Cloud as picture parts of their message (chat/reply), staff pictures go to the visitor only. Reads and local records, no local AI call."
         },
         "js_function:hooks.php:sdvSetupPictures": {
             "disposition": "connector",
-            "reviewed": "6.10.85: pictures in the website live chat, both ways (lib/ChatImages.php): checked, drawn again and kept by ClientAiImages; the visitor's pictures go to Sahdev Cloud as picture parts of their message (chat/reply), staff pictures go to the visitor only. Reads and local records, no local AI call."
+            "reviewed": "6.10.86: pictures in the website live chat, both ways (lib/ChatImages.php): checked, drawn again and kept by ClientAiImages; the visitor's pictures go to Sahdev Cloud as picture parts of their message (chat/reply), staff pictures go to the visitor only. Reads and local records, no local AI call."
         },
         "js_function:hooks.php:sdvShowPictures": {
             "disposition": "connector",
-            "reviewed": "6.10.85: pictures in the website live chat, both ways (lib/ChatImages.php): checked, drawn again and kept by ClientAiImages; the visitor's pictures go to Sahdev Cloud as picture parts of their message (chat/reply), staff pictures go to the visitor only. Reads and local records, no local AI call."
+            "reviewed": "6.10.86: pictures in the website live chat, both ways (lib/ChatImages.php): checked, drawn again and kept by ClientAiImages; the visitor's pictures go to Sahdev Cloud as picture parts of their message (chat/reply), staff pictures go to the visitor only. Reads and local records, no local AI call."
         },
         "js_function:ui/chat-pictures.js:add": {
             "disposition": "connector",
-            "reviewed": "6.10.85: pictures in the website live chat, both ways (lib/ChatImages.php): checked, drawn again and kept by ClientAiImages; the visitor's pictures go to Sahdev Cloud as picture parts of their message (chat/reply), staff pictures go to the visitor only. Reads and local records, no local AI call."
+            "reviewed": "6.10.86: pictures in the website live chat, both ways (lib/ChatImages.php): checked, drawn again and kept by ClientAiImages; the visitor's pictures go to Sahdev Cloud as picture parts of their message (chat/reply), staff pictures go to the visitor only. Reads and local records, no local AI call."
         },
         "js_function:ui/chat-pictures.js:draw": {
             "disposition": "connector",
-            "reviewed": "6.10.85: pictures in the website live chat, both ways (lib/ChatImages.php): checked, drawn again and kept by ClientAiImages; the visitor's pictures go to Sahdev Cloud as picture parts of their message (chat/reply), staff pictures go to the visitor only. Reads and local records, no local AI call."
+            "reviewed": "6.10.86: pictures in the website live chat, both ways (lib/ChatImages.php): checked, drawn again and kept by ClientAiImages; the visitor's pictures go to Sahdev Cloud as picture parts of their message (chat/reply), staff pictures go to the visitor only. Reads and local records, no local AI call."
         },
         "js_function:ui/chat-pictures.js:el": {
             "disposition": "connector",
-            "reviewed": "6.10.85: pictures in the website live chat, both ways (lib/ChatImages.php): checked, drawn again and kept by ClientAiImages; the visitor's pictures go to Sahdev Cloud as picture parts of their message (chat/reply), staff pictures go to the visitor only. Reads and local records, no local AI call."
+            "reviewed": "6.10.86: pictures in the website live chat, both ways (lib/ChatImages.php): checked, drawn again and kept by ClientAiImages; the visitor's pictures go to Sahdev Cloud as picture parts of their message (chat/reply), staff pictures go to the visitor only. Reads and local records, no local AI call."
         },
         "js_function:ui/chat-pictures.js:full": {
             "disposition": "connector",
-            "reviewed": "6.10.85: pictures in the website live chat, both ways (lib/ChatImages.php): checked, drawn again and kept by ClientAiImages; the visitor's pictures go to Sahdev Cloud as picture parts of their message (chat/reply), staff pictures go to the visitor only. Reads and local records, no local AI call."
+            "reviewed": "6.10.86: pictures in the website live chat, both ways (lib/ChatImages.php): checked, drawn again and kept by ClientAiImages; the visitor's pictures go to Sahdev Cloud as picture parts of their message (chat/reply), staff pictures go to the visitor only. Reads and local records, no local AI call."
         },
         "js_function:ui/chat-pictures.js:picker": {
             "disposition": "connector",
-            "reviewed": "6.10.85: pictures in the website live chat, both ways (lib/ChatImages.php): checked, drawn again and kept by ClientAiImages; the visitor's pictures go to Sahdev Cloud as picture parts of their message (chat/reply), staff pictures go to the visitor only. Reads and local records, no local AI call."
+            "reviewed": "6.10.86: pictures in the website live chat, both ways (lib/ChatImages.php): checked, drawn again and kept by ClientAiImages; the visitor's pictures go to Sahdev Cloud as picture parts of their message (chat/reply), staff pictures go to the visitor only. Reads and local records, no local AI call."
         },
         "js_function:ui/chat-pictures.js:put": {
             "disposition": "connector",
-            "reviewed": "6.10.85: pictures in the website live chat, both ways (lib/ChatImages.php): checked, drawn again and kept by ClientAiImages; the visitor's pictures go to Sahdev Cloud as picture parts of their message (chat/reply), staff pictures go to the visitor only. Reads and local records, no local AI call."
+            "reviewed": "6.10.86: pictures in the website live chat, both ways (lib/ChatImages.php): checked, drawn again and kept by ClientAiImages; the visitor's pictures go to Sahdev Cloud as picture parts of their message (chat/reply), staff pictures go to the visitor only. Reads and local records, no local AI call."
         },
         "js_function:ui/chat-pictures.js:say": {
             "disposition": "connector",
-            "reviewed": "6.10.85: pictures in the website live chat, both ways (lib/ChatImages.php): checked, drawn again and kept by ClientAiImages; the visitor's pictures go to Sahdev Cloud as picture parts of their message (chat/reply), staff pictures go to the visitor only. Reads and local records, no local AI call."
+            "reviewed": "6.10.86: pictures in the website live chat, both ways (lib/ChatImages.php): checked, drawn again and kept by ClientAiImages; the visitor's pictures go to Sahdev Cloud as picture parts of their message (chat/reply), staff pictures go to the visitor only. Reads and local records, no local AI call."
         },
         "js_function:ui/chat-pictures.js:show": {
             "disposition": "connector",
-            "reviewed": "6.10.85: pictures in the website live chat, both ways (lib/ChatImages.php): checked, drawn again and kept by ClientAiImages; the visitor's pictures go to Sahdev Cloud as picture parts of their message (chat/reply), staff pictures go to the visitor only. Reads and local records, no local AI call."
+            "reviewed": "6.10.86: pictures in the website live chat, both ways (lib/ChatImages.php): checked, drawn again and kept by ClientAiImages; the visitor's pictures go to Sahdev Cloud as picture parts of their message (chat/reply), staff pictures go to the visitor only. Reads and local records, no local AI call."
         },
         "js_function:ui/chat-pictures.js:style": {
             "disposition": "connector",
-            "reviewed": "6.10.85: pictures in the website live chat, both ways (lib/ChatImages.php): checked, drawn again and kept by ClientAiImages; the visitor's pictures go to Sahdev Cloud as picture parts of their message (chat/reply), staff pictures go to the visitor only. Reads and local records, no local AI call."
+            "reviewed": "6.10.86: pictures in the website live chat, both ways (lib/ChatImages.php): checked, drawn again and kept by ClientAiImages; the visitor's pictures go to Sahdev Cloud as picture parts of their message (chat/reply), staff pictures go to the visitor only. Reads and local records, no local AI call."
         },
         "js_function:ui/chat-pictures.js:take": {
             "disposition": "connector",
-            "reviewed": "6.10.85: pictures in the website live chat, both ways (lib/ChatImages.php): checked, drawn again and kept by ClientAiImages; the visitor's pictures go to Sahdev Cloud as picture parts of their message (chat/reply), staff pictures go to the visitor only. Reads and local records, no local AI call."
+            "reviewed": "6.10.86: pictures in the website live chat, both ways (lib/ChatImages.php): checked, drawn again and kept by ClientAiImages; the visitor's pictures go to Sahdev Cloud as picture parts of their message (chat/reply), staff pictures go to the visitor only. Reads and local records, no local AI call."
         },
         "js_function:ui/live-console.js:pictureUrl": {
             "disposition": "connector",
-            "reviewed": "6.10.85: pictures in the website live chat, both ways (lib/ChatImages.php): checked, drawn again and kept by ClientAiImages; the visitor's pictures go to Sahdev Cloud as picture parts of their message (chat/reply), staff pictures go to the visitor only. Reads and local records, no local AI call."
+            "reviewed": "6.10.86: pictures in the website live chat, both ways (lib/ChatImages.php): checked, drawn again and kept by ClientAiImages; the visitor's pictures go to Sahdev Cloud as picture parts of their message (chat/reply), staff pictures go to the visitor only. Reads and local records, no local AI call."
         },
         "method:ChatImages::accept": {
             "disposition": "connector",
-            "reviewed": "6.10.85: pictures in the website live chat, both ways (lib/ChatImages.php): checked, drawn again and kept by ClientAiImages; the visitor's pictures go to Sahdev Cloud as picture parts of their message (chat/reply), staff pictures go to the visitor only. Reads and local records, no local AI call."
+            "reviewed": "6.10.86: pictures in the website live chat, both ways (lib/ChatImages.php): checked, drawn again and kept by ClientAiImages; the visitor's pictures go to Sahdev Cloud as picture parts of their message (chat/reply), staff pictures go to the visitor only. Reads and local records, no local AI call."
         },
         "method:ChatImages::file": {
             "disposition": "connector",
-            "reviewed": "6.10.85: pictures in the website live chat, both ways (lib/ChatImages.php): checked, drawn again and kept by ClientAiImages; the visitor's pictures go to Sahdev Cloud as picture parts of their message (chat/reply), staff pictures go to the visitor only. Reads and local records, no local AI call."
+            "reviewed": "6.10.86: pictures in the website live chat, both ways (lib/ChatImages.php): checked, drawn again and kept by ClientAiImages; the visitor's pictures go to Sahdev Cloud as picture parts of their message (chat/reply), staff pictures go to the visitor only. Reads and local records, no local AI call."
         },
         "method:ChatImages::forModel": {
             "disposition": "connector",
-            "reviewed": "6.10.85: pictures in the website live chat, both ways (lib/ChatImages.php): checked, drawn again and kept by ClientAiImages; the visitor's pictures go to Sahdev Cloud as picture parts of their message (chat/reply), staff pictures go to the visitor only. Reads and local records, no local AI call."
+            "reviewed": "6.10.86: pictures in the website live chat, both ways (lib/ChatImages.php): checked, drawn again and kept by ClientAiImages; the visitor's pictures go to Sahdev Cloud as picture parts of their message (chat/reply), staff pictures go to the visitor only. Reads and local records, no local AI call."
         },
         "method:ChatImages::ids": {
             "disposition": "connector",
-            "reviewed": "6.10.85: pictures in the website live chat, both ways (lib/ChatImages.php): checked, drawn again and kept by ClientAiImages; the visitor's pictures go to Sahdev Cloud as picture parts of their message (chat/reply), staff pictures go to the visitor only. Reads and local records, no local AI call."
+            "reviewed": "6.10.86: pictures in the website live chat, both ways (lib/ChatImages.php): checked, drawn again and kept by ClientAiImages; the visitor's pictures go to Sahdev Cloud as picture parts of their message (chat/reply), staff pictures go to the visitor only. Reads and local records, no local AI call."
         },
         "method:ChatImages::key": {
             "disposition": "connector",
-            "reviewed": "6.10.85: pictures in the website live chat, both ways (lib/ChatImages.php): checked, drawn again and kept by ClientAiImages; the visitor's pictures go to Sahdev Cloud as picture parts of their message (chat/reply), staff pictures go to the visitor only. Reads and local records, no local AI call."
+            "reviewed": "6.10.86: pictures in the website live chat, both ways (lib/ChatImages.php): checked, drawn again and kept by ClientAiImages; the visitor's pictures go to Sahdev Cloud as picture parts of their message (chat/reply), staff pictures go to the visitor only. Reads and local records, no local AI call."
         },
         "method:ChatImages::mode": {
             "disposition": "connector",
-            "reviewed": "6.10.85: pictures in the website live chat, both ways (lib/ChatImages.php): checked, drawn again and kept by ClientAiImages; the visitor's pictures go to Sahdev Cloud as picture parts of their message (chat/reply), staff pictures go to the visitor only. Reads and local records, no local AI call."
+            "reviewed": "6.10.86: pictures in the website live chat, both ways (lib/ChatImages.php): checked, drawn again and kept by ClientAiImages; the visitor's pictures go to Sahdev Cloud as picture parts of their message (chat/reply), staff pictures go to the visitor only. Reads and local records, no local AI call."
         },
         "method:ChatImages::serveStaff": {
             "disposition": "connector",
-            "reviewed": "6.10.85: pictures in the website live chat, both ways (lib/ChatImages.php): checked, drawn again and kept by ClientAiImages; the visitor's pictures go to Sahdev Cloud as picture parts of their message (chat/reply), staff pictures go to the visitor only. Reads and local records, no local AI call."
+            "reviewed": "6.10.86: pictures in the website live chat, both ways (lib/ChatImages.php): checked, drawn again and kept by ClientAiImages; the visitor's pictures go to Sahdev Cloud as picture parts of their message (chat/reply), staff pictures go to the visitor only. Reads and local records, no local AI call."
         },
         "method:ChatImages::serveVisitor": {
             "disposition": "connector",
-            "reviewed": "6.10.85: pictures in the website live chat, both ways (lib/ChatImages.php): checked, drawn again and kept by ClientAiImages; the visitor's pictures go to Sahdev Cloud as picture parts of their message (chat/reply), staff pictures go to the visitor only. Reads and local records, no local AI call."
+            "reviewed": "6.10.86: pictures in the website live chat, both ways (lib/ChatImages.php): checked, drawn again and kept by ClientAiImages; the visitor's pictures go to Sahdev Cloud as picture parts of their message (chat/reply), staff pictures go to the visitor only. Reads and local records, no local AI call."
         },
         "method:ChatImages::staffFile": {
             "disposition": "connector",
-            "reviewed": "6.10.85: pictures in the website live chat, both ways (lib/ChatImages.php): checked, drawn again and kept by ClientAiImages; the visitor's pictures go to Sahdev Cloud as picture parts of their message (chat/reply), staff pictures go to the visitor only. Reads and local records, no local AI call."
+            "reviewed": "6.10.86: pictures in the website live chat, both ways (lib/ChatImages.php): checked, drawn again and kept by ClientAiImages; the visitor's pictures go to Sahdev Cloud as picture parts of their message (chat/reply), staff pictures go to the visitor only. Reads and local records, no local AI call."
         },
         "method:ChatImages::staffMay": {
             "disposition": "connector",
-            "reviewed": "6.10.85: pictures in the website live chat, both ways (lib/ChatImages.php): checked, drawn again and kept by ClientAiImages; the visitor's pictures go to Sahdev Cloud as picture parts of their message (chat/reply), staff pictures go to the visitor only. Reads and local records, no local AI call."
+            "reviewed": "6.10.86: pictures in the website live chat, both ways (lib/ChatImages.php): checked, drawn again and kept by ClientAiImages; the visitor's pictures go to Sahdev Cloud as picture parts of their message (chat/reply), staff pictures go to the visitor only. Reads and local records, no local AI call."
         },
         "method:ChatImages::usedToday": {
             "disposition": "connector",
-            "reviewed": "6.10.85: pictures in the website live chat, both ways (lib/ChatImages.php): checked, drawn again and kept by ClientAiImages; the visitor's pictures go to Sahdev Cloud as picture parts of their message (chat/reply), staff pictures go to the visitor only. Reads and local records, no local AI call."
+            "reviewed": "6.10.86: pictures in the website live chat, both ways (lib/ChatImages.php): checked, drawn again and kept by ClientAiImages; the visitor's pictures go to Sahdev Cloud as picture parts of their message (chat/reply), staff pictures go to the visitor only. Reads and local records, no local AI call."
         },
         "method:ChatImages::visitorFile": {
             "disposition": "connector",
-            "reviewed": "6.10.85: pictures in the website live chat, both ways (lib/ChatImages.php): checked, drawn again and kept by ClientAiImages; the visitor's pictures go to Sahdev Cloud as picture parts of their message (chat/reply), staff pictures go to the visitor only. Reads and local records, no local AI call."
+            "reviewed": "6.10.86: pictures in the website live chat, both ways (lib/ChatImages.php): checked, drawn again and kept by ClientAiImages; the visitor's pictures go to Sahdev Cloud as picture parts of their message (chat/reply), staff pictures go to the visitor only. Reads and local records, no local AI call."
         },
         "method:ChatImages::visitorMay": {
             "disposition": "connector",
-            "reviewed": "6.10.85: pictures in the website live chat, both ways (lib/ChatImages.php): checked, drawn again and kept by ClientAiImages; the visitor's pictures go to Sahdev Cloud as picture parts of their message (chat/reply), staff pictures go to the visitor only. Reads and local records, no local AI call."
+            "reviewed": "6.10.86: pictures in the website live chat, both ways (lib/ChatImages.php): checked, drawn again and kept by ClientAiImages; the visitor's pictures go to Sahdev Cloud as picture parts of their message (chat/reply), staff pictures go to the visitor only. Reads and local records, no local AI call."
         }
     }
 }

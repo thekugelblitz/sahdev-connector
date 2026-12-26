@@ -48,7 +48,7 @@ namespace {
     require $root . '/lib/SchemaManager.php';
     require $root . '/lib/DiagnosticLock.php';
     require $root . '/lib/DisplayText.php';
-    foreach (['IncidentCenterService', 'MonitorRules', 'ServerCheckLog', 'IncidentTickets', 'IncidentTeam', 'IncidentDetectionService', 'ServerTelemetryService', 'MonitorProbes', 'MonitorEngine', 'MonitorRulesPage', 'IncidentServersPage', 'StatusPageSync'] as $file) {
+    foreach (['IncidentCenterService', 'MonitorRules', 'ServerCheckLog', 'IncidentTickets', 'IncidentTeam', 'IncidentDetectionService', 'ServerTelemetryService', 'MonitorProbes', 'MonitorEngine', 'MonitorRulesPage', 'IncidentServersPage', 'IncidentCenterPage', 'StatusPageSync'] as$file) {
         $src = preg_replace('/^\s*require_once [^\n]*\n/m', '', file_get_contents($root . "/lib/{$file}.php"));
         eval('?>' . $src);
     }
@@ -822,6 +822,16 @@ namespace {
     $c2 = $cardOf(['services' => $svc]);
     check(strpos($c2, 'No rule is failing. 1 of 2 rows below are marked') !== false && strpos($c2, 'are fine') === false, 'the card does not say all fine above a row marked Problem');
     check(strpos($cardOf(['services' => [$svc[0]]]), 'All 1 services and disks are fine.') !== false, 'the card still says all fine when every row is fine');
+    // The headline (seen live, 6.10.83): "All clear" stood above a server that was not watched.
+    $blind = $tRow(true); $blind[0]->server_stats_json = json_encode(['unwatched' => 'login refused']);
+    $paused = $tRow(true); $paused[0]->server_stats_json = json_encode(['unwatched' => 'x']); $paused[0]->is_monitored = 0;
+    check(SahdevCloud\Lib\IncidentServersPage::unwatchedCount(array_merge($blind, $tRow(true), $tRow(false), $paused)) === 1,
+        'only a watched server that answers but cannot be read counts as not watched');
+    $headOf = function (int $u, int $warnings = 0) { return SahdevCloud\Lib\IncidentCenterPage::head(['action_url' => 'x', 'csrf' => '', 'can_manage' => false, 'can_settings' => false, 'poll_ids' => [],
+        'unwatched' => $u, 'counts' => ['no_lead' => 0, 'possible' => 0, 'open' => 0, 'warnings' => $warnings, 'recovering' => 0, 'incidents' => 0]]); };
+    check(strpos($headOf(1), '1 server not watched') !== false && strpos($headOf(1), 'All clear') === false && strpos($headOf(2), '2 servers not watched') !== false,
+        'the headline names servers that are not watched and does not say All clear');
+    check(strpos($headOf(0), 'All clear') !== false && strpos($headOf(1, 2), '2 warnings') !== false, 'with every server read it still says All clear, and warnings keep their own headline');
 
     // A closed warning does not silence the incident when the same check gets worse.
     $s61 = (object) ['id' => 61, 'name' => 'grow61'];

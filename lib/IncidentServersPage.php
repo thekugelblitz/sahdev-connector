@@ -85,6 +85,16 @@ class IncidentServersPage
         return $out;
     }
 
+    /** Watched servers that answer but gave Sahdev nothing to read: no headline may say "All clear" over them. */
+    public static function unwatchedCount(array $servers): int
+    {
+        return count(array_filter($servers, function ($s) {
+            $f = self::facts($s);
+
+            return $f['monitored'] && $f['reachable'] && $f['unwatched'] !== '';
+        }));
+    }
+
     /** The Overview's server column. */
     public static function column(array $rows, string $actionUrl): string
     {

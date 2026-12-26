@@ -92,7 +92,7 @@ final class CopilotImages
     {
         $out = [];
         $budget = self::SEND_BUDGET;
-        $key = $key ?? self::key($sessionUuid); // 6.10.85: live chat keeps its pictures in its own folder (ChatImages)
+        $key = $key ?? self::key($sessionUuid); // 6.10.86: live chat keeps its pictures in its own folder (ChatImages)
         foreach (array_slice(array_reverse($rows), 0, self::NEWEST_MESSAGES) as $r) {
             if (($r->sender_type ?? '') !== 'user' || empty($r->images_json)) {
                 continue;
