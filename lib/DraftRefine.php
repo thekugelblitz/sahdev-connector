@@ -142,7 +142,7 @@ final class DraftRefine
         if ($ticketId <= 0) {
             return [];
         }
-        $max = (int) (Capsule::table('tblsahdevcli_settings')->value('max_messages') ?: 10);
+        $max = max(1, (int) (Capsule::table('tblsahdevcli_settings')->value('max_messages') ?? 10)); // as TicketDataExtractor reads it
         $rows = Capsule::table('tblticketreplies')->where('tid', $ticketId)->whereNotIn('id', self::repeats($ticketId))->orderBy('id', 'desc')
             ->limit(self::MAX_LISTED)->get(['id', 'date', 'admin', 'name', 'message']);
         $out = [];

@@ -464,7 +464,8 @@ final class Bi
 
     public static function monthsOf(string $cycle): int
     {
-        return self::CYCLE_MONTHS[$cycle] ?? 0;
+        // MySQL matches "annually" where a query asks for "Annually", so the same text is accepted here.
+        return self::CYCLE_MONTHS[ucwords(strtolower(trim($cycle)), ' -')] ?? 0;
     }
 
     /**

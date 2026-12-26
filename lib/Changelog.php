@@ -13,10 +13,17 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
-        ['version' => '6.10.94', 'date' => '2026-12-26', 'title' => 'Pictures in the staff phone app', 'changes' => [
+        ['version' => '6.10.96', 'date' => '2026-12-26', 'title' => 'Pictures in the staff phone app', 'changes' => [
             ['new', 'With staff app 2.2.44, staff can send pictures from the phone: to the visitor in the live chat, with a ticket reply or private note, and to Copilot. Take a photo or pick up to 3 from the gallery.'],
             ['new', 'The staff app also shows the pictures attached to a ticket. Tap one to open it large.'],
             ['improved', 'Every picture from the phone gets the same checks as in WHMCS: it must be a real picture, is drawn again and made smaller. In the live chat, "Who may send a picture" set to off also hides the button in the app. If WHMCS does not keep a picture because of its allowed file types, the app says so.'],
+        ]],
+        ['version' => '6.10.94', 'date' => '2026-12-26', 'title' => 'Five small corrections', 'changes' => [
+            ['fixed', 'On the client area AI page, two chats of the same client could answer at the same time when both were sent in the same moment. Now one of them is told to wait.'],
+            ['fixed', 'A "Recent Messages Limit" of 0 or less made Sahdev send every reply of a ticket to the AI. It now counts as 1 (the ticket\'s first message only), and the Draft refine list shows the same.'],
+            ['fixed', 'When you ask the customer to approve a fix and name two different live chats (one pasted in the ticket box, one chosen), Sahdev now says so. Before, the pasted one was ignored without a word.'],
+            ['fixed', 'Business reports: a service whose billing cycle is written in another letter case (for example "annually") could stop the price rise view with an error. It now counts as the same cycle.'],
+            ['fixed', 'Updates: when a new version fails its self-check and the previous version cannot be put back, the message now says so and names the folder that keeps the previous version. Before, it always said the previous version was put back.'],
         ]],
         ['version' => '6.10.93', 'date' => '2026-12-26', 'title' => 'Advance Business Intelligence Suite', 'changes' => [
             ['new', 'A new add-on, the Advance Business Intelligence Suite: a one-way copy of your WHMCS in a warehouse on your own server that Sahdev can study without touching WHMCS. It is separate from Business reports. The page is Workspace > Intelligence Suite and appears in the menu once your workspace has the add-on. The add-on is not on sale yet.'],

@@ -554,7 +554,7 @@ class MobileApiService
             'session_status' => $session->status,
             'summon_status'  => $session->summon_status,
             'assigned_admin' => (int) $session->assigned_admin_id,
-            'can_send_images' => ChatImages::staffMay(), // 6.10.94: the app offers "Add a picture"
+            'can_send_images' => ChatImages::staffMay(), // 6.10.96: the app offers "Add a picture"
             'typing'         => [
                 'is_typing' => $isTyping,
                 'preview'   => $isTyping ? $typingPreview : '',
@@ -585,7 +585,7 @@ class MobileApiService
         if (!$session) {
             return ['status' => 'error', 'message' => 'Session not found.'];
         }
-        // 6.10.94: pictures for the visitor, checked and drawn again like the console's (ChatImages).
+        // 6.10.96: pictures for the visitor, checked and drawn again like the console's (ChatImages).
         $pics = ChatImages::accept($session, $images, true);
         if (!$pics['ok']) {
             return ['status' => 'error', 'message' => $pics['error']];
@@ -1542,7 +1542,7 @@ class MobileApiService
             'message'     => html_entity_decode(strip_tags((string)$ticket->message, '<br><p><a><b><strong><i><em><ul><ol><li><code><pre>'), ENT_QUOTES | ENT_HTML5, 'UTF-8'),
             'is_staff'    => false,
             'is_note'     => false,
-            'images'      => TicketPictures::names('t', $ticket), // 6.10.94: read with mobile_ticket_image
+            'images'      => TicketPictures::names('t', $ticket), // 6.10.96: read with mobile_ticket_image
             'raw_date'    => $ticket->date,
         ];
 
@@ -1689,7 +1689,7 @@ class MobileApiService
             'staff_list'  => $staffList,
             'priorities'  => ['Low', 'Medium', 'High', 'Critical'],
             'signature'   => self::adminSignature($adminId), // added below each reply when sent
-            'can_send_images' => ClientAiImages::available(), // 6.10.94: pictures with a reply or note
+            'can_send_images' => ClientAiImages::available(), // 6.10.96: pictures with a reply or note
         ];
     }
 

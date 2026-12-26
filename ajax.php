@@ -196,7 +196,7 @@ if ($isMobileAction) {
                     }
                 }
             }
-            // 6.10.94: pictures for the visitor, a JSON list of data: URLs, only from the POST body.
+            // 6.10.96: pictures for the visitor, a JSON list of data: URLs, only from the POST body.
             $images = \SahdevCloud\Lib\CopilotImages::posted($_POST['images'] ?? null);
             $response = $images === null
                 ? ['status' => 'error', 'message' => 'Only pictures can be added (PNG, JPEG, WebP or GIF).']
@@ -327,7 +327,7 @@ if ($isMobileAction) {
             $ticketId = (int)($_REQUEST['ticket_id'] ?? ($jsonData['ticket_id'] ?? 0));
             $response = \SahdevCloud\Lib\MobileApiService::getTicketDetails((int)$adminId, $ticketId);
         } elseif ($action === 'mobile_ticket_image') {
-            // 6.10.94: one picture attached to this ticket (MobileAccess::denial checked access to the ticket). Reads only.
+            // 6.10.96: one picture attached to this ticket (MobileAccess::denial checked access to the ticket). Reads only.
             $response = \SahdevCloud\Lib\TicketPictures::forApp((int) $adminId, (int) ($_REQUEST['ticket_id'] ?? 0), trim((string) ($_REQUEST['i'] ?? '')));
         } elseif ($action === 'mobile_ticket_reply') {
             $rawInput = @file_get_contents('php://input');
@@ -339,7 +339,7 @@ if ($isMobileAction) {
             // A reply queued in the app's offline mode names the last reply it saw (conflict rule in replyTicket).
             $basedOn = $_REQUEST['based_on_reply_id'] ?? ($jsonData['based_on_reply_id'] ?? null);
             $basedOn = ($basedOn === null || $basedOn === '') ? null : max(0, (int)$basedOn);
-            $images = \SahdevCloud\Lib\CopilotImages::posted($_POST['images'] ?? null); // 6.10.94: only from the POST body
+            $images = \SahdevCloud\Lib\CopilotImages::posted($_POST['images'] ?? null); // 6.10.96: only from the POST body
             $response = $images === null
                 ? ['status' => 'error', 'message' => 'Only pictures can be added (PNG, JPEG, WebP or GIF).']
                 : \SahdevCloud\Lib\MobileApiService::replyTicket((int)$adminId, $ticketId, $message, (bool)$isNote, $newStatus ?: null, $basedOn, $images);

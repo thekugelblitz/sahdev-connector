@@ -68,7 +68,7 @@ class TicketProvider extends ChangeNotifier {
   bool _canSendImages = false;
   String get signature => _signature;
 
-  /// The connector takes pictures with a reply (6.10.94+), and it can be reached now.
+  /// The connector takes pictures with a reply (6.10.96+), and it can be reached now.
   bool get canSendImages => _canSendImages && !offline;
 
   /// Why the last [replyTicket] was refused, when WHMCS said so.

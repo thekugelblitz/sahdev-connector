@@ -834,8 +834,18 @@ final class ClientAi
         }
         $took = Capsule::table(self::CHATS)->where('id', $chat->id)->where('busy_until', '<=', $now)
             ->update(['busy_until' => $now + self::BUSY_SECONDS, 'busy_what' => mb_substr($what, 0, 160)]);
+        if (!$took) {
+            return 'The assistant is still answering in this chat.';
+        }
+        // Another chat of this client may have been taken between the look above and the take: then this one steps back.
+        // shortcut: two requests in the very same moment both step back and the customer sends again; a per-client lock would let one through.
+        if (Capsule::table(self::CHATS)->where('client_id', (int) $chat->client_id)->where('id', '!=', $chat->id)->where('busy_until', '>', $now)->exists()) {
+            Capsule::table(self::CHATS)->where('id', $chat->id)->update(['busy_until' => 0, 'busy_what' => '']);
 
-        return $took ? '' : 'The assistant is still answering in this chat.';
+            return 'The assistant is still answering in another chat. Wait for that answer first.';
+        }
+
+        return '';
     }
 
     public static function busy(int $chatId, string $what): void
