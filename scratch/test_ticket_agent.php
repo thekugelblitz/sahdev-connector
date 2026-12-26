@@ -131,6 +131,16 @@ namespace {
     check(strpos($r['evidence'], 'FAKEFAKEFAKE') === false && strpos($r['evidence'], 'ann@example.test') === false, 'secrets and personal data are hidden');
     check(count($rounds[1]['messages']) === 6 && $rounds[1]['messages'][5]['tool_call_id'] === 'c4', 'every call has its answer');
 
+    // The ticket's pictures go to the look, as the writer gets them: real pictures only, at most 3.
+    $rounds = [];
+    $png = 'data:image/png;base64,iVBORw0KGgo=';
+    $script = [['content' => 'x', 'tool_calls' => []]];
+    TicketAgent::investigate(null, 5, 7, $context + ['attachments_images' => [['url' => $png, 'source' => 'attachment: a.png'], ['url' => 'https://pictures.invalid/b.png'], ['url' => 'data:text/html;base64,PHNjcmlwdD4='], ['url' => $png], ['url' => $png], ['url' => $png]]]);
+    $first = $rounds[0]['messages'][0]['content'];
+    check(is_array($first) && count($first) === 4 && $first[0]['type'] === 'text' && strpos($first[0]['text'], 'cheaper VPS?') !== false
+        && $first[1] === ['type' => 'image_url', 'image_url' => ['url' => $png]] && strpos(json_encode($first), 'a.png') === false && strpos(json_encode($first), 'pictures.invalid') === false,
+        'the look gets the ticket\'s pictures with the ticket: ' . json_encode(is_array($first) ? array_column($first, 'type') : $first));
+
     // Limits.
     $rounds = [];
     $script = array_fill(0, 12, ['content' => '', 'tool_calls' => array_map(function ($i) use ($call) { return $call('my_account', [], 'c' . $i); }, range(1, 6))]);

@@ -13,6 +13,10 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.10.100', 'date' => '2026-12-26', 'title' => 'Autopilot looks at the picture before it checks the account', 'changes' => [
+            ['fixed', 'When a ticket carried a screenshot, Autopilot\'s look into the customer\'s account could not see it. With no website named in the text, it picked one of the customer\'s websites by itself and could report an error that had nothing to do with the ticket; its staff note said it could not see the screenshot. The look now gets the same pictures as the reply, up to 3, and starts at the address or the error they show.'],
+            ['improved', 'When the AI model used for the look cannot read pictures, Sahdev Cloud uses the workspace\'s "Reading pictures" model for it. With no such model, the look is told that pictures exist and does not guess what they show.'],
+        ]],
         ['version' => '6.10.99', 'date' => '2026-12-26', 'title' => 'Faster looks inside a hosting account', 'changes' => [
             ['fixed', 'When Sahdev looks inside a customer\'s hosting account, it sends several reads to the server in one request to save time. On an account where one of those reads fails (for example a hosting package without a PHP version chooser), the whole answer was thrown away and every read was sent again, one by one. Sahdev now keeps the reads that did answer.'],
             ['improved', 'Try it on the Diagnostic Tools page now shows what the server said when it marks that combined request as failed, and how many reads it still returned.'],

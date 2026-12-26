@@ -23,6 +23,7 @@ final class TicketAgent
     const OUT_CHARS = 6000;
     const EVIDENCE_CHARS = 40000;
     const MESSAGES = 12;
+    const PICTURES = 3;
     const SURFACE = 'autopilot';
 
     /** Test seam: callable(array $body): array, one round. */
@@ -47,8 +48,8 @@ final class TicketAgent
         try {
             $env = self::environment($ticketId, $clientId, $offer);
             $tools = self::tools($env);
-            $messages = [['role' => 'user', 'content' => self::brief($context, $env)
-                . ($changes !== '' ? "\n\nJUST CHANGED ON THE ACCOUNT, approved by the customer. Check now whether the problem is gone:\n" . $changes : '')]];
+            $messages = [['role' => 'user', 'content' => self::withPictures(self::brief($context, $env)
+                . ($changes !== '' ? "\n\nJUST CHANGED ON THE ACCOUNT, approved by the customer. Check now whether the problem is gone:\n" . $changes : ''), $context)]];
             $maxRounds = self::ROUNDS;
             $calls = 0;
             for ($round = 0; $round < $maxRounds; $round++) {
@@ -263,6 +264,26 @@ final class TicketAgent
         $parts[] = "MESSAGES, oldest first:\n" . implode("\n\n", $lines);
 
         return implode("\n\n", $parts);
+    }
+
+    /**
+     * The ticket's pictures ride on the brief as parts, the same ones the writer gets: without them the look started at
+     * a site the customer did not mean. Cloud reads them on a model that can, or says they cannot be seen.
+     *
+     * @return string|array the brief alone when the ticket has no picture
+     */
+    private static function withPictures(string $brief, array $context)
+    {
+        $parts = [];
+        foreach ((array) ($context['attachments_images'] ?? []) as $img) {
+            $url = is_array($img) ? (string) ($img['url'] ?? '') : '';
+            // Every round sends them again, so no more than the writer's default of 3.
+            if (count($parts) < self::PICTURES && preg_match('#^data:image/(?:png|jpeg|gif|webp);base64,#', $url)) {
+                $parts[] = ['type' => 'image_url', 'image_url' => ['url' => $url]];
+            }
+        }
+
+        return $parts ? array_merge([['type' => 'text', 'text' => $brief]], $parts) : $brief;
     }
 
     /** The last part of the findings, "ABUSE ATTEMPT: …": [findings without it, the attempt or '']. */

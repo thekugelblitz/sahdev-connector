@@ -20811,6 +20811,10 @@
         "method:DiagnosticWorkflow::carriesPicture": {
             "disposition": "connector",
             "reviewed": "6.10.98: tells whether a ticket message carries a picture, from local ticket rows; stays in the connector."
+        },
+        "method:TicketAgent::withPictures": {
+            "disposition": "connector",
+            "reviewed": "Puts the ticket's pictures on the first message of the look, as parts Cloud reads; no model call here."
         }
     }
 }
