@@ -16,6 +16,7 @@ class ChatProvider extends ChangeNotifier {
   String _typingPreview = '';
   bool _isClientTyping = false;
   bool _isTakenOver = false;
+  bool _canSendImages = false; // the connector's answer (6.10.91+): pictures are on for live chat
   ClientProfile? _clientProfile;
   List<dynamic> _cannedResponses = [];
   Timer? _chatPollTimer;
@@ -31,6 +32,7 @@ class ChatProvider extends ChangeNotifier {
   String get typingPreview => _typingPreview;
   bool get isClientTyping => _isClientTyping;
   bool get isTakenOver => _isTakenOver;
+  bool get canSendImages => _canSendImages;
   ClientProfile? get clientProfile => _clientProfile;
   List<dynamic> get cannedResponses => _cannedResponses;
   String? get errorMessage => _errorMessage;
@@ -63,6 +65,7 @@ class ChatProvider extends ChangeNotifier {
   }) {
     _activeSessionId = sessionId;
     _isTakenOver = initialTakenOver;
+    _canSendImages = false;
     _messages = [];
     _typingPreview = '';
     _isClientTyping = false;
@@ -149,6 +152,7 @@ class ChatProvider extends ChangeNotifier {
       _isClientTyping = typingMap['is_typing'] == true;
       _typingPreview = typingMap['preview']?.toString() ?? '';
 
+      _canSendImages = data['can_send_images'] == true;
       final status = data['session_status']?.toString();
       if (status != null) {
         _isTakenOver = (status == 'taken_over');
@@ -181,20 +185,27 @@ class ChatProvider extends ChangeNotifier {
     required String token,
     required String text,
     String staffName = 'You',
+    List<Uint8List> images = const [],
   }) async {
     final expandedText = expandShortcut(text).trim();
-    if (_activeSessionId == null || expandedText.isEmpty) return false;
+    if (_activeSessionId == null || (expandedText.isEmpty && images.isEmpty)) return false;
 
     _isSending = true;
     _errorMessage = null;
 
     final tempId = -DateTime.now().millisecondsSinceEpoch;
+    // The bubble shows the phone's own copies until the server has named its pictures.
+    final local = [for (var i = 0; i < images.length; i++) 'local$tempId-$i'];
+    for (final (i, id) in local.indexed) {
+      _pictures['$_activeSessionId:$id'] = Future.value(images[i]);
+    }
     final optimisticMsg = ChatMessage(
       id: tempId,
       sessionId: _activeSessionId!,
       senderType: 'admin',
       senderName: staffName,
-      text: expandedText,
+      text: expandedText.isEmpty ? 'Picture attached.' : expandedText,
+      images: local,
       isStaff: true,
       isAi: false,
       isClient: false,
@@ -211,7 +222,11 @@ class ChatProvider extends ChangeNotifier {
       token: token,
       sessionId: _activeSessionId!,
       message: expandedText,
+      images: images,
     );
+    for (final id in local) {
+      _pictures.removeWhere((key, _) => key.endsWith(':$id'));
+    }
 
     _isSending = false;
     if (res.success && res.data != null) {

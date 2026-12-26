@@ -1,5 +1,9 @@
+import 'dart:typed_data';
+
 import 'package:material_ui/material_ui.dart';
+import '../../services/picture_draft.dart';
 import '../../ui/sd_ui.dart';
+import '../../widgets/pictures.dart';
 import 'cloud_chat.dart';
 import 'cloud_chat_api.dart';
 import 'cloud_chat_list_screen.dart' show cloudChatTone;
@@ -21,6 +25,7 @@ class CloudChatThreadScreen extends StatefulWidget {
 class _CloudChatThreadScreenState extends State<CloudChatThreadScreen> with WidgetsBindingObserver {
   late final CloudChatThreadState _state = CloudChatThreadState(widget.api ?? widget.pairing.api(), widget.chatId)..addListener(_changed);
   final _reply = TextEditingController();
+  final _pictures = PictureDraft();
   bool _leaving = false;
 
   @override
@@ -36,6 +41,7 @@ class _CloudChatThreadScreenState extends State<CloudChatThreadScreen> with Widg
     WidgetsBinding.instance.removeObserver(this);
     _state.dispose();
     _reply.dispose();
+    _pictures.dispose();
     super.dispose();
   }
 
@@ -67,11 +73,21 @@ class _CloudChatThreadScreenState extends State<CloudChatThreadScreen> with Widg
 
   Future<void> _send() async {
     final text = _reply.text.trim();
-    if (text.isEmpty) return;
+    if (text.isEmpty && _pictures.isEmpty) return;
     if (text.length > 4000) {
       showSdSnack(context, 'A reply can be at most 4000 characters.', error: true);
       return;
     }
+    // Each picture is its own message; one that was taken leaves the box, so a retry never sends it twice.
+    while (!_pictures.isEmpty) {
+      if (!await _state.sendPicture(_pictures.items.first)) {
+        if (mounted && _state.error != null) showSdSnack(context, _state.error!, error: true);
+        return;
+      }
+      if (!mounted) return;
+      _pictures.removeAt(0);
+    }
+    if (text.isEmpty) return;
     if (await _state.act('reply', body: text)) {
       _reply.clear();
     } else if (mounted && _state.error != null) {
@@ -130,7 +146,7 @@ class _CloudChatThreadScreenState extends State<CloudChatThreadScreen> with Widg
                   reverse: true,
                   padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
                   itemCount: chat.messages.length,
-                  itemBuilder: (_, i) => _Line(chat.messages[chat.messages.length - 1 - i]),
+                  itemBuilder: (_, i) => _Line(chat.messages[chat.messages.length - 1 - i], loadPicture: _state.api.picture),
                 ),
               ),
               if (chat.status != 'staff' && chat.status != 'closed')
@@ -147,6 +163,7 @@ class _CloudChatThreadScreenState extends State<CloudChatThreadScreen> with Widg
                     ),
                   ]),
                 ),
+              PictureTray(draft: _pictures),
               _composer(),
             ]),
     );
@@ -156,8 +173,14 @@ class _CloudChatThreadScreenState extends State<CloudChatThreadScreen> with Widg
     return SafeArea(
       top: false,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 4, 8, 8),
+        padding: const EdgeInsets.fromLTRB(4, 4, 8, 8),
         child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          IconButton(
+            key: const Key('cloud-add-picture'),
+            tooltip: 'Add a picture',
+            onPressed: _state.busy ? null : () => addPictures(context, _pictures),
+            icon: const Icon(Icons.add_photo_alternate_outlined),
+          ),
           Expanded(
             child: TextField(
               key: const Key('cloud-reply'),
@@ -216,7 +239,8 @@ class _Header extends StatelessWidget {
 /// system and lookup lines (any other author) in the middle as notes. Bodies are plain text.
 class _Line extends StatelessWidget {
   final CloudChatMessage m;
-  const _Line(this.m);
+  final Future<Uint8List?> Function(String url) loadPicture;
+  const _Line(this.m, {required this.loadPicture});
 
   @override
   Widget build(BuildContext context) {
@@ -256,7 +280,11 @@ class _Line extends StatelessWidget {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(when.isEmpty ? label : '$label · $when', style: SdText.mono(context, size: 11, color: c.mute)),
             const SizedBox(height: 2),
-            SelectableText(m.body, style: context.tt.bodyMedium?.copyWith(color: c.fg)),
+            // Keyed by message: the link changes on refresh, the picture does not.
+            if (m.picture != null)
+              PictureThumb(key: ValueKey('cloud-pic-${m.id}'), load: () => loadPicture(m.picture!))
+            else
+              SelectableText(m.body, style: context.tt.bodyMedium?.copyWith(color: c.fg)),
           ]),
         ),
       ),

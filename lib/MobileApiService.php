@@ -554,6 +554,7 @@ class MobileApiService
             'session_status' => $session->status,
             'summon_status'  => $session->summon_status,
             'assigned_admin' => (int) $session->assigned_admin_id,
+            'can_send_images' => ChatImages::staffMay(), // 6.10.91: the app offers "Add a picture"
             'typing'         => [
                 'is_typing' => $isTyping,
                 'preview'   => $isTyping ? $typingPreview : '',
@@ -565,11 +566,14 @@ class MobileApiService
     /**
      * Send message as human staff member and mark session as taken over.
      */
-    public static function sendMessage(int $sessionId, int $adminId, string $text): array
+    public static function sendMessage(int $sessionId, int $adminId, string $text, array $images = []): array
     {
         ChatService::ensureUtf8mb4Connection();
 
         $text = ChatService::cleanInputText($text);
+        if ($text === '' && $images) {
+            $text = ChatImages::ONLY_PICTURES;
+        }
         if (empty($text)) {
             return ['status' => 'error', 'message' => 'Message text cannot be empty.'];
         }
@@ -580,6 +584,11 @@ class MobileApiService
         $session = Capsule::table('tblsahdevcli_chat_sessions')->where('id', $sessionId)->first();
         if (!$session) {
             return ['status' => 'error', 'message' => 'Session not found.'];
+        }
+        // 6.10.91: pictures for the visitor, checked and drawn again like the console's (ChatImages).
+        $pics = ChatImages::accept($session, $images, true);
+        if (!$pics['ok']) {
+            return ['status' => 'error', 'message' => $pics['error']];
         }
 
         // The name this admin shows in this chat, else their last "join as" pick (6.10.10).
@@ -595,7 +604,7 @@ class MobileApiService
             'sender_name'  => $adminName,
             'message_text' => $safeText,
             'created_at'   => Carbon::now(),
-        ], $who['photo']));
+        ] + ($pics['images'] ? ['images_json' => json_encode($pics['images'])] : []), $who['photo']));
         BotLinks::pushChat($session, $text, $adminName);
 
         // Multi-agent active admins array
@@ -626,6 +635,7 @@ class MobileApiService
                 'sender_type' => 'staff',
                 'sender_name' => $adminName,
                 'text'        => $text,
+                'images'      => array_column($pics['images'], 'id'),
                 'is_staff'    => true,
                 'is_edited'   => false,
                 'is_deleted'  => false,
@@ -1532,6 +1542,7 @@ class MobileApiService
             'message'     => html_entity_decode(strip_tags((string)$ticket->message, '<br><p><a><b><strong><i><em><ul><ol><li><code><pre>'), ENT_QUOTES | ENT_HTML5, 'UTF-8'),
             'is_staff'    => false,
             'is_note'     => false,
+            'images'      => TicketPictures::names('t', $ticket), // 6.10.91: read with mobile_ticket_image
             'raw_date'    => $ticket->date,
         ];
 
@@ -1553,6 +1564,7 @@ class MobileApiService
                 'message'     => html_entity_decode(strip_tags((string)$rep->message, '<br><p><a><b><strong><i><em><ul><ol><li><code><pre>'), ENT_QUOTES | ENT_HTML5, 'UTF-8'),
                 'is_staff'    => $isStaff,
                 'is_note'     => false,
+                'images'      => TicketPictures::names('r', $rep),
                 'raw_date'    => $rep->date,
             ];
         }
@@ -1574,6 +1586,7 @@ class MobileApiService
                 'message'     => html_entity_decode(strip_tags((string)$note->message, '<br><p><a><b><strong><i><em><ul><ol><li><code><pre>'), ENT_QUOTES | ENT_HTML5, 'UTF-8'),
                 'is_staff'    => true,
                 'is_note'     => true,
+                'images'      => TicketPictures::names('n', $note),
                 'raw_date'    => $note->date,
             ];
         }
@@ -1676,6 +1689,7 @@ class MobileApiService
             'staff_list'  => $staffList,
             'priorities'  => ['Low', 'Medium', 'High', 'Critical'],
             'signature'   => self::adminSignature($adminId), // added below each reply when sent
+            'can_send_images' => ClientAiImages::available(), // 6.10.91: pictures with a reply or note
         ];
     }
 
@@ -1703,9 +1717,12 @@ class MobileApiService
      * the answer says `saved_as_note`. The same text already there from this admin (a retry whose first
      * answer was lost) is not saved again: the answer says `already_sent`.
      */
-    public static function replyTicket(int $adminId, int $ticketId, string $message, bool $isNote = false, ?string $newStatus = null, ?int $basedOnReplyId = null): array
+    public static function replyTicket(int $adminId, int $ticketId, string $message, bool $isNote = false, ?string $newStatus = null, ?int $basedOnReplyId = null, array $images = []): array
     {
         $message = ChatService::cleanInputText(trim($message));
+        if ($message === '' && $images) {
+            $message = ChatImages::ONLY_PICTURES;
+        }
         if (empty($message)) {
             return ['status' => 'error', 'message' => 'Reply message cannot be empty.'];
         }
@@ -1720,6 +1737,21 @@ class MobileApiService
         if (empty($adminName) && $admin) {
             $adminName = $admin->username;
         }
+
+        $pics = TicketPictures::attachments($images);
+        if ($pics['error'] !== '') {
+            return ['status' => 'error', 'message' => $pics['error']];
+        }
+        $attach = $pics['attachments'] !== '' ? ['attachments' => $pics['attachments']] : [];
+        // WHMCS leaves out a file type its settings do not allow without an error, so the saved row is read back.
+        $kept = static function (string $kind, int $id) use ($attach): array {
+            if (!$attach) {
+                return [];
+            }
+            $row = Capsule::table(TicketPictures::KINDS[$kind][0])->where('id', $id)->first();
+            $names = $row ? TicketPictures::names($kind, $row) : [];
+            return ['images' => $names] + (!$names ? ['pictures_missing' => true] : []);
+        };
 
         $savedAsNote = '';
         if ($basedOnReplyId !== null) {
@@ -1745,7 +1777,7 @@ class MobileApiService
 
         // WHMCS answers these two without the new row's ID; the app only uses it to key the new bubble.
         if ($isNote) {
-            $res = MobileAccess::runAs('AddTicketNote', ['ticketid' => $ticketId, 'message' => $message, 'markdown' => true], $adminId);
+            $res = MobileAccess::runAs('AddTicketNote', ['ticketid' => $ticketId, 'message' => $message, 'markdown' => true] + $attach, $adminId);
             if (($res['result'] ?? '') !== 'success') {
                 return ['status' => 'error', 'error_code' => 'failed', 'message' => 'WHMCS did not save the note: ' . MobileAccess::apiMessage($res)];
             }
@@ -1757,6 +1789,7 @@ class MobileApiService
                 'admin'      => $adminName,
                 'date'       => Carbon::now()->format('M d, Y g:i A'),
             ];
+            $out += $kept('n', $out['message_id']);
             if ($savedAsNote !== '') {
                 $out['saved_as_note'] = true;
                 $out['reason'] = $savedAsNote; // newer_reply, closed or merged
@@ -1781,14 +1814,15 @@ class MobileApiService
             'markdown'      => true, // the app's reply box writes Markdown, like the WHMCS editor
             'status'        => $status,
         ];
-        $res = MobileAccess::runAs('AddTicketReply', $params, $adminId);
+        $res = MobileAccess::runAs('AddTicketReply', $params + $attach, $adminId);
         if (($res['result'] ?? '') !== 'success') {
             return ['status' => 'error', 'error_code' => 'failed', 'message' => 'WHMCS did not send the reply: ' . MobileAccess::apiMessage($res)];
         }
+        $replyId = (int) Capsule::table('tblticketreplies')->where('tid', $ticketId)->orderBy('id', 'desc')->value('id');
 
-        return [
+        return $kept('r', $replyId) + [
             'status'     => 'success',
-            'message_id' => (int) Capsule::table('tblticketreplies')->where('tid', $ticketId)->orderBy('id', 'desc')->value('id'),
+            'message_id' => $replyId,
             'is_note'    => false,
             'admin'      => $adminName,
             'new_status' => $status,

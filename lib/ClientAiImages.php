@@ -76,14 +76,41 @@ final class ClientAiImages
         if (!$urls) {
             return ['ok' => true, 'error' => '', 'images' => []];
         }
+        if (!preg_match('/^[a-f0-9-]{36}$/D', $chatUuid)) {
+            return $no('This chat is no longer here.');
+        }
+        $drawn = self::drawn($urls);
+        if ($drawn['error'] !== '') {
+            return $no($drawn['error']);
+        }
+        $made = [];
+        $dir = self::dir() . DIRECTORY_SEPARATOR . $chatUuid;
+        foreach ($drawn['pictures'] as $p) {
+            $id = bin2hex(random_bytes(12));
+            $ok = (is_dir($dir) || @mkdir($dir, 0700, true))
+                && @file_put_contents($dir . DIRECTORY_SEPARATOR . $id . '.' . $p['ext'], $p['bytes']) !== false;
+            if (!$ok) {
+                return $no('The picture could not be saved. Please try again later.');
+            }
+            $made[] = ['id' => $id, 'type' => $p['ext'], 'w' => $p['w'], 'h' => $p['h']];
+        }
+
+        return ['ok' => true, 'error' => '', 'images' => $made];
+    }
+
+    /**
+     * The pictures of one message, checked and drawn again, nothing saved ($urls: data: URLs). One bad picture refuses all.
+     *
+     * @return array error ('' when fine), pictures: [[bytes, ext, w, h]]
+     */
+    public static function drawn(array $urls): array
+    {
+        $no = function (string $why) { return ['error' => $why, 'pictures' => []]; };
         if (!self::available()) {
             return $no('Pictures cannot be added on this site. Describe what you see instead.');
         }
         if (count($urls) > self::PER_MESSAGE) {
             return $no('Add at most ' . self::PER_MESSAGE . ' pictures to one message.');
-        }
-        if (!preg_match('/^[a-f0-9-]{36}$/D', $chatUuid)) {
-            return $no('This chat is no longer here.');
         }
         $made = [];
         foreach ($urls as $url) {
@@ -101,17 +128,10 @@ final class ClientAiImages
             if ($drawn['error'] !== '') {
                 return $no($drawn['error']);
             }
-            $dir = self::dir() . DIRECTORY_SEPARATOR . $chatUuid;
-            $id = bin2hex(random_bytes(12));
-            $ok = (is_dir($dir) || @mkdir($dir, 0700, true))
-                && @file_put_contents($dir . DIRECTORY_SEPARATOR . $id . '.' . $drawn['ext'], $drawn['bytes']) !== false;
-            if (!$ok) {
-                return $no('The picture could not be saved. Please try again later.');
-            }
-            $made[] = ['id' => $id, 'type' => $drawn['ext'], 'w' => $drawn['w'], 'h' => $drawn['h']];
+            $made[] = $drawn;
         }
 
-        return ['ok' => true, 'error' => '', 'images' => $made];
+        return ['error' => '', 'pictures' => $made];
     }
 
     /**

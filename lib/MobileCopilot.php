@@ -41,7 +41,7 @@ class MobileCopilot
                 'updated_at' => (string) ($r->last_message_at ?: $r->created_at),
             ];
         }
-        return ['status' => 'success', 'sessions' => $out];
+        return ['status' => 'success', 'sessions' => $out, 'can_send_images' => ClientAiImages::available()]; // 6.10.91: the app offers screenshots
     }
 
     /** One conversation's messages with their cards; action cards show their current state. */
@@ -60,6 +60,7 @@ class MobileCopilot
                 'id' => $m['id'],
                 'role' => $m['sender_type'],
                 'text' => (string) $m['message_text'],
+                'images' => array_values(array_filter(array_map('strval', array_column((array) ($m['images'] ?? []), 'id')))), // read with mobile_copilot_image
                 'result_cards' => $m['result_cards'] ?: [],
                 'action_cards' => array_map([CopilotOperationService::class, 'refresh'], $cards ?: []),
                 'created_at' => (string) $m['created_at'],
@@ -69,11 +70,12 @@ class MobileCopilot
     }
 
     /** Asks Copilot; an empty session_uuid starts a new conversation. */
-    public static function send(int $adminId, string $sessionUuid, string $message, array $pageContext = []): array
+    public static function send(int $adminId, string $sessionUuid, string $message, array $pageContext = [], array $images = []): array
     {
         $message = trim($message);
+        if ($message === '' && $images) $message = 'Screenshot attached.';
         if ($message === '') return ['status' => 'error', 'message' => 'Write a message first.'];
-        $result = ChatService::handleAdminMessage($adminId, $sessionUuid, $message, $pageContext);
+        $result = ChatService::handleAdminMessage($adminId, $sessionUuid, $message, $pageContext, $images);
         $ok = (bool) ($result['success'] ?? false);
         if (!$ok) $result['message'] = (string) ($result['error'] ?? 'Copilot could not answer.');
         return array_merge(['status' => $ok ? 'success' : 'error'], $result);

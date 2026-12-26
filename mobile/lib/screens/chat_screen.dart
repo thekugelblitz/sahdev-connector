@@ -9,10 +9,12 @@ import '../providers/chat_provider.dart';
 import '../services/audio_service.dart';
 import '../services/background_service.dart';
 import '../services/draft_store.dart';
+import '../services/picture_draft.dart';
 import '../ui/sd_ui.dart';
 import '../widgets/canned_responses_sheet.dart';
 import '../widgets/client_details_sheet.dart';
 import '../widgets/message_bubble.dart';
+import '../widgets/pictures.dart';
 import '../widgets/sneak_peek_bar.dart';
 
 /// One live chat. The AI answers until staff take over; staff can reply at any time
@@ -39,6 +41,8 @@ class ChatScreen extends StatefulWidget {
 
 class _ChatScreenState extends State<ChatScreen> {
   final _textController = TextEditingController();
+  final _textFocus = FocusNode();
+  final _pictures = PictureDraft();
   final _scrollController = ScrollController();
   String _cannedQuery = '';
   String? _suggestion;
@@ -54,6 +58,7 @@ class _ChatScreenState extends State<ChatScreen> {
     BackgroundService().silenceCurrentAlert(widget.sessionId);
     AudioService().stopAlertRing();
     _textController.addListener(_onTextChanged);
+    _pictures.addListener(() => setState(() {})); // a picture alone can be sent
     // What staff were writing, and the AI suggestion, come back when the chat is opened again.
     _draft = DraftStore.bind(_textController, DraftStore.chatReply(widget.sessionId));
     DraftStore.text(DraftStore.chatAi(widget.sessionId)).then((saved) {
@@ -80,6 +85,8 @@ class _ChatScreenState extends State<ChatScreen> {
     _draft.dispose();
     _textController.removeListener(_onTextChanged);
     _textController.dispose();
+    _textFocus.dispose();
+    _pictures.dispose();
     _scrollController.dispose();
     super.dispose();
   }
@@ -118,15 +125,22 @@ class _ChatScreenState extends State<ChatScreen> {
     _textController.selection = TextSelection.collapsed(offset: text.length);
   }
 
+  /// A saved or suggested reply goes into the box, ready to edit with the keyboard up.
+  void _useReply(String text) {
+    _setComposer(text);
+    _textFocus.requestFocus();
+  }
+
   Future<void> _sendMessage() async {
     final text = _textController.text.trim();
-    if (text.isEmpty) return;
+    if (text.isEmpty && _pictures.isEmpty) return;
     final auth = Provider.of<AuthProvider>(context, listen: false);
     final chat = Provider.of<ChatProvider>(context, listen: false);
     HapticFeedback.lightImpact();
     setState(() => _cannedQuery = '');
     _setSuggestion(null);
     _textController.clear(); // an empty box removes the draft; a failed send puts the text back below
+    final pictures = _pictures.take();
     _scrollToBottom();
 
     final ok = await chat.sendMessage(
@@ -134,11 +148,13 @@ class _ChatScreenState extends State<ChatScreen> {
       token: auth.token!,
       text: text,
       staffName: auth.adminUser?.name ?? 'You',
+      images: pictures,
     );
     if (ok) {
       _scrollToBottom();
     } else if (mounted) {
       _setComposer(text);
+      _pictures.add(pictures);
       showSdSnack(context, chat.errorMessage ?? 'Not sent. Check the connection; your reply is still in the box.', error: true);
     }
   }
@@ -204,9 +220,11 @@ class _ChatScreenState extends State<ChatScreen> {
     }
   }
 
-  void _showCannedResponses() {
+  Future<void> _showCannedResponses() async {
     final chat = Provider.of<ChatProvider>(context, listen: false);
-    showSdSheet(context, builder: (_) => CannedResponsesSheet(responses: chat.cannedResponses, onSelect: _setComposer));
+    String? picked;
+    await showSdSheet(context, builder: (_) => CannedResponsesSheet(responses: chat.cannedResponses, onSelect: (text) => picked = text));
+    if (picked != null && mounted) _useReply(picked!);
   }
 
   void _showClientProfile() {
@@ -345,7 +363,8 @@ class _ChatScreenState extends State<ChatScreen> {
             final title = (r['title'] ?? '').toString().toLowerCase();
             return sc.startsWith(_cannedQuery) || (_cannedQuery.length > 1 && title.contains(_cannedQuery.substring(1)));
           }).take(5).toList();
-    final canSend = _textController.text.trim().isNotEmpty && !chat.isSending;
+    final canSend = (_textController.text.trim().isNotEmpty || !_pictures.isEmpty) && !chat.isSending;
+    const slim = BoxConstraints.tightFor(width: 40, height: 48); // three buttons leave the box its width
 
     return Material(
       color: c.surface,
@@ -362,7 +381,7 @@ class _ChatScreenState extends State<ChatScreen> {
                     SdRow(
                       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                       onTap: () => setState(() {
-                        _setComposer((r['content'] ?? r['text'] ?? '').toString());
+                        _useReply((r['content'] ?? r['text'] ?? '').toString());
                         _cannedQuery = '';
                       }),
                       child: Row(children: [
@@ -404,7 +423,7 @@ class _ChatScreenState extends State<ChatScreen> {
                     const SizedBox(height: 10),
                     FilledButton(
                       onPressed: () {
-                        _setComposer(_suggestion!);
+                        _useReply(_suggestion!);
                         _setSuggestion(null);
                       },
                       style: FilledButton.styleFrom(minimumSize: const Size(48, 38), textStyle: context.tt.labelMedium),
@@ -413,11 +432,16 @@ class _ChatScreenState extends State<ChatScreen> {
                   ]),
                 ),
               ),
+            PictureTray(draft: _pictures),
+            // The key keeps this row, and so the open keyboard, when a list or a suggestion appears above it.
             Padding(
+              key: const ValueKey('composer-row'),
               padding: const EdgeInsets.fromLTRB(8, 10, 10, 10),
               child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
                 IconButton(
                   tooltip: 'Suggest a reply with AI',
+                  constraints: slim,
+                  padding: EdgeInsets.zero,
                   onPressed: chat.isGeneratingAi ? null : _requestAiSuggestion,
                   icon: chat.isGeneratingAi
                       ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
@@ -425,12 +449,26 @@ class _ChatScreenState extends State<ChatScreen> {
                 ),
                 IconButton(
                   tooltip: 'Saved replies',
+                  constraints: slim,
+                  padding: EdgeInsets.zero,
                   onPressed: _showCannedResponses,
                   icon: Text('/', style: SdText.mono(context, size: 20, color: c.mute, weight: FontWeight.w500)),
                 ),
+                if (chat.canSendImages)
+                  IconButton(
+                    key: const Key('chat-add-picture'),
+                    tooltip: 'Add a picture',
+                    constraints: slim,
+                    padding: EdgeInsets.zero,
+                    onPressed: _pictures.full ? null : () => addPictures(context, _pictures),
+                    icon: Icon(Icons.add_photo_alternate_outlined, color: c.mute),
+                  ),
+                const SizedBox(width: 4),
                 Expanded(
                   child: TextField(
+                    key: const Key('chat-input'),
                     controller: _textController,
+                    focusNode: _textFocus,
                     minLines: 1,
                     maxLines: 5,
                     textCapitalization: TextCapitalization.sentences,

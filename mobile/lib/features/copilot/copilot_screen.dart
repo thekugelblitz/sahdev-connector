@@ -2,7 +2,9 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../services/picture_draft.dart';
 import '../../ui/sd_ui.dart';
+import '../../widgets/pictures.dart';
 import 'copilot_api.dart';
 import 'copilot_cards.dart';
 import 'copilot_orb.dart';
@@ -45,6 +47,8 @@ class _CopilotScreenState extends State<CopilotScreen> {
   final _scroll = ScrollController();
   final _focus = FocusNode();
   final _voice = CopilotVoice();
+  final _pictures = PictureDraft();
+  bool _canPicture = false;
   bool _readAloud = false;
   String _beforeVoice = '';
   SharedPreferences? _prefs;
@@ -68,6 +72,7 @@ class _CopilotScreenState extends State<CopilotScreen> {
     super.initState();
     _input.addListener(_saveDraft);
     _voice.addListener(_onVoice);
+    _pictures.addListener(() => setState(() {})); // a screenshot alone can be sent
     _start();
   }
 
@@ -77,6 +82,7 @@ class _CopilotScreenState extends State<CopilotScreen> {
     _input.dispose();
     _scroll.dispose();
     _focus.dispose();
+    _pictures.dispose();
     _voice.removeListener(_onVoice);
     _voice.dispose(); // stops listening and speaking when Copilot closes
     super.dispose();
@@ -88,6 +94,10 @@ class _CopilotScreenState extends State<CopilotScreen> {
     CopilotVoiceSettings.load(_prefs!, _voice);
     final uuid = _prefs!.getString(CopilotScreen.keyActive) ?? '';
     await _open(uuid);
+    // The connector says whether it takes screenshots (6.10.91+); an older one would drop them without a word.
+    if (!mounted) return;
+    final res = await CopilotApi.sessions(context);
+    if (mounted && res.data?['can_send_images'] == true) setState(() => _canPicture = true);
   }
 
   void _saveDraft() {
@@ -170,16 +180,20 @@ class _CopilotScreenState extends State<CopilotScreen> {
     if (!_readAloud) await _voice.stopSpeaking();
   }
 
-  Future<void> _send([String? text, bool byVoice = false]) async {
-    final msg = (text ?? _input.text).trim();
-    if (msg.isEmpty || _sending) return;
+  /// Sends the box and its screenshots, or [text] (an idea, a next step) alone. [again]: the screenshots of a failed send.
+  Future<void> _send([String? text, bool byVoice = false, List<Uint8List> again = const []]) async {
+    if (_sending) return;
+    final typed = (text ?? _input.text).trim();
+    if (typed.isEmpty && _pictures.isEmpty) return;
+    final pictures = text == null ? _pictures.take() : again;
+    final msg = typed.isEmpty ? 'Screenshot attached.' : typed;
     await _voice.stopSpeaking();
     HapticFeedback.lightImpact();
     final draftOf = _uuid;
     setState(() {
       _sending = true;
       _error = null;
-      _messages = [..._messages, {'role': 'user', 'text': msg}];
+      _messages = [..._messages, {'role': 'user', 'text': msg, 'local': pictures}];
     });
     if (text == null) {
       _input.removeListener(_saveDraft);
@@ -189,7 +203,7 @@ class _CopilotScreenState extends State<CopilotScreen> {
     }
     _toEnd();
     if (!mounted) return;
-    final res = await CopilotApi.send(context, _uuid, msg);
+    final res = await CopilotApi.send(context, _uuid, msg, pictures);
     if (!mounted) return;
     final d = res.data ?? const <String, dynamic>{};
     final uuid = _s(d['session_uuid']);
@@ -211,7 +225,7 @@ class _CopilotScreenState extends State<CopilotScreen> {
           },
         ];
       } else {
-        _messages = [..._messages, {'role': 'assistant', 'text': copilotWhy(res.message, 'Copilot could not answer.'), 'failed': msg}];
+        _messages = [..._messages, {'role': 'assistant', 'text': copilotWhy(res.message, 'Copilot could not answer.'), 'failed': msg, 'failed_pictures': pictures}];
       }
     });
     _toEnd();
@@ -260,6 +274,12 @@ class _CopilotScreenState extends State<CopilotScreen> {
     if (picked == '__new__') _focus.requestFocus();
   }
 
+  PopupMenuItem<VoidCallback> _menuItem(String key, IconData icon, String label, VoidCallback run) => PopupMenuItem(
+        key: Key(key),
+        value: run,
+        child: Row(children: [Icon(icon, size: 20), const SizedBox(width: 12), Flexible(child: Text(label))]),
+      );
+
   @override
   Widget build(BuildContext context) {
     final c = context.sd;
@@ -276,6 +296,7 @@ class _CopilotScreenState extends State<CopilotScreen> {
           ),
           const SizedBox(width: 10),
           Expanded(
+            key: const Key('copilot-title'),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
               const Text('Sahdev'),
               AnimatedSwitcher(
@@ -283,6 +304,7 @@ class _CopilotScreenState extends State<CopilotScreen> {
                 child: Text(
                   _status,
                   key: ValueKey(_status),
+                  maxLines: 1,
                   style: context.tt.bodySmall?.copyWith(color: c.mute),
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -292,23 +314,23 @@ class _CopilotScreenState extends State<CopilotScreen> {
         ]),
         actions: [
           IconButton(
-            key: const Key('copilot-read-aloud'),
-            tooltip: _readAloud ? 'Stop reading replies aloud' : 'Read replies aloud',
-            icon: Icon(_readAloud ? Icons.volume_up_rounded : Icons.volume_off_rounded),
-            onPressed: _toggleReadAloud,
-          ),
-          IconButton(
-            key: const Key('copilot-voice-settings'),
-            tooltip: 'Voice and language',
-            icon: const Icon(Icons.record_voice_over_rounded),
-            onPressed: () => CopilotVoiceSettings.open(context, _voice),
-          ),
-          IconButton(key: const Key('copilot-history'), tooltip: 'Conversations', icon: const Icon(Icons.history_rounded), onPressed: _history),
-          IconButton(
             key: const Key('copilot-new'),
             tooltip: 'New conversation',
             icon: const Icon(Icons.edit_square),
             onPressed: _uuid.isEmpty && _messages.isEmpty ? null : () => _open('').then((_) => _focus.requestFocus()),
+          ),
+          // The rest sits in one menu, so the name and the conversation's title have room.
+          PopupMenuButton<VoidCallback>(
+            key: const Key('copilot-menu'),
+            tooltip: 'More',
+            icon: const Icon(Icons.more_vert_rounded),
+            onSelected: (run) => run(),
+            itemBuilder: (_) => [
+              _menuItem('copilot-history', Icons.history_rounded, 'Conversations', _history),
+              _menuItem('copilot-read-aloud', _readAloud ? Icons.volume_up_rounded : Icons.volume_off_rounded,
+                  _readAloud ? 'Stop reading replies aloud' : 'Read replies aloud', _toggleReadAloud),
+              _menuItem('copilot-voice-settings', Icons.record_voice_over_rounded, 'Voice and language', () => CopilotVoiceSettings.open(context, _voice)),
+            ],
           ),
         ],
       ),
@@ -333,7 +355,8 @@ class _CopilotScreenState extends State<CopilotScreen> {
                               child: _Bubble(
                                 message: m,
                                 onNext: (p) => _send(p),
-                                onRetry: m['failed'] != null ? () => _send(_s(m['failed'])) : null,
+                                onRetry: m['failed'] != null ? () => _send(_s(m['failed']), false, m['failed_pictures'] as List<Uint8List>) : null,
+                                loadPicture: (id) => CopilotApi.picture(context, _uuid, id),
                                 onExecute: _execute,
                                 onRollback: _rollback,
                               ),
@@ -345,6 +368,9 @@ class _CopilotScreenState extends State<CopilotScreen> {
         _Composer(
           controller: _input,
           focus: _focus,
+          pictures: _pictures,
+          onPicture: _canPicture && !_pictures.full && !_sending ? () => addPictures(context, _pictures) : null,
+          canPicture: _canPicture,
           sending: _sending,
           onSend: () => _send(),
           onDiscard: _discard,
@@ -405,9 +431,10 @@ class _Bubble extends StatelessWidget {
   final Map<String, dynamic> message;
   final void Function(String) onNext;
   final VoidCallback? onRetry;
+  final Future<Uint8List?> Function(String id) loadPicture;
   final Future<Map<String, dynamic>?> Function(Map<String, dynamic>, String) onExecute;
   final Future<Map<String, dynamic>?> Function(int) onRollback;
-  const _Bubble({required this.message, required this.onNext, this.onRetry, required this.onExecute, required this.onRollback});
+  const _Bubble({required this.message, required this.onNext, this.onRetry, required this.loadPicture, required this.onExecute, required this.onRollback});
 
   @override
   Widget build(BuildContext context) {
@@ -423,7 +450,14 @@ class _Bubble extends StatelessWidget {
             color: c.btn,
             borderRadius: const BorderRadius.only(topLeft: Radius.circular(18), topRight: Radius.circular(18), bottomLeft: Radius.circular(18), bottomRight: Radius.circular(6)),
           ),
-          child: SelectableText(text, style: context.tt.bodyMedium?.copyWith(color: Colors.white)),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
+            SelectableText(text, style: context.tt.bodyMedium?.copyWith(color: Colors.white)),
+            // Just sent: the phone's own copies. From the history: read from WHMCS.
+            for (final p in (message['local'] as List<Uint8List>?) ?? const <Uint8List>[])
+              Padding(padding: const EdgeInsets.only(top: 8), child: PictureThumb(load: () => Future.value(p))),
+            for (final id in (message['images'] as List?) ?? const [])
+              Padding(padding: const EdgeInsets.only(top: 8), child: PictureThumb(key: ValueKey('copilot-pic-$id'), load: () => loadPicture('$id'))),
+          ]),
         ),
       );
     }
@@ -482,6 +516,9 @@ class _Thinking extends StatelessWidget {
 class _Composer extends StatelessWidget {
   final TextEditingController controller;
   final FocusNode focus;
+  final PictureDraft pictures;
+  final bool canPicture;
+  final VoidCallback? onPicture;
   final bool sending;
   final VoidCallback onSend;
   final VoidCallback onDiscard;
@@ -491,6 +528,9 @@ class _Composer extends StatelessWidget {
   const _Composer({
     required this.controller,
     required this.focus,
+    required this.pictures,
+    required this.canPicture,
+    required this.onPicture,
     required this.sending,
     required this.onSend,
     required this.onDiscard,
@@ -502,14 +542,17 @@ class _Composer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.sd;
-    final has = controller.text.trim().isNotEmpty;
+    final typed = controller.text.trim().isNotEmpty;
+    final has = typed || !pictures.isEmpty;
     return SdGlass(
       color: c.paper,
       child: SafeArea(
         top: false,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            PictureTray(draft: pictures, padding: const EdgeInsets.only(bottom: 8)),
+            Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
             Expanded(
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 200),
@@ -519,7 +562,15 @@ class _Composer extends StatelessWidget {
                   border: Border.all(color: focus.hasFocus ? c.btn.withValues(alpha: 0.6) : c.line),
                 ),
                 child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                  if (canPicture)
+                    IconButton(
+                      key: const Key('copilot-add-picture'),
+                      tooltip: 'Add a screenshot',
+                      onPressed: onPicture,
+                      icon: Icon(Icons.add_photo_alternate_outlined, color: c.mute),
+                    ),
                   Expanded(
+                    key: const ValueKey('copilot-input-box'), // kept when the picture button appears, so the keyboard stays
                     child: TextField(
                       key: const Key('copilot-input'),
                       controller: controller,
@@ -527,19 +578,19 @@ class _Composer extends StatelessWidget {
                       minLines: 1,
                       maxLines: 6,
                       textCapitalization: TextCapitalization.sentences,
-                      decoration: const InputDecoration(
+                      decoration: InputDecoration(
                         hintText: 'Ask Sahdev',
                         border: InputBorder.none,
                         enabledBorder: InputBorder.none,
                         focusedBorder: InputBorder.none,
                         filled: false,
-                        contentPadding: EdgeInsets.fromLTRB(16, 12, 8, 12),
+                        contentPadding: EdgeInsets.fromLTRB(canPicture ? 0 : 16, 12, 8, 12),
                       ),
                     ),
                   ),
                   AnimatedSwitcher(
                     duration: const Duration(milliseconds: 180),
-                    child: has
+                    child: typed
                         ? IconButton(key: const Key('copilot-discard'), tooltip: 'Discard', icon: Icon(Icons.close_rounded, color: c.mute), onPressed: onDiscard)
                         : const SizedBox(width: 8),
                   ),
@@ -573,6 +624,7 @@ class _Composer extends StatelessWidget {
               ),
             ),
             ),
+            ]),
           ]),
         ),
       ),

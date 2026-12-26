@@ -44,6 +44,7 @@ class MobileAccess
         'mobile_copilot_sessions'        => [[], PermissionService::PERM_COPILOT_USE, false],
         'mobile_copilot_history'         => [[], PermissionService::PERM_COPILOT_USE, false],
         'mobile_copilot_send'            => [[], PermissionService::PERM_COPILOT_USE, true],
+        'mobile_copilot_image'           => [[], PermissionService::PERM_COPILOT_USE, false], // 6.10.91: reads one own screenshot
         'mobile_copilot_delete'          => [[], PermissionService::PERM_COPILOT_USE, true],
         'mobile_copilot_execute'         => [[], PermissionService::PERM_OPS_EXECUTE, true],
         'mobile_copilot_rollback'        => [[], PermissionService::PERM_OPS_ROLLBACK, true],
@@ -69,6 +70,7 @@ class MobileAccess
         // Support tickets.
         'mobile_tickets'                 => [['List Support Tickets'], null, false],
         'mobile_ticket_detail'           => [['View Support Ticket'], null, false],
+        'mobile_ticket_image'            => [['View Support Ticket'], null, false], // 6.10.91: reads one picture of a ticket
         'mobile_ticket_reply'            => [['View Support Ticket'], null, false],
         'mobile_ticket_update'           => [['View Support Ticket'], null, false],
         'mobile_ticket_create'           => [['Open New Ticket'], null, false],
@@ -140,7 +142,7 @@ class MobileAccess
     ];
 
     /** Actions that open one ticket by ticket_id; they keep to the admin's support departments. */
-    private const TICKET_ACTIONS = ['mobile_ticket_detail', 'mobile_ticket_reply', 'mobile_ticket_update', 'mobile_ticket_ai_analyze', 'mobile_ticket_service_options', 'mobile_ticket_set_service', 'mobile_ticket_inserts', 'mobile_ticket_ai_tool', 'mobile_ticket_message', 'mobile_autopilot_send', 'mobile_autopilot_draft', 'mobile_ticket_ai_options'];
+    private const TICKET_ACTIONS = ['mobile_ticket_detail', 'mobile_ticket_image', 'mobile_ticket_reply', 'mobile_ticket_update', 'mobile_ticket_ai_analyze', 'mobile_ticket_service_options', 'mobile_ticket_set_service', 'mobile_ticket_inserts', 'mobile_ticket_ai_tool', 'mobile_ticket_message', 'mobile_autopilot_send', 'mobile_autopilot_draft', 'mobile_ticket_ai_options'];
 
     /** The only actions that run without the app's token: sign-in, the app download, and the QR pairing the WHMCS admin page starts. */
     private const NO_TOKEN_ACTIONS = ['mobile_login', 'mobile_qr_verify', 'mobile_apk_download', 'mobile_qr_generate', 'mobile_qr_status'];

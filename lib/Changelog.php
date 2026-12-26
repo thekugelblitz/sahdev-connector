@@ -13,6 +13,11 @@ namespace SahdevCloud\Lib;
 final class Changelog
 {
     const ENTRIES = [
+        ['version' => '6.10.91', 'date' => '2026-12-26', 'title' => 'Pictures in the staff phone app', 'changes' => [
+            ['new', 'With staff app 2.2.44, staff can send pictures from the phone: to the visitor in the live chat, with a ticket reply or private note, and to Copilot. Take a photo or pick up to 3 from the gallery.'],
+            ['new', 'The staff app also shows the pictures attached to a ticket. Tap one to open it large.'],
+            ['improved', 'Every picture from the phone gets the same checks as in WHMCS: it must be a real picture, is drawn again and made smaller. In the live chat, "Who may send a picture" set to off also hides the button in the app. If WHMCS does not keep a picture because of its allowed file types, the app says so.'],
+        ]],
         ['version' => '6.10.89', 'date' => '2026-12-26', 'title' => 'The staff app no longer says "All clear" over a server that is not watched', 'changes' => [
             ['fixed', 'The staff app said "All clear" while Sahdev could not read one of your servers. With app 2.2.43, the incident card (widget) on the home screen of the phone turns yellow and says how many servers are not watched, and the Incidents screen says the same and points you to its Servers tab.'],
         ]],

@@ -65,7 +65,21 @@ class TicketProvider extends ChangeNotifier {
 
   /// The paired admin's WHMCS signature; the connector adds it below each reply.
   String _signature = '';
+  bool _canSendImages = false;
   String get signature => _signature;
+
+  /// The connector takes pictures with a reply (6.10.91+), and it can be reached now.
+  bool get canSendImages => _canSendImages && !offline;
+
+  /// Why the last [replyTicket] was refused, when WHMCS said so.
+  String? replyRefused;
+
+  /// WHMCS sent the last reply without its pictures (its settings do not allow the file type).
+  bool picturesMissing = false;
+
+  /// One picture attached to a ticket, reply or note.
+  Future<Uint8List?> picture({required String baseUrl, required String token, required int ticketId, required String id}) =>
+      _api.getTicketImage(baseUrl: baseUrl, token: token, ticketId: ticketId, id: id);
   Map<String, int> get counts => _counts;
   bool get isLoading => _isLoading;
   bool get isLoadingMore => _isLoadingMore;
@@ -303,6 +317,7 @@ class TicketProvider extends ChangeNotifier {
           _staffList = rawStaff.map((e) => Map<String, dynamic>.from(e as Map)).toList();
         }
         _signature = '${data['signature'] ?? ''}';
+        _canSendImages = data['can_send_images'] == true;
         _offline = false;
       } else {
         final store = res.unreachable ? await Offline.store() : null;
@@ -336,9 +351,12 @@ class TicketProvider extends ChangeNotifier {
     required String message,
     bool isNote = false,
     String? status,
+    List<Uint8List> images = const [],
   }) async {
     _isSubmittingReply = true;
     _lastReplyQueued = false;
+    replyRefused = null;
+    picturesMissing = false;
     notifyListeners();
 
     try {
@@ -349,9 +367,11 @@ class TicketProvider extends ChangeNotifier {
         message: message,
         isNote: isNote,
         status: status,
+        images: images,
       );
 
       if (res.success) {
+        picturesMissing = res.data?['pictures_missing'] == true;
         // Optimistically insert message into active thread
         _activeThread.add({
           'id': res.data?['message_id'] ?? 0,
@@ -359,9 +379,10 @@ class TicketProvider extends ChangeNotifier {
           'sender_name': res.data?['admin'] ?? 'Staff',
           'date': res.data?['date'] ?? 'Just now',
           'time_ago': 'Just now',
-          'message': message,
+          'message': message.isEmpty ? 'Picture attached.' : message,
           'is_staff': true,
           'is_note': isNote,
+          'images': res.data?['images'] ?? const [],
         });
 
         if (!isNote && status != null && _activeTicket != null) {
@@ -372,7 +393,9 @@ class TicketProvider extends ChangeNotifier {
       }
       // Offline mode: keep it on the phone, based on the last reply seen here, and send it when WHMCS
       // answers again (the connector turns it into a note if the ticket moved on meanwhile).
-      final store = res.unreachable ? await Offline.store() : null;
+      // Pictures are not kept for later: the text and pictures stay in the reply box instead.
+      if (!res.unreachable) replyRefused = res.message;
+      final store = res.unreachable && images.isEmpty ? await Offline.store() : null;
       if (store == null) return false;
       await store.enqueue(QueuedReply(
         ticketId: ticketId,
