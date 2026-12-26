@@ -317,7 +317,16 @@ class _ChatScreenState extends State<ChatScreen> {
                       itemCount: chat.messages.length,
                       itemBuilder: (_, i) {
                         final msg = chat.messages[i];
-                        return MessageBubble(message: msg, onEdit: () => _edit(msg), onDelete: () => _delete(msg));
+                        return MessageBubble(
+                          message: msg,
+                          onEdit: () => _edit(msg),
+                          onDelete: () => _delete(msg),
+                          loadPicture: (id) {
+                            final auth = context.read<AuthProvider>();
+                            if (auth.baseUrl == null || auth.token == null) return Future.value(null);
+                            return chat.picture(baseUrl: auth.baseUrl!, token: auth.token!, id: id);
+                          },
+                        );
                       },
                     ),
         ),

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io' show SocketException, TlsException;
+import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 import '../config/api_config.dart';
 import '../utils/html_utils.dart';
@@ -424,6 +425,30 @@ class ApiService {
     } catch (e) {
       return ApiResponse(success: false, message: networkError(e));
     }
+  }
+
+  /// One picture of a live chat message (connector 6.10.88+). Null when it cannot be read.
+  Future<Uint8List?> getChatImage({
+    required String baseUrl,
+    required String token,
+    required int sessionId,
+    required String id,
+  }) async {
+    try {
+      final response = await _getWithFallback(
+        baseUrl: baseUrl,
+        action: 'mobile_chat_image',
+        token: token,
+        extraQuery: "session_id=$sessionId&i=${Uri.encodeQueryComponent(id)}",
+      );
+      final decoded = _parseJsonSafely(response.body);
+      if (decoded is Map<String, dynamic> && decoded['status'] == 'success' && decoded['data'] is String) {
+        return base64Decode(decoded['data'] as String);
+      }
+    } catch (_) {
+      // The bubble says "Picture did not load".
+    }
+    return null;
   }
 
   /// Send message as human staff agent

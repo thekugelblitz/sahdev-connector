@@ -109,7 +109,8 @@ $isClientChatAction = in_array($action, [
     'client_chat_init', 'client_chat_message', 'client_chat_escalate',
     'client_chat_get_history', 'client_chat_load_session', 'client_chat_new_session',
     'client_chat_poll', 'client_chat_kb_search', 'client_chat_typing',
-    'client_chat_summon', 'client_chat_rate_message', 'client_chat_fix'
+    'client_chat_summon', 'client_chat_rate_message', 'client_chat_fix',
+    'client_chat_image', // 6.10.88: shows a visitor a picture of their own chat; reads only
 ], true);
 
 $isPublicMobileAuth = in_array($action, ['mobile_login', 'mobile_qr_verify', 'mobile_apk_download'], true);
@@ -179,6 +180,9 @@ if ($isMobileAction) {
             $sessionId = (int)($_REQUEST['session_id'] ?? 0);
             $limit = (int)($_REQUEST['limit'] ?? 60);
             $response = \SahdevCloud\Lib\MobileApiService::getChatHistory($sessionId, $limit);
+        } elseif ($action === 'mobile_chat_image') {
+            // 6.10.88: one picture of a live chat for the staff app, as JSON like its other calls. Reads only.
+            $response = \SahdevCloud\Lib\ChatImages::forApp((int) ($_REQUEST['session_id'] ?? 0), trim((string) ($_REQUEST['i'] ?? '')));
         } elseif ($action === 'mobile_send') {
             $sessionId = (int)($_REQUEST['session_id'] ?? 0);
             $message = (string)($_REQUEST['message'] ?? '');
@@ -803,6 +807,26 @@ if ($isClientChatAction) {
             $messageText = html_entity_decode(trim((string) ($_POST['message'] ?? '')), ENT_QUOTES | ENT_HTML5, 'UTF-8');
             $sessionUuid = trim((string) ($_POST['session_uuid'] ?? ''));
 
+            // 6.10.88: pictures the visitor attached (a JSON list of data: URLs). Answered as JSON, not as an HTTP
+            // error, so the widget can show the reason. A message may be pictures only.
+            $images = \SahdevCloud\Lib\CopilotImages::posted($_POST['images'] ?? null);
+            if ($images === null) {
+                echo json_encode(['status' => 'error', 'success' => false, 'error' => 'Only pictures can be added (PNG, JPEG, WebP or GIF).']);
+                exit;
+            }
+            if ($images && !\SahdevCloud\Lib\ChatImages::visitorMay($clientId)) {
+                echo json_encode(['status' => 'error', 'success' => false, 'error' => 'Pictures cannot be added in this chat. Please describe what you see instead.']);
+                exit;
+            }
+            // Across chats too: 30 messages with pictures a day for one customer, or one address for a guest.
+            if ($images && !\SahdevCloud\Lib\ChatService::checkRateLimit('pics_' . ($clientId ? 'c' . (int) $clientId : md5($clientIp)), 'chat_pictures', 30, 86400)['allowed']) {
+                echo json_encode(['status' => 'error', 'success' => false, 'error' => 'You have sent the most pictures for today. Please describe what you see instead.']);
+                exit;
+            }
+            if ($messageText === '' && $images) {
+                $messageText = \SahdevCloud\Lib\ChatImages::ONLY_PICTURES;
+            }
+
             if (empty($messageText)) {
                 header('HTTP/1.1 400 Bad Request');
                 echo json_encode(['status' => 'error', 'message' => 'Message cannot be empty.']);
@@ -829,7 +853,7 @@ if ($isClientChatAction) {
             $preview = strlen($messageText) > 60 ? substr($messageText, 0, 60) . '...' : $messageText;
             \SahdevCloud\Lib\ModuleLogger::info('client_chat', "Received user message: \"{$preview}\" (visitor: " . substr($visitorToken, 0, 8) . "...)");
 
-            $res = \SahdevCloud\Lib\ChatService::handleClientMessage($visitorToken, $messageText, $clientId, $sessionUuid, (string) ($_POST['client_message_id'] ?? ''));
+            $res = \SahdevCloud\Lib\ChatService::handleClientMessage($visitorToken, $messageText, $clientId, $sessionUuid, (string) ($_POST['client_message_id'] ?? ''), $images);
             echo json_encode(array_merge(['status' => ($res['success'] ?? false) ? 'success' : 'error'], $res));
             exit;
         }
@@ -855,6 +879,17 @@ if ($isClientChatAction) {
             $res = \SahdevCloud\Lib\FixChat::clientAction(trim((string) ($_POST['session_uuid'] ?? '')), (int) $clientId, (int) ($_POST['message_id'] ?? 0),
                 (string) ($_POST['nonce'] ?? ''), (string) ($_POST['op'] ?? ''), (string) ($_POST['pin'] ?? ''));
             echo json_encode(['status' => $res['success'] ? 'success' : 'error'] + $res);
+            exit;
+        }
+
+        if ($action === 'client_chat_image') {
+            // 6.10.88: one picture of the visitor's own chat. POST only: the visitor token must not travel in an address.
+            $rl = \SahdevCloud\Lib\ChatService::checkRateLimit('img_' . md5($clientIp . '_' . $visitorToken), 'chat_image', 120, 60);
+            if ($_SERVER['REQUEST_METHOD'] === 'POST' && $rl['allowed']) {
+                \SahdevCloud\Lib\ChatImages::serveVisitor(trim((string) ($_POST['session_uuid'] ?? '')), $visitorToken, $clientId, trim((string) ($_POST['i'] ?? '')));
+            }
+            header('HTTP/1.1 404 Not Found');
+            echo json_encode(['status' => 'error', 'message' => 'That picture is not here.']);
             exit;
         }
 
@@ -1006,7 +1041,8 @@ $getAllowedActions = [
     'admin_heartbeat', 'admin_live_console_poll', 'admin_live_console_account_info',
     'admin_live_console_canned_responses',
     'copilot_image', // shows a staff member a screenshot of their own Copilot thread; reads only
-    'mobile_poll', 'mobile_chat_history', 'mobile_client_info', 'mobile_canned_responses', 'mobile_heartbeat', 'mobile_presence', 'mobile_notify_prefs', 'mobile_apk_download', 'mobile_qr_status'
+    'admin_live_console_image', // shows staff a picture of a live chat; reads only
+    'mobile_poll', 'mobile_chat_history', 'mobile_chat_image', 'mobile_client_info', 'mobile_canned_responses', 'mobile_heartbeat', 'mobile_presence', 'mobile_notify_prefs', 'mobile_apk_download', 'mobile_qr_status'
 ];
 $isGetAllowed = in_array($action, $getAllowedActions, true);
 
@@ -1040,7 +1076,7 @@ $allowedActions = [
     'client_chat_poll', 'client_chat_typing', 'client_chat_summon',
     'client_chat_rate_message',
     // Live Agent Console & Global Alerts
-    'admin_heartbeat', 'admin_ack_new_visitor', 'admin_live_console_poll', 'admin_live_console_send',
+    'admin_heartbeat', 'admin_ack_new_visitor', 'admin_live_console_poll', 'admin_live_console_send', 'admin_live_console_image',
     'admin_live_console_takeover', 'admin_live_console_release', 'admin_live_console_ban', 'admin_live_console_suggest_reply',
     'admin_live_console_convert_ticket', 'admin_live_console_account_info', 'admin_live_console_link_email',
     // Handlers existed below but were missing here, so the UI got 400 "Unsupported action".
@@ -1050,7 +1086,7 @@ $allowedActions = [
     'admin_live_console_canned_update', 'admin_live_console_canned_delete',
     // Sahdev Mobile Support App (Android/Flutter)
     'mobile_login', 'mobile_qr_generate', 'mobile_qr_verify', 'mobile_qr_status',
-    'mobile_poll', 'mobile_chat_history', 'mobile_send', 'mobile_takeover', 'mobile_chat_ban', 'mobile_ai_suggest',
+    'mobile_poll', 'mobile_chat_history', 'mobile_chat_image', 'mobile_send', 'mobile_takeover', 'mobile_chat_ban', 'mobile_ai_suggest',
     'mobile_client_info', 'mobile_canned_responses', 'mobile_heartbeat', 'mobile_presence', 'mobile_widget_summary', 'mobile_notify_prefs', 'mobile_logout',
     'mobile_tickets', 'mobile_ticket_detail', 'mobile_ticket_reply', 'mobile_ticket_create', 'mobile_ticket_ai_analyze', 'mobile_ticket_ai_options', 'mobile_ticket_update', 'mobile_autopilot_send', 'mobile_autopilot_draft',
     'mobile_clients', 'mobile_client_detail', 'mobile_client_add_note',
@@ -1190,7 +1226,7 @@ $excludeReplyIds = \SahdevCloud\Lib\DraftRefine::excluded($_POST['exclude_messag
         'client_chat_get_history', 'client_chat_load_session', 'client_chat_new_session',
         'client_chat_poll', 'client_chat_typing', 'client_chat_summon',
         'client_chat_rate_message',
-        'admin_heartbeat', 'admin_ack_new_visitor', 'admin_live_console_poll', 'admin_live_console_send',
+        'admin_heartbeat', 'admin_ack_new_visitor', 'admin_live_console_poll', 'admin_live_console_send', 'admin_live_console_image',
         'admin_live_console_takeover', 'admin_live_console_release', 'admin_live_console_ban', 'admin_live_console_suggest_reply',
         'admin_live_console_convert_ticket', 'admin_live_console_account_info', 'admin_live_console_link_email',
         'admin_claim_summon', 'admin_dismiss_summon', 'admin_live_console_dismiss_summon',
@@ -1199,7 +1235,7 @@ $excludeReplyIds = \SahdevCloud\Lib\DraftRefine::excluded($_POST['exclude_messag
         'admin_live_console_canned_update', 'admin_live_console_canned_delete',
         // Sahdev Mobile Live Chat / Support App (Android/Flutter)
         'mobile_login', 'mobile_qr_generate', 'mobile_qr_verify', 'mobile_qr_status',
-        'mobile_poll', 'mobile_chat_history', 'mobile_send', 'mobile_takeover', 'mobile_chat_ban',
+        'mobile_poll', 'mobile_chat_history', 'mobile_chat_image', 'mobile_send', 'mobile_takeover', 'mobile_chat_ban',
         'mobile_ai_suggest', 'mobile_client_info', 'mobile_canned_responses',
         'mobile_heartbeat', 'mobile_presence', 'mobile_widget_summary', 'mobile_notify_prefs', 'mobile_logout',
         'mobile_tickets', 'mobile_ticket_detail', 'mobile_ticket_reply', 'mobile_ticket_create', 'mobile_ticket_ai_analyze', 'mobile_ticket_ai_options', 'mobile_ticket_update', 'mobile_autopilot_send', 'mobile_autopilot_draft',
@@ -1281,6 +1317,7 @@ $excludeReplyIds = \SahdevCloud\Lib\DraftRefine::excluded($_POST['exclude_messag
         // toast is shown to ticket_ai/settings admins too.
         'admin_live_console_poll'             => \SahdevCloud\Lib\PermissionService::PERM_CLIENT_CHAT_MANAGE,
         'admin_live_console_send'             => \SahdevCloud\Lib\PermissionService::PERM_CLIENT_CHAT_MANAGE,
+        'admin_live_console_image'            => \SahdevCloud\Lib\PermissionService::PERM_CLIENT_CHAT_MANAGE,
         'admin_live_console_takeover'         => \SahdevCloud\Lib\PermissionService::PERM_CLIENT_CHAT_MANAGE,
         'admin_live_console_release'          => \SahdevCloud\Lib\PermissionService::PERM_CLIENT_CHAT_MANAGE,
         'admin_live_console_ban'              => \SahdevCloud\Lib\PermissionService::PERM_CLIENT_CHAT_MANAGE,
@@ -1397,7 +1434,7 @@ try {
         'client_chat_get_history', 'client_chat_load_session', 'client_chat_new_session',
         // Sahdev Mobile Support App (Android/Flutter)
         'mobile_login', 'mobile_qr_generate', 'mobile_qr_verify', 'mobile_qr_status',
-        'mobile_poll', 'mobile_chat_history', 'mobile_send', 'mobile_takeover', 'mobile_chat_ban',
+        'mobile_poll', 'mobile_chat_history', 'mobile_chat_image', 'mobile_send', 'mobile_takeover', 'mobile_chat_ban',
         'mobile_ai_suggest', 'mobile_client_info', 'mobile_canned_responses',
         'mobile_heartbeat', 'mobile_presence', 'mobile_notify_prefs', 'mobile_logout', 'mobile_register_fcm', 'mobile_unregister_fcm',
         'admin_test_firebase_push',
@@ -2377,8 +2414,20 @@ try {
         $sessionUuid = trim((string)($_POST['session_uuid'] ?? ''));
         $messageText = trim((string)($_POST['message'] ?? ''));
         // join_as: "Join as" pick (own name or an alias) when this reply also joins the chat (6.10.10)
-        $res = \SahdevCloud\Lib\ChatService::recordStaffMessage($sessionUuid, (int)$adminId, $messageText, null, isset($_POST['join_as']) ? (string) $_POST['join_as'] : null);
+        // 6.10.88: pictures for the visitor (a JSON list of data: URLs). A message may be pictures only.
+        $images = \SahdevCloud\Lib\CopilotImages::posted($_POST['images'] ?? null);
+        if ($images === null) {
+            $res = ['success' => false, 'error' => 'Only pictures can be added (PNG, JPEG, WebP or GIF).'];
+        } else {
+            if ($messageText === '' && $images) $messageText = \SahdevCloud\Lib\ChatImages::ONLY_PICTURES;
+            $res = \SahdevCloud\Lib\ChatService::recordStaffMessage($sessionUuid, (int)$adminId, $messageText, null, isset($_POST['join_as']) ? (string) $_POST['join_as'] : null, null, $images);
+        }
         $response = array_merge(['status' => ($res['success'] ?? false) ? 'success' : 'error'], $res);
+    } elseif ($action === 'admin_live_console_image') {
+        // Sends the picture and ends the request when a message of that live chat holds it.
+        \SahdevCloud\Lib\ChatImages::serveStaff(trim((string) ($_GET['session_uuid'] ?? '')), trim((string) ($_GET['i'] ?? '')));
+        header('HTTP/1.1 404 Not Found');
+        $response = ['status' => 'error', 'message' => 'That picture is not here.'];
     } elseif ($action === 'admin_live_console_edit_msg') {
         $messageId = (int)($_POST['message_id'] ?? ($_REQUEST['message_id'] ?? 0));
         $newText = trim((string)($_POST['message'] ?? ($_REQUEST['message'] ?? '')));

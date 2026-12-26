@@ -35,6 +35,20 @@ class ChatProvider extends ChangeNotifier {
   List<dynamic> get cannedResponses => _cannedResponses;
   String? get errorMessage => _errorMessage;
 
+  final Map<String, Future<Uint8List?>> _pictures = {};
+
+  /// One picture of the open chat. Read once and kept, so a refreshed thread does not fetch it again.
+  Future<Uint8List?> picture({required String baseUrl, required String token, required String id}) {
+    final sessionId = _activeSessionId;
+    if (sessionId == null) return Future.value(null);
+    if (_pictures.length > 40) _pictures.clear(); // shortcut: whole cache dropped at 40 pictures, make it oldest-first if staff notice reloads
+    final key = '$sessionId:$id';
+    return _pictures[key] ??= _api.getChatImage(baseUrl: baseUrl, token: token, sessionId: sessionId, id: id).then((bytes) {
+      if (bytes == null) _pictures.remove(key); // a failed read is tried again next time
+      return bytes;
+    });
+  }
+
   void clearError() {
     _errorMessage = null;
     notifyListeners();

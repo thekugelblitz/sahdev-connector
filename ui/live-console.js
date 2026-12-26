@@ -17,6 +17,10 @@
     var filter = 'all', headSignature = '', listHtml = '';
     var autoClaim = cfg.autoClaim;
     var title = document.title;
+    // 6.10.88: pictures staff send to the visitor (ui/chat-pictures.js). No button: the setting is off.
+    var pics = $id('attach') && window.SahdevChatPictures
+        ? SahdevChatPictures.picker({ button: $id('attach'), input: input, tray: $id('pics'), drop: $id('composer') }) : null;
+    function pictureUrl(id, done) { done(cfg.ajax + '&action=admin_live_console_image&session_uuid=' + encodeURIComponent(current || '') + '&i=' + encodeURIComponent(id)); }
 
     function esc(v) {
         return String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, function (c) {
@@ -185,6 +189,7 @@
         stopRing(uuid);
         if (uuid !== current) {
             if (current) drafts[current] = input.value;
+            if (pics) pics.take(); // pictures picked for one chat never go to another
             current = uuid;
             session = account = null;
             lastId = 0;
@@ -348,7 +353,10 @@
             el.toggleAttribute('data-deleted', !!m.is_deleted);
             el.setAttribute('data-text', m.text);
             var html = messageHtml(m);
-            if (el.sdvHtml !== html) { el.sdvHtml = html; el.innerHTML = html; }
+            if (el.sdvHtml !== html) {
+                el.sdvHtml = html; el.innerHTML = html;
+                if (window.SahdevChatPictures && !m.is_deleted) SahdevChatPictures.show(el, m.images, pictureUrl);
+            }
         });
         if (!added) return;
         if (first || atEnd) thread.scrollTop = thread.scrollHeight;
@@ -402,12 +410,14 @@
     }
     function send() {
         var uuid = current, text = input.value.trim();
-        if (!uuid || !text || sending[uuid]) return;
+        if (!uuid || (!text && !(pics && pics.count())) || sending[uuid]) return;
         var typed = input.value;
         sending[uuid] = true;
         syncButtons();
         stopRing(uuid);
         var params = { session_uuid: uuid, message: text };
+        var sentPics = pics ? pics.take() : [];
+        if (sentPics.length) params.images = JSON.stringify(sentPics);
         // A reply in a chat this admin has not joined yet also joins it: under the picked name or alias.
         var joined = session && session.uuid === uuid && session.status === 'taken_over'
             && ((session.active_admin_ids || []).indexOf(cfg.adminId) !== -1 || session.assigned_admin_id === cfg.adminId);
@@ -417,6 +427,8 @@
             // Only what was sent is cleared: text typed meanwhile stays.
             if (uuid === current) { if (input.value === typed) { input.value = ''; if (window.SahdevDrafts) SahdevDrafts.clear('live-chat-' + uuid); } notice(''); } else if (drafts[uuid] === typed) { delete drafts[uuid]; if (window.SahdevDrafts) SahdevDrafts.clear('live-chat-' + uuid); }
         }).catch(function (e) {
+            // Refused: the pictures go back under the text box. Unconfirmed: they may have arrived, so they do not.
+            if (uuid === current && sentPics.length && (e.refused || e.signedOut)) pics.back(sentPics);
             if (uuid === current) notice((e.refused || e.signedOut ? 'Not sent. ' : 'Could not confirm the message was sent. Check the chat before sending again. ') + e.message, 'error');
         }).finally(function () {
             delete sending[uuid];
