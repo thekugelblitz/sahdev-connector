@@ -13,10 +13,9 @@ class SneakPeekBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final show = isTyping && text.isNotEmpty;
     final c = context.sd;
-    return AnimatedSize(
-      duration: context.reduceMotion ? Duration.zero : const Duration(milliseconds: 180),
+    return SdReveal(
       child: !show
-          ? const SizedBox(width: double.infinity)
+          ? null
           : Container(
               width: double.infinity,
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),

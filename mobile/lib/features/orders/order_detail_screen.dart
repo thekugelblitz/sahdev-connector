@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../ui/record_links.dart';
 import '../shared/ops_ui.dart';
+import '../../ui/sd_ui.dart';
 import 'orders_api.dart';
 
 class OrderDetailScreen extends StatefulWidget {
@@ -196,7 +197,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
         body: o == null
             ? (_error != null
                 ? OpsMessage(_error!, icon: Icons.error_outline, onRetry: _load)
-                : const Center(child: CircularProgressIndicator()))
+                : const SdLoadingList())
             : RefreshIndicator(onRefresh: _load, child: _body(o)),
       ),
     );

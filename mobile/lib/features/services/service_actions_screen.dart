@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../ui/record_links.dart';
 import '../shared/ops_ui.dart';
+import '../../ui/sd_ui.dart';
 import 'service_actions_api.dart';
 
 /// Server module commands for one service: create, suspend, unsuspend, terminate,
@@ -158,7 +159,7 @@ class _ServiceActionsScreenState extends State<ServiceActionsScreen> {
       body: s == null
           ? (_error != null
               ? OpsMessage(_error!, icon: Icons.error_outline, onRetry: _load)
-              : const Center(child: CircularProgressIndicator()))
+              : const SdLoadingList())
           : RefreshIndicator(onRefresh: _load, child: _body(s)),
     );
   }

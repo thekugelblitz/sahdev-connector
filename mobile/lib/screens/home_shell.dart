@@ -194,6 +194,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver, Sing
             child: Row(children: [
               Expanded(
             child: NavigationBar(
+              animationDuration: const Duration(milliseconds: 260), // Flutter's 500 ms lags behind the tab
               backgroundColor: Colors.transparent,
               selectedIndex: _currentIndex,
               indicatorColor: tabs[_currentIndex].peach,
@@ -239,9 +240,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver, Sing
                   label: 'Sahdev, your AI engineer',
                   child: Tooltip(
                     message: 'Sahdev, your AI engineer',
-                    child: GestureDetector(
+                    child: SdPress(
                       key: const Key('copilot-orb'),
-                      behavior: HitTestBehavior.opaque,
                       onTap: _openCopilot,
                       child: const Padding(padding: EdgeInsets.all(4), child: CopilotOrb(size: 40)),
                     ),

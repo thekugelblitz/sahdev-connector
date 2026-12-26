@@ -15,8 +15,8 @@ String _s(Object? v) => v == null ? '' : '$v';
 
 /// Opens Copilot from the bottom bar's orb: it grows out of the orb's corner and fades in.
 Route<void> copilotRoute() => PageRouteBuilder(
-      transitionDuration: const Duration(milliseconds: 360),
-      reverseTransitionDuration: const Duration(milliseconds: 260),
+      transitionDuration: const Duration(milliseconds: 300),
+      reverseTransitionDuration: const Duration(milliseconds: 220),
       pageBuilder: (_, __, ___) => const CopilotScreen(),
       transitionsBuilder: (context, a, _, child) {
         if (context.reduceMotion) return child;
@@ -320,7 +320,7 @@ class _CopilotScreenState extends State<CopilotScreen> {
             onPressed: _uuid.isEmpty && _messages.isEmpty ? null : () => _open('').then((_) => _focus.requestFocus()),
           ),
           // The rest sits in one menu, so the name and the conversation's title have room.
-          PopupMenuButton<VoidCallback>(
+          SdMenuButton<VoidCallback>(
             key: const Key('copilot-menu'),
             tooltip: 'More',
             icon: const Icon(Icons.more_vert_rounded),

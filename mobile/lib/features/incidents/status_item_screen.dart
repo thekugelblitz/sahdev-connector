@@ -87,7 +87,7 @@ class _StatusItemScreenState extends State<StatusItemScreen> {
           appBar: AppBar(
             title: Text(kind == 'maintenance' ? 'Planned maintenance' : (kind == 'notice' ? 'Notice' : 'Incident')),
             actions: [
-              PopupMenuButton<String>(
+              SdMenuButton<String>(
                 key: const Key('status-item-menu'),
                 onSelected: (v) async {
                   if (v == 'edit') {
@@ -520,7 +520,7 @@ class _AnnouncementFormScreenState extends State<AnnouncementFormScreen> {
         title: Text(editing ? 'Announcement' : 'New announcement'),
         actions: [
           if (editing)
-            PopupMenuButton<String>(
+            SdMenuButton<String>(
               onSelected: (v) async {
                 if (v == 'hide') {
                   _run('ann_hide', {'id': '${_a!['id']}', 'hidden': hidden ? '0' : '1'});

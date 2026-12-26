@@ -104,10 +104,8 @@ class _LoginScreenState extends State<LoginScreen> {
                       const SizedBox(height: 8),
                       _ErrorBanner(auth.errorMessage!),
                     ],
-                    AnimatedSize(
-                      duration: context.reduceMotion ? Duration.zero : const Duration(milliseconds: 260),
-                      curve: Curves.easeOutCubic,
-                      child: _showPassword ? _passwordForm(auth) : const SizedBox(width: double.infinity),
+                    SdReveal(
+                      child: _showPassword ? _passwordForm(auth) : null,
                     ),
                     const SizedBox(height: 24),
                     if (!_showPassword)

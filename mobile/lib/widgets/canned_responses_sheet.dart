@@ -196,7 +196,7 @@ class _CannedResponsesSheetState extends State<CannedResponsesSheet> {
                                 ]),
                               ),
                               if (!sample)
-                                PopupMenuButton<String>(
+                                SdMenuButton<String>(
                                   tooltip: 'More',
                                   icon: Icon(Icons.more_vert_rounded, color: c.mute),
                                   onSelected: (v) => v == 'edit' ? _edit(existing: item) : _delete(item),

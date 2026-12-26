@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../../ui/record_links.dart';
 import '../shared/ops_client.dart';
 import '../shared/ops_ui.dart';
+import '../../ui/sd_ui.dart';
 import 'billing_api.dart';
 
 /// Record a payment on an invoice, or pay it from the client's credit balance.
@@ -115,7 +116,7 @@ class _InvoicePaymentScreenState extends State<InvoicePaymentScreen> {
       body: inv == null
           ? (_error != null
               ? OpsMessage(_error!, icon: Icons.error_outline, onRetry: _load)
-              : const Center(child: CircularProgressIndicator()))
+              : const SdLoadingList())
           : RefreshIndicator(onRefresh: _load, child: _body(inv)),
     );
   }

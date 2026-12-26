@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../services/notification_router.dart';
 import '../shared/ops_client.dart';
 import '../shared/ops_ui.dart';
+import '../../ui/sd_ui.dart';
 
 /// Last week's five biggest ticket topics, so the cause gets fixed once. Needs Sahdev 6.9.75.
 class TopProblemsScreen extends StatefulWidget {
@@ -52,7 +53,7 @@ class _TopProblemsScreenState extends State<TopProblemsScreen> {
       body: d == null
           ? (_error != null
               ? OpsMessage(_error!, icon: Icons.bar_chart_rounded, onRetry: _load)
-              : const Center(child: CircularProgressIndicator()))
+              : const SdLoadingList())
           : RefreshIndicator(
               onRefresh: _load,
               child: ListView(padding: const EdgeInsets.all(16), children: [

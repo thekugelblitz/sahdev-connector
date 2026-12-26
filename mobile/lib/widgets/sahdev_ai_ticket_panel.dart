@@ -262,8 +262,8 @@ class _SahdevAiTicketPanelState extends State<SahdevAiTicketPanel> {
 
   Future<void> _editPart(int i) async {
     final ctrl = TextEditingController(text: _parts[i]);
-    final text = await showDialog<String>(
-      context: context,
+    final text = await showSdDialog<String>(
+      context,
       builder: (ctx) => AlertDialog(
         title: const Text('Edit paragraph'),
         content: TextField(controller: ctrl, autofocus: true, minLines: 3, maxLines: 10),
@@ -371,7 +371,7 @@ class _SahdevAiTicketPanelState extends State<SahdevAiTicketPanel> {
       clipBehavior: Clip.antiAlias,
       child: DefaultTextStyle.merge(
         style: TextStyle(color: c.cream),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        child: SdReveal(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Semantics(
             button: true,
             expanded: _open,
@@ -438,7 +438,7 @@ class _SahdevAiTicketPanelState extends State<SahdevAiTicketPanel> {
             if (_tab == 'save') _saveTab(context),
             if (_tab == 'memory') _memoryTab(context),
           ],
-        ]),
+        ])),
       ),
     );
   }

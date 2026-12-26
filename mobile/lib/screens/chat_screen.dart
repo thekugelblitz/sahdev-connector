@@ -311,7 +311,7 @@ class _ChatScreenState extends State<ChatScreen> {
         _StateStrip(taken: chat.isTakenOver, onToggle: _toggleTakeover),
         Expanded(
           child: chat.isLoadingMessages && chat.messages.isEmpty
-              ? const Center(child: CircularProgressIndicator())
+              ? const SdLoadingList()
               : chat.messages.isEmpty
                   ? (chat.historyError != null
                       ? SdMessage(
@@ -335,7 +335,8 @@ class _ChatScreenState extends State<ChatScreen> {
                       itemCount: chat.messages.length,
                       itemBuilder: (_, i) {
                         final msg = chat.messages[i];
-                        return MessageBubble(
+                        return SdEnter(
+                            child: MessageBubble(
                           message: msg,
                           onEdit: () => _edit(msg),
                           onDelete: () => _delete(msg),
@@ -344,7 +345,7 @@ class _ChatScreenState extends State<ChatScreen> {
                             if (auth.baseUrl == null || auth.token == null) return Future.value(null);
                             return chat.picture(baseUrl: auth.baseUrl!, token: auth.token!, id: id);
                           },
-                        );
+                        ));
                       },
                     ),
         ),
@@ -373,8 +374,10 @@ class _ChatScreenState extends State<ChatScreen> {
         child: SafeArea(
           top: false,
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            if (matches.isNotEmpty)
-              Padding(
+            SdReveal(
+              child: matches.isEmpty
+                  ? null
+                  : Padding(
                 padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
                 child: SdPanel(children: [
                   for (final r in matches)
@@ -392,8 +395,11 @@ class _ChatScreenState extends State<ChatScreen> {
                     ),
                 ]),
               ),
-            if (_suggestion != null)
-              Padding(
+            ),
+            SdReveal(
+              child: _suggestion == null
+                  ? null
+                  : Padding(
                 padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
                 child: SdInk(
                   radius: 14,
@@ -432,6 +438,7 @@ class _ChatScreenState extends State<ChatScreen> {
                   ]),
                 ),
               ),
+            ),
             PictureTray(draft: _pictures),
             // The key keeps this row, and so the open keyboard, when a list or a suggestion appears above it.
             Padding(

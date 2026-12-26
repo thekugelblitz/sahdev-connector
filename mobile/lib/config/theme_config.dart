@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
+import '../ui/motion.dart';
 import 'accents.dart';
 
 /// Sahdev design tokens, shared with the Sahdev Cloud website and dashboard
@@ -295,7 +296,7 @@ class ThemeConfig {
       splashFactory: InkRipple.splashFactory,
       // Android 16 style: the new page fades and slides forward over the old one.
       pageTransitionsTheme: const PageTransitionsTheme(builders: {
-        TargetPlatform.android: FadeForwardsPageTransitionsBuilder(),
+        TargetPlatform.android: SdPageTransitionsBuilder(),
       }),
       appBarTheme: AppBarTheme(
         backgroundColor: c.paper,
