@@ -617,6 +617,13 @@
             "label": "Client chat require auth",
             "secret": false
         },
+        "client_chat_images": {
+            "type": "string",
+            "default": "clients",
+            "group": "Live chat",
+            "label": "Client chat images",
+            "secret": false
+        },
         "client_chat_require_prechat": {
             "type": "boolean",
             "default": false,

@@ -182,7 +182,7 @@ class HomeWidgets {
       'q_open': n(t?['open']),
       'q_mine': n(t?['mine']),
       'q_wait': wait(t?['oldest_wait_min'], 'Oldest waiting', 'Nobody waiting'),
-      // "watch": nothing is open, but a server cannot be read, so a problem there raises no alert (connector 6.10.88).
+      // "watch": nothing is open, but a server cannot be read, so a problem there raises no alert (connector 6.10.89).
       'inc_state': i == null ? 'none' : (active != null ? 'active' : (unwatched > 0 ? 'watch' : 'clear')),
       'inc_title': active == null
           ? (unwatched > 0 ? (hideNumbers ? 'Servers not watched' : '$unwatched server${unwatched == 1 ? '' : 's'} not watched') : 'All clear')

@@ -82,7 +82,7 @@ void main() {
     v = view(s(1, {'title': 'Mail down', 'status': 'Investigating', 'since': null}));
     expect(v['inc_state'], 'active');
     expect(v['inc_title'], 'Mail down');
-    // A WHMCS before 6.10.88 sends no count: the card stays as it was.
+    // A WHMCS before 6.10.89 sends no count: the card stays as it was.
     expect(view({'incidents': {'open': 0, 'active': null}})['inc_state'], 'clear');
   });
 
