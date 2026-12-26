@@ -16,7 +16,7 @@ class ChatProvider extends ChangeNotifier {
   String _typingPreview = '';
   bool _isClientTyping = false;
   bool _isTakenOver = false;
-  bool _canSendImages = false; // the connector's answer (6.10.94+): pictures are on for live chat
+  bool _canSendImages = false; // the connector's answer (6.10.96+): pictures are on for live chat
   ClientProfile? _clientProfile;
   List<dynamic> _cannedResponses = [];
   Timer? _chatPollTimer;

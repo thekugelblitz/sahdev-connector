@@ -208,6 +208,9 @@ final class BiPricing
         $firstYear = 0.0;
         foreach ($rows as $r) {
             $cycle = Bi::monthsOf((string) $r->cycle);
+            if ($cycle <= 0) {
+                continue;
+            }
             $now = Bi::conv($view, (float) $r->amount / $cycle, (int) $r->cur, $today);
             if ($now === null) {
                 continue;
@@ -428,7 +431,8 @@ final class BiPricing
             $promo = $promos[(int) $r->promoid] ?? null;
             $list = BiChecks::price((int) $r->packageid, (int) $r->currency, (string) $r->billingcycle);
             // A code limited to some renewals (recurfor > 0) may have ended already: only codes that last forever are counted.
-            if ($promo === null || (int) $promo->recurring !== 1 || (int) ($promo->recurfor ?? 0) > 0 || $list <= (float) $r->amount || !isset($stat[(int) $r->promoid])) {
+            if ($promo === null || (int) $promo->recurring !== 1 || (int) ($promo->recurfor ?? 0) > 0 || $list <= (float) $r->amount || !isset($stat[(int) $r->promoid])
+                || Bi::monthsOf((string) $r->billingcycle) <= 0) {
                 continue;
             }
             $stat[(int) $r->promoid]['off'] += (float) (Bi::conv($view, ($list - (float) $r->amount) / Bi::monthsOf((string) $r->billingcycle), (int) $r->currency, $today) ?? 0);

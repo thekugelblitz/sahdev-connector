@@ -41,7 +41,7 @@ class MobileCopilot
                 'updated_at' => (string) ($r->last_message_at ?: $r->created_at),
             ];
         }
-        return ['status' => 'success', 'sessions' => $out, 'can_send_images' => ClientAiImages::available()]; // 6.10.94: the app offers screenshots
+        return ['status' => 'success', 'sessions' => $out, 'can_send_images' => ClientAiImages::available()]; // 6.10.96: the app offers screenshots
     }
 
     /** One conversation's messages with their cards; action cards show their current state. */

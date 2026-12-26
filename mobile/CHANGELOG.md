@@ -8,8 +8,8 @@ publishes it as release `app-v<version>` with this text, and Sahdev Cloud offers
 - Fixed: the keyboard stays open when you type "/" for a canned reply in a live chat, and after you pick one.
 - Improved: "Changes" and "AI changes" are now one list, "Changes": what staff, fix chat and Sahdev AI changed, newest first, with Undo while it is possible.
 - Improved: the name in Copilot has room. Conversations, Read replies aloud and Voice and language moved to the three-dot menu.
-- New: send pictures from the phone in a live chat, with a ticket reply or private note, and to Copilot. Take a photo or pick up to 3 from the gallery. Needs connector 6.10.94.
-- New: pictures attached to a ticket show in the conversation. Tap one to open it large. Needs connector 6.10.94.
+- New: send pictures from the phone in a live chat, with a ticket reply or private note, and to Copilot. Take a photo or pick up to 3 from the gallery. Needs connector 6.10.96.
+- New: pictures attached to a ticket show in the conversation. Tap one to open it large. Needs connector 6.10.96.
 - New: send and see photos in Sahdev Chat conversations.
 
 ## 2.2.43
