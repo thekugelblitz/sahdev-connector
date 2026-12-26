@@ -20807,6 +20807,10 @@
         "mobile_call:mobile_ticket_image": {
             "disposition": "connector",
             "reviewed": "6.10.96: pictures from and to the staff app (live chat, tickets, Copilot screenshots), checked and drawn again by ClientAiImages; stays in the connector, the files live on the WHMCS server and in WHMCS."
+        },
+        "method:DiagnosticWorkflow::carriesPicture": {
+            "disposition": "connector",
+            "reviewed": "6.10.98: tells whether a ticket message carries a picture, from local ticket rows; stays in the connector."
         }
     }
 }
